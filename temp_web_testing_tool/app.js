@@ -10,7 +10,7 @@ const DEFAULTS = {
   confirm: false, split: true, explain: true,
   attempts: 0, parallel: 0, budget: 0,
   feedback: false, raw: false,
-  proverModel: "", auxModel: "", // "" = server default
+  proverModels: [], auxModels: [], // [] = server default; several = rotate
 };
 const SETTINGS_KEY = "quod.settings";
 const KEY_KEY = "quod.key";
@@ -18,6 +18,11 @@ const KEY_KEY = "quod.key";
 function loadSettings() {
   let s = { ...DEFAULTS };
   try { Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
+  // Earlier versions stored a single proverModel / auxModel string.
+  for (const [old, key] of [["proverModel", "proverModels"], ["auxModel", "auxModels"]]) {
+    if (!Array.isArray(s[key])) s[key] = [];
+    if (typeof s[old] === "string") { if (s[old] && !s[key].length) s[key] = s[old].split(","); delete s[old]; }
+  }
   return s;
 }
 function saveSettings(s) {
@@ -374,8 +379,8 @@ async function submit() {
   if (settings.attempts > 0) options.attempts = Number(settings.attempts);
   if (settings.parallel > 0) options.parallel = Number(settings.parallel);
   if (settings.budget > 0) options.budget_usd = Number(settings.budget);
-  if (settings.proverModel) options.prover_model = settings.proverModel;
-  if (settings.auxModel) options.aux_model = settings.auxModel;
+  if (settings.proverModels.length) options.prover_model = settings.proverModels.join(",");
+  if (settings.auxModels.length) options.aux_model = settings.auxModels.join(",");
   $("#submit").disabled = true;
   $("#result").replaceChildren();
   $("#log").replaceChildren();
@@ -440,27 +445,39 @@ async function refreshStatus() {
 
 // ------------------------------------------------------------------ models
 
-// refreshModels fills the prover/aux pickers from GET /v1/models. Servers
-// that do not offer a choice (or predate the endpoint) hide the pickers.
+// refreshModels fills the prover/aux pickers from GET /v1/models. Ticking
+// one model pins it; ticking several rotates between them (one per proof
+// session for the prover, one per call for aux); none = server default.
+// Servers that predate the endpoint hide the pickers.
 async function refreshModels() {
   const box = $("#models");
   if (!base() || !accessKey) { box.hidden = true; return; }
   let mc;
   try { ({ json: mc } = await api("GET", "/v1/models")); } catch { box.hidden = true; return; }
-  const fill = (sel, def, list, key) => {
-    sel.replaceChildren(el("option", { value: "" }, `server default (${def})`),
-      ...list.filter((m) => m !== def).map((m) => el("option", { value: m }, m)));
-    // Forget a saved choice the server no longer offers.
-    if (settings[key] && !list.includes(settings[key])) { settings[key] = ""; saveSettings(settings); }
-    sel.value = settings[key] || "";
-  };
-  fill($("#prover-model"), mc.default_prover, mc.provers || [], "proverModel");
-  fill($("#aux-model"), mc.default_aux, mc.aux || [], "auxModel");
+  fillPicker("prover", mc.default_prover, mc.provers || [], "proverModels");
+  fillPicker("aux", mc.default_aux, mc.aux || [], "auxModels");
   box.hidden = false;
 }
 
-for (const [id, key] of [["#prover-model", "proverModel"], ["#aux-model", "auxModel"]]) {
-  $(id).addEventListener("change", (e) => { settings[key] = e.target.value; saveSettings(settings); });
+function fillPicker(kind, def, offered, key) {
+  // Keep only models the server still offers, in the order they were ticked.
+  const kept = (settings[key] || []).filter((m) => offered.includes(m));
+  if (kept.length !== (settings[key] || []).length) { settings[key] = kept; saveSettings(settings); }
+  const summary = $(`#${kind}-summary`);
+  const describeChoice = () => {
+    const l = settings[key];
+    summary.textContent = !l.length ? `server default: ${def.split(",").join(" → ")}`
+      : l.length === 1 ? `pinned: ${l[0]}` : `rotating: ${l.join(" → ")}`;
+  };
+  $(`#${kind}-models`).replaceChildren(...offered.map((m) => {
+    const cb = el("input", { type: "checkbox", value: m, checked: settings[key].includes(m) });
+    cb.addEventListener("change", () => {
+      settings[key] = cb.checked ? [...settings[key], m] : settings[key].filter((x) => x !== m);
+      saveSettings(settings); describeChoice();
+    });
+    return el("label", { class: "check" }, cb, m);
+  }));
+  describeChoice();
 }
 
 // ------------------------------------------------------------------ settings dialog

@@ -119,8 +119,10 @@ Clients may pick a job's prover and aux model only from what the operator
 offers: the defaults (`PROVER_MODEL`, `AUX_MODEL`) plus
 `-allowed-provers` / `-allowed-aux` (or `ALLOWED_PROVERS` / `ALLOWED_AUX`),
 comma-separated single models, e.g.
-`-allowed-provers anthropic:claude-opus-5-5,deepseek-v4-pro`. Anything else
-is rejected with 400. Models whose prices are unknown count as $0, so job
+`-allowed-provers anthropic:claude-opus-5-5,deepseek-v4-pro`. The models of
+a rotating default are offered individually. A job may ask for one offered
+model or a comma-separated list of them to rotate through (prover: one per
+proof session; aux: one per call). Anything else is rejected with 400. Models whose prices are unknown count as $0, so job
 and daily budgets do not limit them; the server warns at startup.
 Job states: `queued → running ⇄ awaiting_confirmation → done | failed | canceled`.
 
@@ -139,6 +141,7 @@ scripts/client.sh prove "For all real x, x^2 >= 0."
 scripts/client.sh prove --confirm -v "1) ... 2) ..."
 scripts/client.sh models                                  # models you may choose
 scripts/client.sh prove --prover anthropic:claude-opus-5-5 --aux deepseek-v4-pro "..."
+scripts/client.sh prove --prover claude-cli:opus,deepseek-v4-pro "..."   # rotate two provers
 scripts/client.sh list | watch ID | result ID | status ID | cancel ID
 scripts/client.sh -r prove "..." | jq -c 'select(.type=="attempt")'   # --raw: server JSON as-is
 ```
@@ -203,7 +206,8 @@ Pick the server with `-s URL` before the command (for example
 
 `temp_web_testing_tool/` is a temporary testing page (plain HTML/CSS/JS, no
 build) that does what `client.sh` does. It lets you prove statements with
-live progress, pick the prover and aux model the server offers, confirm or
+live progress, tick the prover and aux models to use (one pins it, several
+rotate, none = server default), confirm or
 correct formalizations, browse your jobs and download the Lean file.
 Settings mirror the `client.sh` options:
 

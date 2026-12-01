@@ -69,9 +69,9 @@ type Options struct {
 	NoExplain bool    `json:"no_explain,omitempty"`
 	Attempts  int     `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
 	Parallel  int     `json:"parallel,omitempty"` // if > 0: sessions in every stage
-	// ProverModel and AuxModel pick models for this job; empty = server
-	// default. Only models in Config.AllowedProvers / AllowedAux (plus the
-	// defaults) are accepted.
+	// ProverModel and AuxModel pick models for this job: one model or a
+	// comma-separated list to rotate through; empty = server default. Each
+	// model must be offered (see Manager.Models).
 	ProverModel string `json:"prover_model,omitempty"`
 	AuxModel    string `json:"aux_model,omitempty"`
 }

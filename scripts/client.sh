@@ -116,8 +116,9 @@ prove options:
   --attempts N      proof attempts per session
   --parallel N      parallel proof sessions per statement
   --budget USD      LLM budget for this job
-  --prover MODEL    prover model for this job (see `models`)
-  --aux MODEL       aux (formalizing) model for this job (see `models`)
+  --prover MODELS   prover model for this job, or a comma-separated list to
+                    rotate through (one per proof session); see `models`
+  --aux MODELS      aux (formalizing) model, or a list to rotate per call
   -v, --verbose     show Lean feedback for failed attempts
 EOF
   exit "${1:-0}"
@@ -141,7 +142,7 @@ elif .type == "revising" then "\(tag)re-formalizing: \(.message)"
 elif .type == "attempt" and .attempt.stage == "auto" then
   "\(tag)automation `\(.attempt.body)` ✓ verified"
 elif .type == "attempt" then .attempt as $a |
-  "\(tag)[\($a.stage)] attempt \($a.session).\($a.n) "
+  "\(tag)[\($a.stage)\(if ($a.model // "") != "" then " " + $a.model else "" end)] attempt \($a.session).\($a.n) "
   + (if $a.verified then "✓ verified" else "✗ " + (($a.error_kinds // []) | join(", ")) end)
   + "  (llm \($a.llm_time | secs)s, \($a.reasoning_tokens // 0) thinking tok\(if ($a.tool_calls // 0) > 0 then ", \($a.tool_calls) tool calls" else "" end), lean \($a.lean_time | ms)ms, $\((($a.cost_usd // 0) * 10000 | round) / 10000))"
   + (if $verbose and ($a.feedback // "") != "" then "\n" + ($a.feedback | split("\n") | map("      │ " + .) | join("\n")) else "" end)

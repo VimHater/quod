@@ -59,8 +59,10 @@ type Config struct {
 	AllowedAux     []string
 }
 
-// ModelChoices is what clients may pick: defaults first, then the extra
-// allowed models.
+// ModelChoices is what clients may pick. Defaults may be rotation lists
+// ("a,b,c"); Provers and Aux list the individual models on offer: the
+// entries of the default first, then the extra allowed models. A job may
+// ask for one of them or a comma-separated list of them (rotation).
 type ModelChoices struct {
 	DefaultProver string   `json:"default_prover"`
 	DefaultAux    string   `json:"default_aux"`
@@ -72,17 +74,29 @@ type ModelChoices struct {
 func (m *Manager) Models() ModelChoices {
 	dp, da := m.deps.Models.Prove.Model, m.deps.Models.Formalize.Model
 	return ModelChoices{DefaultProver: dp, DefaultAux: da,
-		Provers: withDefault(dp, m.cfg.AllowedProvers), Aux: withDefault(da, m.cfg.AllowedAux)}
+		Provers: offered(dp, m.cfg.AllowedProvers), Aux: offered(da, m.cfg.AllowedAux)}
 }
 
-func withDefault(def string, allowed []string) []string {
-	out := []string{def}
-	for _, a := range allowed {
-		if a != def && !slices.Contains(out, a) {
+func offered(def string, allowed []string) []string {
+	var out []string
+	for _, a := range append(llm.ModelList(def), allowed...) {
+		if !slices.Contains(out, a) {
 			out = append(out, a)
 		}
 	}
 	return out
+}
+
+// normalizeChoice checks that every model in a requested model or list is
+// offered and returns the list in canonical form ("a,b"); "" stays "".
+func normalizeChoice(kind, req string, offered []string) (string, error) {
+	l := llm.ModelList(req)
+	for _, m := range l {
+		if !slices.Contains(offered, m) {
+			return "", fmt.Errorf("%w: %s model %q is not offered (choose one or more of: %s)", ErrInvalid, kind, m, strings.Join(offered, ", "))
+		}
+	}
+	return strings.Join(l, ","), nil
 }
 
 func (c Config) withDefaults() Config {
@@ -179,12 +193,12 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 		return nil, fmt.Errorf("%w: negative option", ErrInvalid)
 	}
 	choices := m.Models()
-	opts.ProverModel, opts.AuxModel = strings.TrimSpace(opts.ProverModel), strings.TrimSpace(opts.AuxModel)
-	if opts.ProverModel != "" && !slices.Contains(choices.Provers, opts.ProverModel) {
-		return nil, fmt.Errorf("%w: prover model %q is not offered (choose from: %s)", ErrInvalid, opts.ProverModel, strings.Join(choices.Provers, ", "))
+	var err error
+	if opts.ProverModel, err = normalizeChoice("prover", opts.ProverModel, choices.Provers); err != nil {
+		return nil, err
 	}
-	if opts.AuxModel != "" && !slices.Contains(choices.Aux, opts.AuxModel) {
-		return nil, fmt.Errorf("%w: aux model %q is not offered (choose from: %s)", ErrInvalid, opts.AuxModel, strings.Join(choices.Aux, ", "))
+	if opts.AuxModel, err = normalizeChoice("aux", opts.AuxModel, choices.Aux); err != nil {
+		return nil, err
 	}
 	// 0 keeps the pipeline's stage ladder; > 0 overrides every stage.
 	opts.Attempts = min(opts.Attempts, m.cfg.MaxAttempts)

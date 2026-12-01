@@ -729,3 +729,29 @@ func TestModelChoice(t *testing.T) {
 		t.Errorf("models used = %v; want only the chosen prover and aux", h.llm.models)
 	}
 }
+
+func TestModelRotationChoice(t *testing.T) {
+	h := newHarness(t, jobs.Config{AllowedProvers: []string{"9router:cx/gpt-6.2-sol", "anthropic:claude-opus-5-5"}}, nil)
+	// A rotating default is offered as its individual models.
+	var mc jobs.ModelChoices
+	h.do("GET", "/v1/models", "", &mc)
+	if strings.Join(mc.Provers, " ") != llm.ModelFlash+" 9router:cx/gpt-6.2-sol anthropic:claude-opus-5-5" {
+		t.Fatalf("provers = %v", mc.Provers)
+	}
+	var e map[string]any
+	if code := h.do("POST", "/v1/jobs", `{"input":"a","options":{"prover_model":"9router:cx/gpt-6.2-sol, openai:gpt-6"}}`, &e); code != http.StatusBadRequest {
+		t.Errorf("list with an unoffered model: status %d", code)
+	}
+	v := h.submit(`{"input":"a","options":{"prover_model":" 9router:cx/gpt-6.2-sol , anthropic:claude-opus-5-5 ","parallel":2}}`)
+	if v.Options.ProverModel != "9router:cx/gpt-6.2-sol,anthropic:claude-opus-5-5" {
+		t.Errorf("normalized prover list = %q", v.Options.ProverModel)
+	}
+	h.waitState(v.ID, jobs.StateDone)
+	h.llm.mu.Lock()
+	defer h.llm.mu.Unlock()
+	// Proof sessions pick single models from the list; the router never
+	// sees the list itself in this fake (no Router in between).
+	if !h.llm.models["9router:cx/gpt-6.2-sol"] || !h.llm.models["anthropic:claude-opus-5-5"] {
+		t.Errorf("models used = %v; want both rotation entries", h.llm.models)
+	}
+}
