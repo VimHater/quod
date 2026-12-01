@@ -109,7 +109,7 @@ func main() {
 	*model = prover
 	models := llm.ModelsFor(prover, aux)
 	log.Info("models", "prover", prover, "aux", aux, "providers", router.Configured())
-	for _, m := range []string{prover, aux} {
+	for _, m := range append(llm.ModelList(prover), llm.ModelList(aux)...) {
 		if p, _ := llm.SplitModel(m); p == llm.Provider9Router || p == llm.ProviderOpenAI {
 			log.Warn("model prices unknown: its calls count as $0, so job and daily budgets do not limit it", "model", m)
 		}

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+	"sync/atomic"
 )
 
 // Provider names, used as model prefixes: "PROVIDER:model".
@@ -21,12 +22,41 @@ const (
 // DefaultOpenAIBaseURL is used when OPENAI_BASE_URL is not set.
 const DefaultOpenAIBaseURL = "https://api.openai.com/v1"
 
+// A model may also be a comma-separated list ("deepseek-v4-pro,
+// claude-cli:opus,9router:cx/gpt-6.2-sol"): the Router then rotates through
+// it, one entry per call, and proof sessions pick one entry for their whole
+// life (see PickModel), so a tool-calling conversation never changes
+// provider midway.
+//
 // Router sends each request to a provider chosen by the model's prefix:
 // "anthropic:claude-opus-5-5" goes to Providers["anthropic"] as
 // "claude-opus-5-5". A model without a prefix (e.g. "deepseek-flash")
 // goes to DeepSeek.
 type Router struct {
 	Providers map[string]Chatter
+	next      atomic.Uint64 // rotation counter for model lists
+}
+
+// ModelList splits a comma-separated model list; a single model is a list
+// of one.
+func ModelList(model string) []string {
+	var out []string
+	for _, m := range strings.Split(model, ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// PickModel returns entry i (mod length) of a model list, e.g. for proof
+// session i. A single model is returned as is.
+func PickModel(model string, i int) string {
+	l := ModelList(model)
+	if len(l) <= 1 {
+		return model
+	}
+	return l[((i%len(l))+len(l))%len(l)]
 }
 
 // SplitModel splits "PROVIDER:model" into provider and model. A model
@@ -42,9 +72,19 @@ func SplitModel(model string) (provider, rest string) {
 // Check reports whether model can be served: its provider is configured
 // and, for DeepSeek's bare names, the id looks like a DeepSeek model.
 func (r *Router) Check(model string) error {
-	if model == "" {
+	l := ModelList(model)
+	if len(l) == 0 {
 		return fmt.Errorf("no model given")
 	}
+	if len(l) > 1 {
+		for _, m := range l {
+			if err := r.Check(m); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	model = l[0]
 	provider, rest := SplitModel(model)
 	if rest == "" {
 		return fmt.Errorf("model %q: empty model id after %q", model, provider+":")
@@ -87,6 +127,9 @@ func (r *Router) Configured() []string {
 }
 
 func (r *Router) Chat(ctx context.Context, req Request) (*Response, error) {
+	if l := ModelList(req.Model); len(l) > 1 {
+		req.Model = l[int((r.next.Add(1)-1)%uint64(len(l)))]
+	}
 	provider, model := SplitModel(req.Model)
 	c := r.Providers[provider]
 	if c == nil {

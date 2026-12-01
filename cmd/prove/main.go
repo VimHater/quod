@@ -82,8 +82,14 @@ func main() {
 	}
 	*model = prover
 	models := llm.ModelsFor(prover, aux)
+	rotating = len(llm.ModelList(prover)) > 1
 	progress("models: prover=%s aux=%s", prover, aux)
-	for _, m := range []string{prover, aux} {
+	seen := map[string]bool{}
+	for _, m := range append(llm.ModelList(prover), llm.ModelList(aux)...) {
+		if seen[m] {
+			continue
+		}
+		seen[m] = true
 		switch p, _ := llm.SplitModel(m); p {
 		case llm.ProviderClaudeCLI:
 			progress("%s runs through %s on its logged-in subscription", m, *claudeBin)
@@ -242,6 +248,10 @@ func progress(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "[%6.1fs] %s\n", time.Since(start).Seconds(), fmt.Sprintf(format, args...))
 }
 
+// rotating is set when the prover model is a list; attempt lines then
+// name the model that made them.
+var rotating bool
+
 func printEvent(e pipeline.Event, verbose bool) {
 	tag := ""
 	if e.Stmt > 0 {
@@ -268,7 +278,11 @@ func printEvent(e pipeline.Event, verbose bool) {
 		if a.ToolCalls > 0 {
 			tools = fmt.Sprintf(", %d tool calls", a.ToolCalls)
 		}
-		progress("%s[%s] attempt %d.%d %s  (llm %s, %d thinking tok%s, lean %s, $%.4f)", tag, a.Stage, a.Session, a.N, status,
+		model := ""
+		if rotating {
+			model = " " + a.Model
+		}
+		progress("%s[%s%s] attempt %d.%d %s  (llm %s, %d thinking tok%s, lean %s, $%.4f)", tag, a.Stage, model, a.Session, a.N, status,
 			a.LLMTime.Round(100*time.Millisecond), a.ReasoningTokens, tools, a.LeanTime.Round(time.Millisecond), a.CostUSD)
 		if verbose && !a.Verified && a.Feedback != "" {
 			fmt.Fprintln(os.Stderr, indent(a.Feedback, "           │ "))

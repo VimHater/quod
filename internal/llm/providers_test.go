@@ -224,3 +224,36 @@ func TestOpenAILive(t *testing.T) {
 	}
 	t.Logf("tool round trip ok: %q", resp.Content)
 }
+
+func TestModelRotation(t *testing.T) {
+	var got []string
+	mk := func(name string) Chatter {
+		return chatFunc(func(_ context.Context, req Request) (*Response, error) {
+			got = append(got, name+":"+req.Model)
+			return &Response{}, nil
+		})
+	}
+	r := &Router{Providers: map[string]Chatter{ProviderDeepSeek: mk("deepseek"), ProviderClaudeCLI: mk("claude-cli"), Provider9Router: mk("9router")}}
+	list := "deepseek-v4-pro, claude-cli:opus ,9router:cx/gpt-6.2-sol"
+	if err := r.Check(list); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Check("deepseek-v4-pro,openai:gpt-6"); err == nil {
+		t.Error("list with an unconfigured provider should fail Check")
+	}
+	for range 4 {
+		r.Chat(context.Background(), Request{Model: list})
+	}
+	want := "deepseek:deepseek-v4-pro claude-cli:opus 9router:cx/gpt-6.2-sol deepseek:deepseek-v4-pro"
+	if s := strings.Join(got, " "); s != want {
+		t.Errorf("rotation = %s\nwant       %s", s, want)
+	}
+	for i, w := range []string{"deepseek-v4-pro", "claude-cli:opus", "9router:cx/gpt-6.2-sol", "deepseek-v4-pro"} {
+		if p := PickModel(list, i); p != w {
+			t.Errorf("PickModel(%d) = %q, want %q", i, p, w)
+		}
+	}
+	if PickModel("deepseek-flash", 3) != "deepseek-flash" {
+		t.Error("single model should pass through")
+	}
+}

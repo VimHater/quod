@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,3 +123,24 @@ func TestClaudeCLILive(t *testing.T) {
 type chatFunc func(context.Context, Request) (*Response, error)
 
 func (f chatFunc) Chat(ctx context.Context, req Request) (*Response, error) { return f(ctx, req) }
+
+func TestClaudeCLIOutputCap(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "claude")
+	script := `#!/bin/sh
+cat >/dev/null
+printf '{"type":"result","is_error":false,"result":"%s|%s|%s","stop_reason":"end_turn","usage":{}}' "$CLAUDE_CODE_MAX_OUTPUT_TOKENS" "$ANTHROPIC_API_KEY" "$ANTHROPIC_BASE_URL"
+`
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ANTHROPIC_API_KEY", "sk-should-not-leak")
+	t.Setenv("ANTHROPIC_BASE_URL", "http://elsewhere")
+	resp, err := (&ClaudeCLI{Bin: bin}).Chat(context.Background(), Request{Model: "opus", Messages: []Message{User("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprint(NewAnthropicClient("k", "").MaxTokens) + "||"; resp.Content != want {
+		t.Errorf("CLI env = %q, want cap %s and no API key or base URL", resp.Content, want)
+	}
+}

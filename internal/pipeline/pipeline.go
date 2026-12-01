@@ -535,6 +535,8 @@ const thinkingEvery = 10 * time.Second
 // attempt; every check_proof is recorded as an attempt of its own.
 func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult, stmt lean.Statement,
 	base *lean.Snapshot, in llm.ProveInput, failed *failedSet) (*lean.Outcome, error) {
+	// A model list rotates across sessions; each session keeps one model.
+	st.Spec.Model = llm.PickModel(st.Spec.Model, sn-1)
 	sess := j.p.agent.NewProofSessionWith(in, st.Spec)
 	n := 0 // attempt records so far
 	// acc collects LLM usage until the next record.

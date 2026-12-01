@@ -22,6 +22,15 @@ import (
 // is for its owner's personal use and must not be offered to other users
 // through the HTTP server.
 //
+// Request conditions match AnthropicClient where the CLI allows it: same
+// model, effort, adaptive thinking and 64K output cap. Measured differences
+// that the CLI does not let us remove (CLI 2.1.332): two extra system blocks
+// (a billing header and "You are a Claude agent, built on Anthropic's Claude
+// Agent SDK."), a <system-reminder> with account context prepended to the
+// first user message, a system message with environment details (temporary
+// working directory, OS, date), and tools emulated in text instead of native
+// tool_use blocks.
+//
 // Each call is one stateless, tool-less CLI turn: the system prompt is
 // passed with --system-prompt-file and the conversation is rendered as a
 // transcript on stdin. Function tools are emulated in text: their
@@ -122,6 +131,8 @@ func (c *ClaudeCLI) once(ctx context.Context, dir, sysFile, prompt string, req R
 		args = append(args, "--effort", e)
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
+	// Match AnthropicClient's output cap (the CLI defaults to 128K).
+	cmd.Env = append(cliEnv(os.Environ()), fmt.Sprintf("CLAUDE_CODE_MAX_OUTPUT_TOKENS=%d", cliMaxOutputTokens))
 	cmd.Dir = dir // keep CLAUDE.md and project files out of the context
 	cmd.Stdin = strings.NewReader(prompt)
 	var stdout, stderr bytes.Buffer
@@ -206,6 +217,26 @@ func (c *ClaudeCLI) once(ctx context.Context, dir, sysFile, prompt string, req R
 	}
 	return r, nil
 }
+
+// cliEnv drops variables that would make the CLI bill an API account or
+// talk to another endpoint instead of using its logged-in subscription
+// (.env loads ANTHROPIC_API_KEY into this process for the anthropic
+// provider).
+func cliEnv(env []string) []string {
+	var out []string
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		switch k {
+		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_MAX_OUTPUT_TOKENS":
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+// cliMaxOutputTokens equals AnthropicClient's default MaxTokens.
+const cliMaxOutputTokens = 64000
 
 // cliEffort maps DeepSeek-style efforts to the CLI's levels. "none" has no
 // equivalent; low is the closest.
