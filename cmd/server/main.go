@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -49,6 +50,8 @@ func main() {
 		maxQueued   = flag.Int("max-queued", 32, "jobs waiting before 429")
 		model       = flag.String("model", "", "prover model, PROVIDER:MODEL (deepseek, 9router, openai, anthropic; default: PROVER_MODEL, else deepseek-flash)")
 		auxModel    = flag.String("aux-model", "", "model for splitting, formalizing, back-translation and explanations (default: AUX_MODEL, else deepseek-flash)")
+		allowProver = flag.String("allowed-provers", "", "extra prover models clients may choose per job, comma-separated (default: ALLOWED_PROVERS; the default prover is always allowed)")
+		allowAux    = flag.String("allowed-aux", "", "extra aux models clients may choose per job, comma-separated (default: ALLOWED_AUX; the default aux model is always allowed)")
 		effort      = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
 		stagesArg   = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
 		noAuto      = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
@@ -108,8 +111,22 @@ func main() {
 	}
 	*model = prover
 	models := llm.ModelsFor(prover, aux)
-	log.Info("models", "prover", prover, "aux", aux, "providers", router.Configured())
-	for _, m := range append(llm.ModelList(prover), llm.ModelList(aux)...) {
+	allowedProvers := splitList(firstNonEmpty(*allowProver, os.Getenv("ALLOWED_PROVERS")))
+	allowedAux := splitList(firstNonEmpty(*allowAux, os.Getenv("ALLOWED_AUX")))
+	for _, m := range append(slices.Clone(allowedProvers), allowedAux...) {
+		if err := router.Check(m); err != nil {
+			fmt.Fprintln(os.Stderr, "server: allowed model:", err)
+			os.Exit(2)
+		}
+	}
+	log.Info("models", "prover", prover, "aux", aux, "allowed_provers", allowedProvers, "allowed_aux", allowedAux, "providers", router.Configured())
+	all := append(append(llm.ModelList(prover), llm.ModelList(aux)...), append(allowedProvers, allowedAux...)...)
+	seen := map[string]bool{}
+	for _, m := range all {
+		if seen[m] {
+			continue
+		}
+		seen[m] = true
 		if p, _ := llm.SplitModel(m); p == llm.Provider9Router || p == llm.ProviderOpenAI {
 			log.Warn("model prices unknown: its calls count as $0, so job and daily budgets do not limit it", "model", m)
 		}
@@ -196,6 +213,8 @@ func main() {
 		DailyBudgetUSD:   *dailyBudget,
 		JobTimeout:       *jobTimeout,
 		Stages:           stages,
+		AllowedProvers:   allowedProvers,
+		AllowedAux:       allowedAux,
 		NoAutomation:     *noAuto,
 	})
 	srv.SetManager(mgr)
@@ -285,4 +304,25 @@ func isLoopback(addr string) bool {
 func fatal(log *slog.Logger, what string, err error) {
 	log.Error(what, "err", err)
 	os.Exit(1)
+}
+
+// splitList splits a comma-separated flag value. Rotation lists cannot be
+// offered per job; each entry is one model.
+func splitList(v string) []string {
+	var out []string
+	for _, x := range strings.Split(v, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }

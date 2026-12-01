@@ -24,9 +24,10 @@ import (
 
 // fakeLLM answers by task; prove calls block on gate when it is non-nil.
 type fakeLLM struct {
-	gate  chan struct{}
-	mu    sync.Mutex
-	calls int
+	gate   chan struct{}
+	mu     sync.Mutex
+	calls  int
+	models map[string]bool // every model asked for
 }
 
 var reName = regexp.MustCompile(`Theorem name: (\S+)`)
@@ -34,6 +35,10 @@ var reName = regexp.MustCompile(`Theorem name: (\S+)`)
 func (f *fakeLLM) Chat(ctx context.Context, r llm.Request) (*llm.Response, error) {
 	f.mu.Lock()
 	f.calls++
+	if f.models == nil {
+		f.models = map[string]bool{}
+	}
+	f.models[r.Model] = true
 	f.mu.Unlock()
 	sys, user := r.Messages[0].Content, r.Messages[1].Content
 	switch {
@@ -691,5 +696,36 @@ func TestCORSHeaders(t *testing.T) {
 		"Access-Control-Request-Method": "GET", "Access-Control-Request-Private-Network": "true"})
 	if resp.Header.Get("Access-Control-Allow-Private-Network") != "" {
 		t.Error("PNA granted to a foreign origin")
+	}
+}
+
+func TestModelChoice(t *testing.T) {
+	h := newHarness(t, jobs.Config{AllowedProvers: []string{"9router:cx/gpt-6.2-sol"}, AllowedAux: []string{"anthropic:claude-opus-5-5"}}, nil)
+	var mc jobs.ModelChoices
+	if code := h.do("GET", "/v1/models", "", &mc); code != http.StatusOK {
+		t.Fatalf("GET /v1/models: %d", code)
+	}
+	if mc.DefaultProver != llm.ModelFlash || len(mc.Provers) != 2 || mc.Provers[1] != "9router:cx/gpt-6.2-sol" ||
+		len(mc.Aux) != 2 || mc.Aux[1] != "anthropic:claude-opus-5-5" {
+		t.Fatalf("models = %+v", mc)
+	}
+
+	var e map[string]any
+	if code := h.do("POST", "/v1/jobs", `{"input":"a","options":{"prover_model":"openai:gpt-6"}}`, &e); code != http.StatusBadRequest {
+		t.Errorf("unlisted prover: status %d (%v)", code, e)
+	}
+	if code := h.do("POST", "/v1/jobs", `{"input":"a","options":{"aux_model":"9router:cx/gpt-6.2-sol"}}`, &e); code != http.StatusBadRequest {
+		t.Errorf("prover-only model as aux: status %d (%v)", code, e)
+	}
+
+	v := h.submit(`{"input":"a","options":{"prover_model":"9router:cx/gpt-6.2-sol","aux_model":"anthropic:claude-opus-5-5"}}`)
+	if v.Options.ProverModel != "9router:cx/gpt-6.2-sol" {
+		t.Errorf("view options = %+v", v.Options)
+	}
+	h.waitState(v.ID, jobs.StateDone)
+	h.llm.mu.Lock()
+	defer h.llm.mu.Unlock()
+	if !h.llm.models["9router:cx/gpt-6.2-sol"] || !h.llm.models["anthropic:claude-opus-5-5"] || h.llm.models[llm.ModelFlash] {
+		t.Errorf("models used = %v; want only the chosen prover and aux", h.llm.models)
 	}
 }

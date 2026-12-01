@@ -24,6 +24,14 @@
       <label for="input" class="label">Statement(s) to prove</label>
       <textarea id="input" rows="5" spellcheck="false"
         placeholder="1) For every natural number n, n^3 - n is divisible by 3.&#10;2) For all positive reals a and b, (a + b)/2 >= sqrt(a*b)."></textarea>
+      <div class="models" id="models" hidden>
+        <label>Prover <small class="muted">searches for proofs</small>
+          <select id="prover-model"></select>
+        </label>
+        <label>Aux <small class="muted">splits, formalizes, explains</small>
+          <select id="aux-model"></select>
+        </label>
+      </div>
       <div class="row">
         <span class="hint">Ctrl/⌘ + Enter to submit</span>
         <span class="spacer"></span>

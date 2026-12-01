@@ -69,6 +69,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /v1/status", s.withManager(s.status))
+	mux.HandleFunc("GET /v1/models", s.withManager(s.models))
 	mux.HandleFunc("POST /v1/jobs", s.withManager(s.createJob))
 	mux.HandleFunc("GET /v1/jobs", s.withManager(s.listJobs))
 	mux.HandleFunc("GET /v1/jobs/{id}", s.withManager(s.getJob))
@@ -151,6 +152,11 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 			"max_queued":  cfg.MaxQueued,
 		},
 	})
+}
+
+// models lists the prover and aux models clients may choose.
+func (s *Server) models(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
+	writeJSON(w, http.StatusOK, m.Models())
 }
 
 type createRequest struct {

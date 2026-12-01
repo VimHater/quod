@@ -1,11 +1,11 @@
-# Publishes the web client (web/) to GitHub Pages.
+# Publishes the web client (temp_web_testing_tool/) to GitHub Pages.
 # One-time setup: repository Settings → Pages → Source: "GitHub Actions".
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["temp_web_testing_tool/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: temp_web_testing_tool
       - id: deployment
         uses: actions/deploy-pages@v4

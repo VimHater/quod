@@ -6,6 +6,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -52,6 +53,36 @@ type Config struct {
 	ConfirmTimeout   time.Duration    // default 30m
 	Retention        time.Duration    // finished jobs kept; default 24h
 	MaxJobs          int              // finished jobs kept; default 1000
+	// AllowedProvers and AllowedAux are the models clients may choose
+	// (Options.ProverModel / AuxModel) besides the defaults in Deps.Models.
+	AllowedProvers []string
+	AllowedAux     []string
+}
+
+// ModelChoices is what clients may pick: defaults first, then the extra
+// allowed models.
+type ModelChoices struct {
+	DefaultProver string   `json:"default_prover"`
+	DefaultAux    string   `json:"default_aux"`
+	Provers       []string `json:"provers"`
+	Aux           []string `json:"aux"`
+}
+
+// Models returns the models clients may choose.
+func (m *Manager) Models() ModelChoices {
+	dp, da := m.deps.Models.Prove.Model, m.deps.Models.Formalize.Model
+	return ModelChoices{DefaultProver: dp, DefaultAux: da,
+		Provers: withDefault(dp, m.cfg.AllowedProvers), Aux: withDefault(da, m.cfg.AllowedAux)}
+}
+
+func withDefault(def string, allowed []string) []string {
+	out := []string{def}
+	for _, a := range allowed {
+		if a != def && !slices.Contains(out, a) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func (c Config) withDefaults() Config {
@@ -147,6 +178,14 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	case opts.BudgetUSD < 0 || opts.Attempts < 0 || opts.Parallel < 0:
 		return nil, fmt.Errorf("%w: negative option", ErrInvalid)
 	}
+	choices := m.Models()
+	opts.ProverModel, opts.AuxModel = strings.TrimSpace(opts.ProverModel), strings.TrimSpace(opts.AuxModel)
+	if opts.ProverModel != "" && !slices.Contains(choices.Provers, opts.ProverModel) {
+		return nil, fmt.Errorf("%w: prover model %q is not offered (choose from: %s)", ErrInvalid, opts.ProverModel, strings.Join(choices.Provers, ", "))
+	}
+	if opts.AuxModel != "" && !slices.Contains(choices.Aux, opts.AuxModel) {
+		return nil, fmt.Errorf("%w: aux model %q is not offered (choose from: %s)", ErrInvalid, opts.AuxModel, strings.Join(choices.Aux, ", "))
+	}
 	// 0 keeps the pipeline's stage ladder; > 0 overrides every stage.
 	opts.Attempts = min(opts.Attempts, m.cfg.MaxAttempts)
 	opts.Parallel = min(opts.Parallel, m.cfg.MaxParallel)
@@ -229,11 +268,26 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	}
 	defer release() // the job's workers are discarded, never reused
 
+	models, stages := m.deps.Models, m.cfg.Stages
+	if a := j.Options.AuxModel; a != "" {
+		models.Split.Model, models.Formalize.Model, models.Back.Model, models.Explain.Model = a, a, a, a
+	}
+	if pm := j.Options.ProverModel; pm != "" {
+		models.Prove.Model = pm
+		if stages == nil {
+			stages = pipeline.DefaultStages(pm)
+		} else {
+			stages = slices.Clone(stages)
+			for i := range stages {
+				stages[i].Spec.Model = pm
+			}
+		}
+	}
 	agent := llm.NewAgent(m.deps.Chatter, llm.Options{
-		Models: m.deps.Models, LeanVersion: m.deps.LeanVersion, BudgetUSD: j.BudgetUSD,
+		Models: models, LeanVersion: m.deps.LeanVersion, BudgetUSD: j.BudgetUSD,
 	})
 	p := pipeline.New(agent, checker, pipeline.Options{
-		Stages:           m.cfg.Stages,
+		Stages:           stages,
 		NoAutomation:     m.cfg.NoAutomation,
 		MaxProofAttempts: j.Options.Attempts,
 		ParallelSessions: j.Options.Parallel,

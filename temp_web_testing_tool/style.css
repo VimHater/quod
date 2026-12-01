@@ -68,7 +68,7 @@ h2 { font-size: 15px; margin: 0; }
 .row.tight { flex-wrap: nowrap; }
 .spacer { flex: 1; }
 
-textarea, input[type="url"], input[type="password"], input[type="text"], input[type="number"] {
+textarea, select, input[type="url"], input[type="password"], input[type="text"], input[type="number"] {
   width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); color: var(--fg); font-size: 14px;
 }
@@ -133,12 +133,15 @@ legend { padding: 0 6px; color: var(--muted); font-size: 13px; }
 fieldset label { display: grid; gap: 4px; font-size: 14px; }
 fieldset label.check { display: flex; align-items: center; gap: 8px; }
 fieldset small { color: var(--muted); font-size: 12px; }
+.models { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.models label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.models small { font-weight: 400; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .note { margin: 0; font-size: 12px; color: var(--muted); }
 .error { color: var(--bad); margin: 0; white-space: pre-wrap; }
 
 @media (max-width: 560px) {
-  .grid3 { grid-template-columns: 1fr; }
+  .grid3, .models { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 1fr; }
   .kv dt { margin-top: 4px; }
   .top { flex-wrap: wrap; }

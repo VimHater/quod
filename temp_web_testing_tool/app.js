@@ -10,6 +10,7 @@ const DEFAULTS = {
   confirm: false, split: true, explain: true,
   attempts: 0, parallel: 0, budget: 0,
   feedback: false, raw: false,
+  proverModel: "", auxModel: "", // "" = server default
 };
 const SETTINGS_KEY = "quod.settings";
 const KEY_KEY = "quod.key";
@@ -205,7 +206,8 @@ function describe(ev) {
       if (a.stage === "auto") return ["ok", `${tag}automation \`${a.body}\` ✓ verified`];
       const status = a.verified ? "✓ verified" : "✗ " + (a.error_kinds || []).join(", ");
       const tools = a.tool_calls ? `, ${a.tool_calls} tool calls` : "";
-      return [a.verified ? "ok" : "", `${tag}[${a.stage}] attempt ${a.session}.${a.n} ${status}  (llm ${secs(a.llm_time)}s, ${a.reasoning_tokens || 0} thinking tok${tools}, lean ${ms(a.lean_time)}ms, ${money(a.cost_usd)})`];
+      const model = a.model ? " " + a.model : "";
+      return [a.verified ? "ok" : "", `${tag}[${a.stage}${model}] attempt ${a.session}.${a.n} ${status}  (llm ${secs(a.llm_time)}s, ${a.reasoning_tokens || 0} thinking tok${tools}, lean ${ms(a.lean_time)}ms, ${money(a.cost_usd)})`];
     }
     case "stage": case "automation": case "thinking": return ["dim", tag + ev.message];
     case "proved": return ["ok", `${tag}PROVED`];
@@ -372,6 +374,8 @@ async function submit() {
   if (settings.attempts > 0) options.attempts = Number(settings.attempts);
   if (settings.parallel > 0) options.parallel = Number(settings.parallel);
   if (settings.budget > 0) options.budget_usd = Number(settings.budget);
+  if (settings.proverModel) options.prover_model = settings.proverModel;
+  if (settings.auxModel) options.aux_model = settings.auxModel;
   $("#submit").disabled = true;
   $("#result").replaceChildren();
   $("#log").replaceChildren();
@@ -380,7 +384,7 @@ async function submit() {
   try {
     const { json, text } = await api("POST", "/v1/jobs", { input, options });
     if (settings.raw) logLine("mono", text.trim());
-    else logLine("", `job ${json.id} submitted (budget ${money(json.budget_usd)})`);
+    else logLine("", `job ${json.id} submitted (budget ${money(json.budget_usd)}; prover ${json.options?.prover_model || "default"}, aux ${json.options?.aux_model || "default"})`);
     follow(json.id, { fresh: true });
   } catch (e) {
     logLine("bad", e.message);
@@ -434,6 +438,31 @@ async function refreshStatus() {
   }
 }
 
+// ------------------------------------------------------------------ models
+
+// refreshModels fills the prover/aux pickers from GET /v1/models. Servers
+// that do not offer a choice (or predate the endpoint) hide the pickers.
+async function refreshModels() {
+  const box = $("#models");
+  if (!base() || !accessKey) { box.hidden = true; return; }
+  let mc;
+  try { ({ json: mc } = await api("GET", "/v1/models")); } catch { box.hidden = true; return; }
+  const fill = (sel, def, list, key) => {
+    sel.replaceChildren(el("option", { value: "" }, `server default (${def})`),
+      ...list.filter((m) => m !== def).map((m) => el("option", { value: m }, m)));
+    // Forget a saved choice the server no longer offers.
+    if (settings[key] && !list.includes(settings[key])) { settings[key] = ""; saveSettings(settings); }
+    sel.value = settings[key] || "";
+  };
+  fill($("#prover-model"), mc.default_prover, mc.provers || [], "proverModel");
+  fill($("#aux-model"), mc.default_aux, mc.aux || [], "auxModel");
+  box.hidden = false;
+}
+
+for (const [id, key] of [["#prover-model", "proverModel"], ["#aux-model", "auxModel"]]) {
+  $(id).addEventListener("change", (e) => { settings[key] = e.target.value; saveSettings(settings); });
+}
+
 // ------------------------------------------------------------------ settings dialog
 
 const form = $("#settings-form");
@@ -485,7 +514,7 @@ form.addEventListener("submit", async (e) => {
     await api("GET", "/readyz");
     if (key) await api("GET", "/v1/status");
     $("#settings").close();
-    refreshStatus(); refreshJobs();
+    refreshStatus(); refreshJobs(); refreshModels();
   } catch (e2) {
     err.textContent = e2.message;
     err.hidden = false;
@@ -501,7 +530,7 @@ $("#toggle-key").addEventListener("click", () => {
 });
 $("#forget-key").addEventListener("click", () => {
   accessKey = ""; storeKey("", false); form.elements.key.value = "";
-  refreshStatus(); refreshJobs();
+  refreshStatus(); refreshJobs(); refreshModels();
 });
 $("#close-settings").addEventListener("click", () => $("#settings").close());
 $("#open-settings").addEventListener("click", openSettings);
@@ -516,4 +545,4 @@ $("#input").addEventListener("keydown", (e) => {
 });
 
 if (!base() || !accessKey) openSettings();
-else { refreshStatus(); refreshJobs(); }
+else { refreshStatus(); refreshJobs(); refreshModels(); }

@@ -109,9 +109,19 @@ Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/bench
 | `POST /v1/jobs/{id}/confirm` | `{"stmt": 1, "accept": true}` or `{"stmt": 1, "correction": "..."}` |
 | `POST /v1/jobs/{id}/cancel` | cancel a queued or running job |
 | `GET /v1/status` | your key's usage today (spend, remaining budget, active jobs) and server load |
+| `GET /v1/models` | the default prover and aux models and the others a job may choose |
 | `GET /healthz`, `GET /readyz` | public; liveness and readiness only (`{"ready": true}`), no stats |
 
-Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `no_split`, `no_explain`.
+Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `no_split`, `no_explain`,
+`prover_model`, `aux_model`.
+
+Clients may pick a job's prover and aux model only from what the operator
+offers: the defaults (`PROVER_MODEL`, `AUX_MODEL`) plus
+`-allowed-provers` / `-allowed-aux` (or `ALLOWED_PROVERS` / `ALLOWED_AUX`),
+comma-separated single models, e.g.
+`-allowed-provers anthropic:claude-opus-5-5,deepseek-v4-pro`. Anything else
+is rejected with 400. Models whose prices are unknown count as $0, so job
+and daily budgets do not limit them; the server warns at startup.
 Job states: `queued → running ⇄ awaiting_confirmation → done | failed | canceled`.
 
 ```sh
@@ -127,6 +137,8 @@ terminal, reconnect on dropped streams, and Ctrl-C to cancel:
 ```sh
 scripts/client.sh prove "For all real x, x^2 >= 0."
 scripts/client.sh prove --confirm -v "1) ... 2) ..."
+scripts/client.sh models                                  # models you may choose
+scripts/client.sh prove --prover anthropic:claude-opus-5-5 --aux deepseek-v4-pro "..."
 scripts/client.sh list | watch ID | result ID | status ID | cancel ID
 scripts/client.sh -r prove "..." | jq -c 'select(.type=="attempt")'   # --raw: server JSON as-is
 ```
@@ -189,9 +201,10 @@ Pick the server with `-s URL` before the command (for example
 
 ## Web client
 
-`web/` is a static page (plain HTML/CSS/JS, no build) that does what
-`client.sh` does. It lets you prove statements with live progress, confirm
-or correct formalizations, browse your jobs and download the Lean file.
+`temp_web_testing_tool/` is a temporary testing page (plain HTML/CSS/JS, no
+build) that does what `client.sh` does. It lets you prove statements with
+live progress, pick the prover and aux model the server offers, confirm or
+correct formalizations, browse your jobs and download the Lean file.
 Settings mirror the `client.sh` options:
 
 - **Connection:** server URL and access key. The key is kept for the tab
@@ -199,7 +212,7 @@ Settings mirror the `client.sh` options:
 - **Proving:** confirm, split, explanations, attempts, parallel, budget.
 - **Output:** show Lean feedback (`-v`) and raw output (`--raw`).
 
-- **Publish:** `.github/workflows/pages.yml` deploys `web/` to GitHub Pages
+- **Publish:** `.github/workflows/pages.yml` deploys `temp_web_testing_tool/` to GitHub Pages
   on every push that touches it. One-time setup: repository Settings → Pages
   → Source: GitHub Actions.
 - **Allow the page's origin on the server**, or the browser blocks its
@@ -207,7 +220,7 @@ Settings mirror the `client.sh` options:
   comma-separated). Pre-flight requests are answered before auth and rate
   limits, and cookies are never allowed. The key travels only in the
   `Authorization` header.
-- **Try it locally:** `python3 -m http.server 8000 -d web` and run the server
+- **Try it locally:** `python3 -m http.server 8000 -d temp_web_testing_tool` and run the server
   with `-cors-origins http://localhost:8000`.
 
 ## Running as a service
@@ -277,7 +290,7 @@ lean_env/             Lake project: Mathlib + REPL + Harness
   Harness/AxiomCheck.lean   #harness_axioms command
 scripts/bootstrap.sh  environment setup
 scripts/client.sh     example API client (shell)
-web/                  example API client (browser, GitHub Pages)
+temp_web_testing_tool/ temporary browser test client (GitHub Pages)
 ```
 
 ## How it works

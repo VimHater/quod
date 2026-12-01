@@ -7,6 +7,7 @@
 #   scripts/client.sh list | watch ID | result ID | status ID | cancel ID
 #   scripts/client.sh confirm ID STMT yes|no|"correction text"
 #   scripts/client.sh usage                                # your spend, budget and active jobs
+#   scripts/client.sh models                               # prover/aux models you may choose
 #   scripts/client.sh -s http://host:8080 prove "..."      # pick the server
 #
 # Global options (before the command):
@@ -115,6 +116,8 @@ prove options:
   --attempts N      proof attempts per session
   --parallel N      parallel proof sessions per statement
   --budget USD      LLM budget for this job
+  --prover MODEL    prover model for this job (see `models`)
+  --aux MODEL       aux (formalizing) model for this job (see `models`)
   -v, --verbose     show Lean feedback for failed attempts
 EOF
   exit "${1:-0}"
@@ -272,7 +275,7 @@ on_interrupt() {
 }
 
 cmd_prove() {
-  local confirm=false split=true explain=true attempts=0 parallel=0 budget=0 input
+  local confirm=false split=true explain=true attempts=0 parallel=0 budget=0 prover="" aux="" input
   while (( $# )); do
     case $1 in
       --confirm)    confirm=true ;;
@@ -282,6 +285,8 @@ cmd_prove() {
       --attempts)   attempts=${2:?}; shift ;;
       --parallel)   parallel=${2:?}; shift ;;
       --budget)     budget=${2:?}; shift ;;
+      --prover)     prover=${2:?}; shift ;;
+      --aux)        aux=${2:?}; shift ;;
       -v|--verbose) VERBOSE=true ;;
       -h|--help)    usage ;;
       --)           shift; break ;;
@@ -301,9 +306,10 @@ cmd_prove() {
   local body view
   body=$(jq -nc --arg input "$input" --argjson confirm "$confirm" --argjson split "$split" \
     --argjson explain "$explain" --argjson attempts "$attempts" --argjson parallel "$parallel" \
-    --argjson budget "$budget" '
+    --argjson budget "$budget" --arg prover "$prover" --arg aux "$aux" '
     {input: $input, options: ({confirm: $confirm, no_split: ($split | not), no_explain: ($explain | not),
-      attempts: $attempts, parallel: $parallel, budget_usd: $budget} | with_entries(select(.value != 0 and .value != false)))}')
+      attempts: $attempts, parallel: $parallel, budget_usd: $budget, prover_model: $prover, aux_model: $aux}
+      | with_entries(select(.value != 0 and .value != false and .value != "")))}')
   view=$(api POST /v1/jobs "$body")
   JOB_ID=$(jq -r .id <<<"$view")
   if (( RAW )); then
@@ -359,6 +365,7 @@ case ${1:-} in
   confirm) shift; cmd_confirm "$@" ;;
   health)  call GET /readyz ;;
   usage)   call GET /v1/status ;;
+  models)  call GET /v1/models "" '"prover (default first):", (.provers[] | "  " + .), "aux (default first):", (.aux[] | "  " + .)' ;;
   -h|--help|help|"") usage ;;
   *)       die "unknown command $1 (see --help)" ;;
 esac
