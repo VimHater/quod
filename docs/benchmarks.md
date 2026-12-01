@@ -1,0 +1,170 @@
+# Benchmarks
+
+Results of running the prover on fixed problems, and the protocol for future
+comparisons. Raw logs live next to this file under `docs/benchmarks/`.
+
+## Conventions
+
+- **Prover** is the model that searches for proofs; **aux** is the model
+  that splits the input, formalizes it in Lean, back-translates and explains
+  (`PROVER_MODEL` / `AUX_MODEL`, see the README).
+- **Solved** means the proof passed the independent re-check (kernel
+  re-check + axiom audit: only `propext`, `Classical.choice`, `Quot.sound`).
+- **Cost** is what the harness counted. DeepSeek models are billed per call.
+  Claude Opus 5.5 ran on a subscription and is reported at API list-price
+  estimates; GPT models ran on a subscription and count as $0. Neither
+  subscription is billed per call.
+- **Time** is wall-clock for the whole run, including Lean startup (≈ 5-30 s)
+  and the final re-check.
+
+## 2026-12-01 — IMO 2026 Problem 1
+
+Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p1/problem.txt)):
+2026 integers > 1 on a board; a move replaces m, n > 1 by gcd(m, n) and
+lcm(m, n)/gcd(m, n). (a) The process ends with exactly one integer M > 1.
+(b) M does not depend on the choices.
+
+The input was split into two statements, (a) and (b), each formalized and
+proved separately. All runs used `main` at 69018b8 (or its uncommitted
+equivalent), 60 min timeout, `-v -no-explain`.
+
+| # | Prover | Aux | Stages | (a) | (b) | Result | Time | LLM calls | Cost counted |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Claude Opus 5.5 | DeepSeek Flash | default (`fast,tools,deep-tools`) | ✓ fast, 2nd attempt | ✓ fast, 1st attempt | **2/2** | **4m37s** | 9 | $0.87 (list-price est., subscription) |
+| 2 | DeepSeek V4 Pro | DeepSeek Flash | `think,deep` | ✗ 11 attempts | not reached | 0/2 | 60m (timeout) | 14 | $1.40 (billed) |
+| 3 | GPT-6.1-sol | DeepSeek Flash | default | ✓ tools, 25th attempt | ✓ fast, 7th attempt | **2/2** | 20m26s | 63 | $0.009 (aux only) |
+| 4 | GPT-6.2-sol (effort high) | DeepSeek Flash | `deep-tools,deep` | ✓ deep-tools, 1st attempt | ✗ statement false | 1/2 | 14m24s | 79 | $0.006 (aux only) |
+| 5 | GPT-6.2-sol (effort high) | GPT-6.2-sol | `deep-tools,deep` | ✓ deep-tools, 5th attempt | ✓ deep-tools, 1st attempt | **2/2** | 9m52s | 69 | $0 |
+
+Logs: [`benchmarks/2026-12-01-imo2026p1/`](benchmarks/2026-12-01-imo2026p1/)
+(`01-…` to `05-…`, numbered as in the table).
+
+### Formalizations
+
+Each run formalized the problem afresh, so the provers did **not** face the
+same theorem. This is the main caveat of these runs.
+
+- **Run 1 (DeepSeek Flash):** `Move` relation on `Multiset ℕ`; (a) = no
+  infinite move sequence ∧ every reachable terminal multiset has exactly one
+  element > 1 ∧ a terminal one is reachable; (b) = any two reachable
+  terminal multisets have the same elements > 1. Faithful.
+- **Run 2 (DeepSeek Flash):** sequence `f : ℕ → Multiset ℕ` with step
+  hypotheses. Not checked in detail (never proved).
+- **Run 3 (DeepSeek Flash):** sequence `s : ℕ → Multiset ℕ` that moves while
+  a move exists and otherwise stays; (a) = reaches exactly one element > 1
+  and stays; (b) = ∃ M, every run ends at M. Faithful.
+- **Run 4 (DeepSeek Flash):** sequence `b : ℕ → Multiset ℕ` constrained
+  **only while ≥ 2 elements exceed 1**. (a) is still fine (it only asks to
+  reach one element > 1), but (b) is **false** as written: after the last
+  move the board is unconstrained. The prover found a counterexample (2026
+  copies of 2; after 2025 moves change the last 2 into 3 on one run only)
+  and stopped producing proofs. Not a prover failure.
+- **Run 5 (GPT-6.2-sol):** `board : ℕ → Fin 2026 → ℕ` (positions), each
+  step is a legal move on distinct positions or, only when none exists, no
+  change; (a) = some time has exactly one position > 1; (b) = two runs from
+  the same board end with the same value. Faithful.
+
+### Observations
+
+- **Prover quality.** Claude Opus 5.5 and GPT-6.x solved the problem;
+  DeepSeek V4 Pro did not. DeepSeek's failures were Lean-level, not
+  mathematical: wrong lemma names (`unknown_identifier` in almost every
+  attempt), type mismatches, one `forbidden_syntax`, and one 21m49s attempt
+  that spent its 65,536-token thinking budget and was truncated.
+- **Speed.** Claude Opus 5.5 solved both parts in the cheap `fast` stage
+  (≈ 1-2 min per call). GPT-6.1-sol needed the `tools` stage for (a).
+  GPT-6.2-sol at high effort took ≈ 4.5 min per call on (a).
+- **Aux model matters as much as the prover.** With DeepSeek Flash as aux,
+  run 4 got an unprovable statement for (b). With GPT-6.2-sol as aux
+  (run 5), both statements were faithful and formalization was ~3x faster
+  (20-23 s vs. ~76 s).
+- **Tools.** Runs 3 and 5 used the Lean tools (`search_lemmas`,
+  `check_proof`; up to 14 calls per attempt) through native tool calls.
+  Run 1 never reached a tools stage; in that setup Claude's tools would
+  have been described in the prompt rather than passed natively (see
+  README).
+- **Effort.** `effort none` maps to `low` on Claude (thinking cannot be
+  turned off), so Claude Opus 5.5's "fast" attempts still thought 4-9k
+  tokens; for GPT the effort field is omitted for `none`, so it used its
+  default. "fast" therefore does not mean the same thing across models.
+- GPT rows show 0 thinking tokens because reasoning tokens were not
+  reported, even when the model thought.
+
+### Earlier runs (PR #1 branch, not `main`)
+
+Three runs on the closed PR #1 branch (proof outlines, disproof,
+faithfulness check), prover and aux DeepSeek Flash: 0/2 each time (30 min
+timeout, $0.31; outline mode 29 min, $0.35; part (b) alone with `-v`,
+11.7 min, $0.12). They were dominated by branch-specific problems (outline
+`let` scoping bug rejected every outline, spurious "statement is false"
+claims, `forbidden_syntax` rejections) and are not comparable with the runs
+above.
+
+## Future comparisons
+
+Three questions, each needing its own protocol. All three should run on the
+same problem set and the same **fixed formalizations**, so only the variable
+under test changes.
+
+### Prerequisites
+
+1. **Problem set.** Besides IMO 2026 P1, a spread of difficulty: a dozen
+   easy Mathlib-style goals (seconds), several competition problems
+   (miniF2F / AMC / AIME level), and a few olympiad problems. Store each as
+   natural language plus a reviewed Lean statement.
+2. **Fixed-statement mode.** The CLI currently always formalizes. Add a way
+   to start from a given Lean theorem (skip split/formalize/back-translate),
+   so prover comparisons do not depend on the aux model's randomness.
+3. **Repetitions.** Single runs are anecdotes. Run each configuration
+   3-5 times and report solve rate, median time and spread.
+4. **Same budget per configuration**: wall-clock limit, number of LLM calls
+   or attempts, and (where billed) dollars. Report subscription runs as
+   list-price estimates so they can be compared with billed runs.
+5. **Record**: commit, models and efforts, stages, per-statement result,
+   attempts to success, LLM calls, thinking/output tokens, wall time, Lean
+   time, cost; keep raw logs as above.
+
+### A. Model only
+
+How good is each model at writing a correct Lean proof by itself?
+
+- One-shot proof generation from the fixed statement: no Lean feedback, no
+  tools, no repair rounds (`-stages fast -attempts 1`, `N` parallel
+  sessions for pass@N). Lean is used only to grade the final answer.
+- Metric: pass@1 and pass@k per model; error classes of failures
+  (`unknown_identifier`, `type_mismatch`, `unsolved_goals`, ...).
+- Compare at matched effort levels (and note where a model cannot match,
+  e.g. Claude has no thinking-off).
+
+### B. Model + Lean loop
+
+How much does the harness add on top of the model?
+
+- Same models and statements, with the full loop: Lean error feedback and
+  repair rounds, then tool stages (`search_lemmas`, `check_name`,
+  `find_lemma`, `check_proof`), the default ladder and an alternative
+  high-effort ladder (`deep-tools,deep`).
+- Metric: solve rate, attempts and time to first verified proof, and the
+  gain over A for the same model (A → B delta).
+- Native tool calls vs. tools described in the prompt can change results
+  for the same model; keep the access path fixed per model and note it.
+
+### C. Prover × aux pairs
+
+Which combination of formalizer and prover works best end to end?
+
+- Matrix of aux ∈ {DeepSeek Flash, DeepSeek V4 Pro, GPT-6.2-sol,
+  Claude Opus 5.5, …} × prover ∈ {DeepSeek V4 Pro, GPT-6.2-sol,
+  Claude Opus 5.5, …}, from natural-language input (formalization
+  included).
+- Metrics, kept separate:
+  - **Faithfulness** of each formalization (manual review against the
+    problem, or against the reviewed reference statement): faithful /
+    too weak / too strong / false.
+  - **Formalization cost**: time, calls, retries.
+  - **End-to-end** solve rate, time and cost.
+- Runs 4 and 5 above are the first data point: the same prover went from
+  1/2 to 2/2 when the aux model changed from DeepSeek Flash to GPT-6.2-sol.
+- Mixed model lists (`PROVER_MODEL=a,b,c`) rotate models across sessions;
+  use them for development, not for these measurements, so every result is
+  attributable to one model.

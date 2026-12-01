@@ -1,0 +1,574 @@
+[   0.0s] models: prover=claude-opus-5-5 aux=deepseek-flash
+[   0.0s] starting 1 Lean worker(s) (imports Mathlib)...
+[   3.2s] Lean ready in 3.2s
+[   5.0s] split: 2 statement(s)
+[   5.0s] stmt_1: formalizing: attempt 1
+[  80.9s] stmt_1: formalized as  theorem stmt_1 (s : Multiset ℕ) (hcard : s.card = 2026) (hgt : ∀ x ∈ s, 1 < x) : let Move : Multiset ℕ → Multiset ℕ → Prop := fun S T => ∃ a b : ℕ, ∃ r : Multiset ℕ, 1 < a ∧ 1 < b ∧ S = Multiset.cons a (Multiset.cons b r) ∧ T = Multiset.cons (Nat.gcd a b) (Multiset.cons (Nat.lcm a b / Nat.gcd a b) r); (∀ f : ℕ → Multiset ℕ, f 0 = s → (∀ i : ℕ, Move (f i) (f (i + 1))) → False) ∧ (∀ t : Multiset ℕ, Relation.ReflTransGen Move s t → (¬ ∃ u : Multiset ℕ, Move t u) → (t.filter (fun x : ℕ => 1 < x)).card = 1) ∧ (∃ t : Multiset ℕ, Relation.ReflTransGen Move s t ∧ (¬ ∃ u : Multiset ℕ, Move t u) ∧ (t.filter (fun x : ℕ => 1 < x)).card = 1)
+[  80.9s] stmt_1:   reads back as: Let s be a multiset of natural numbers with cardinality 2026 and all elements greater than 1. Define a "Move" relation on multisets: a move replaces two elements a, b > 1 of the multiset (the rest being r) by gcd(a,b) and lcm(a,b)/gcd(a,b). The theorem asserts three things: (1) there is no infinite sequence of such moves starting from s; (2) any terminal multiset reachable from s (one to which no further move applies) has exactly one element greater than 1 (counting with multiplicity); and (3) such a terminal multiset reachable from s actually exists.
+[  90.8s] stmt_1: automation: none of 9 tactics closed the goal (9.95s)
+[  90.8s] stmt_1: stage 1/3 "fast": claude-opus-5-5 effort none, 4 session(s) × 3 attempt(s)
+[ 179.2s] stmt_1: session 3 attempt 1 (fast): thinking… 10017 tokens after 1m28s
+[ 181.5s] stmt_1: [fast] attempt 3.1 ✗ tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed  (llm 1m28.3s, 7122 thinking tok, lean 2.362s, $0.2033)
+           │ The proof of `stmt_1` failed with 7 error(s).
+           │ 
+           │ Proof (line numbers refer to the proof body):
+           │    1 | intro Move
+           │    2 | have key : ∀ S T, (∀ x ∈ S, 0 < x) → Move S T →
+           │    3 |     (∀ x ∈ T, 0 < x) ∧ 1 ≤ (T.filter (fun x : ℕ => 1 < x)).card ∧
+           │    4 |     T.prod + (T.filter (fun x : ℕ => 1 < x)).card
+           │    5 |       < S.prod + (S.filter (fun x : ℕ => 1 < x)).card := by
+           │    6 |   rintro S T hS ⟨a, b, r, ha, hb, rfl, rfl⟩
+           │    7 |   have hr : ∀ x ∈ r, 0 < x := fun x hx => hS x (by simp [hx])
+           │    8 |   have hR : 0 < r.prod := by
+           │    9 |     apply Nat.pos_of_ne_zero
+           │   10 |     intro h
+           │   11 |     rw [Multiset.prod_eq_zero_iff] at h
+           │   12 |     exact absurd (hr 0 h) (lt_irrefl 0)
+           │   13 |   have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+           │   14 |   have hgl : Nat.gcd a b ∣ Nat.lcm a b := (Nat.gcd_dvd_left a b).trans (Nat.dvd_lcm_left a b)
+           │   15 |   have hl : 0 < Nat.lcm a b := Nat.lcm_pos (by omega) (by omega)
+           │   16 |   have hgm := Nat.gcd_mul_lcm a b
+           │   17 |   obtain ⟨k, hk⟩ := hgl
+           │   18 |   have hkdiv : Nat.lcm a b / Nat.gcd a b = k := by
+           │   19 |     rw [hk]; exact Nat.mul_div_cancel_left k hg
+           │   20 |   rw [hkdiv]
+           │   21 |   have hk0 : 0 < k := Nat.pos_of_ne_zero (by rintro rfl; rw [mul_zero] at hk; omega)
+           │   22 |   rw [hk] at hgm
+           │   23 |   set g := Nat.gcd a b with hgdef
+           │   24 |   have hcase : 1 < g ∨ 1 < k := by
+           │   25 |     by_contra h
+           │   26 |     push_neg at h
+           │   27 |     have h1 : g = 1 := by omega
+           │   28 |     have h2 : k = 1 := by omega
+           │   29 |     rw [h1, h2] at hgm
+           │   30 |     nlinarith
+           │   31 |   have A : 1 < g → g * (k * r.prod) < a * (b * r.prod) := by
+           │   32 |     intro h
+           │   33 |     have e : a * (b * r.prod) = g * (g * (k * r.prod)) := by
+           │   34 |       rw [show a * (b * r.prod) = (a * b) * r.prod by ring, ← hgm]; ring
+           │   35 |     rw [e]
+           │   36 |     have : 0 < g * (k * r.prod) := by positivity
+           │   37 |     nlinarith
+           │   38 |   have B : g = 1 → g * (k * r.prod) = a * (b * r.prod) := by
+           │   39 |     intro h
+           │   40 |     rw [show a * (b * r.prod) = (a * b) * r.prod by ring, ← hgm, h]; ring
+           │   41 |   refine ⟨?_, ?_, ?_⟩
+           │   42 |   · intro x hx
+           │   43 |     simp only [Multiset.mem_cons] at hx
+           │   44 |     rcases hx with rfl | rfl | hx
+           │   45 |     · exact hg
+           │   46 |     · exact hk0
+           │   47 |     · exact hr x hx
+           │   48 |   · simp only [Multiset.filter_cons]
+           │   49 |     split_ifs <;> simp only [Multiset.card_cons] <;> omega
+           │      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ error (tactic_failed):
+           │      |   `simp` made no progress
+           │      |   goal before `simp only [Multiset.card_cons]`:
+           │      |     case neg
+           │      |     s : Multiset ℕ
+           │      |     hcard : s.card = 2026
+           │      |     hgt : ∀ x ∈ s, 1 < x
+           │      |     Move : Multiset ℕ → Multiset ℕ → Prop :=
+           │      |       fun S T => ∃ a b r, 1 < a ∧ 1 < b ∧ S = a ::ₘ b ::ₘ r ∧ T = a.gcd b ::ₘ a.lcm b / a.gcd b ::ₘ r
+           │      |     a b : ℕ
+           │      |     r : Multiset ℕ
+           │      |     ha : 1 < a
+           │      |     hb : 1 < b
+           │      |     hS : ∀ x ∈ a ::ₘ b ::ₘ r, 0 < x
+           │      |     hr : ∀ x ∈ r, 0 < x
+           │      |     hR : 0 < r.prod
+           │      |     hl : 0 < a.lcm b
+           │      |     k : ℕ
+           │      |     hk0 : 0 < k
+           │      |     g : ℕ := a.gcd b
+           │      |     hg : 0 < g
+           │      |     hgm : g * (g * k) = a * b
+           │      |     hk : a.lcm b = g * k
+           │      |     hkdiv : a.lcm b / g = k
+           │      |     hgdef : g = a.gcd b
+           │      |     hcase : 1 < g ∨ 1 < k
+           │      |     A : 1 < g → g * (k * r.prod) < a * (b * r.prod)
+           │      |     B : g = 1 → g * (k * r.prod) = a * (b * r.prod)
+           │      |     h✝¹ : ¬1 < g
+           │      |     h✝ : ¬1 < k
+           │      |     ⊢ 1 ≤ (0 + (0 + Multiset.filter (fun x => 1 < x) r)).card
+           │      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ error (tactic_failed):
+           │      |   `simp` made no progress
+           │      |   goal before `simp only [Multiset.card_cons]`:
+           │      |     case neg
+           │      |     s : Multiset ℕ
+           │      |     hcard : s.card = 2026
+           │      |     hgt : ∀ x ∈ s, 1 < x
+           │      |     Move : Multiset ℕ → Multiset ℕ → Prop :=
+           │      |       fun S T => ∃ a b r, 1 < a ∧ 1 < b ∧ S = a ::ₘ b ::ₘ r ∧ T = a.gcd b ::ₘ a.lcm b / a.gcd b ::ₘ r
+           │      |     a b : ℕ
+           │      |     r : Multiset ℕ
+           │      |     ha : 1 < a
+           │      |     hb : 1 < b
+           │      |     hS : ∀ x ∈ a ::ₘ b ::ₘ r, 0 < x
+           │      |     hr : ∀ x ∈ r, 0 < x
+           │      |     hR : 0 < r.prod
+           │      |     hl : 0 < a.lcm b
+           │      |     k : ℕ
+           │      |     hk0 : 0 < k
+           │      |     g : ℕ := a.gcd b
+           │      |     hg : 0 < g
+           │      |     hgm : g * (g * k) = a * b
+           │      |     hk : a.lcm b = g * k
+           │      |     hkdiv : a.lcm b / g = k
+           │      |     hgdef : g = a.gcd b
+           │      |     hcase : 1 < g ∨ 1 < k
+           │      |     A : 1 < g → g * (k * r.prod) < a * (b * r.prod)
+           │      |     B : g = 1 → g * (k * r.prod) = a * (b * r.prod)
+           │      |     h✝¹ : ¬1 < g
+           │      |     h✝ : ¬1 < k
+           │      |     ⊢ 1 ≤ (0 + (0 + Multiset.filter (fun x => 1 < x) r)).card
+           │      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ error (tactic_failed):
+           │      |   `simp` made no progress
+           │      |   goal before `simp only [Multiset.card_cons]`:
+           │      |     case neg
+           │      |     s : Multiset ℕ
+           │      |     hcard : s.card = 2026
+           │      |     hgt : ∀ x ∈ s, 1 < x
+           │      |     Move : Multiset ℕ → Multiset ℕ → Prop :=
+           │      |       fun S T => ∃ a b r, 1 < a ∧ 1 < b ∧ S = a ::ₘ b ::ₘ r ∧ T = a.gcd b ::ₘ a.lcm b / a.gcd b ::ₘ r
+           │      |     a b : ℕ
+           │      |     r : Multiset ℕ
+           │      |     ha : 1 < a
+           │      |     hb : 1 < b
+           │      |     hS : ∀ x ∈ a ::ₘ b ::ₘ r, 0 < x
+           │      |     hr : ∀ x ∈ r, 0 < x
+           │      |     hR : 0 < r.prod
+           │      |     hl : 0 < a.lcm b
+           │      |     k : ℕ
+           │      |     hk0 : 0 < k
+           │      |     g : ℕ := a.gcd b
+           │      |     hg : 0 < g
+           │      |     hgm : g * (g * k) = a * b
+           │      |     hk : a.lcm b = g * k
+           │      |     hkdiv : a.lcm b / g = k
+           │      |     hgdef : g = a.gcd b
+           │      |     hcase : 1 < g ∨ 1 < k
+           │      |     A : 1 < g → g * (k * r.prod) < a * (b * r.prod)
+           │      |     B : g = 1 → g * (k * r.prod) = a * (b * r.prod)
+           │      |     h✝¹ : ¬1 < g
+           │      |     h✝ : ¬1 < k
+           │      |     ⊢ 1 ≤ (0 + (0 + Multiset.filter (fu
+           │ ... (feedback truncated)
+[ 194.4s] stmt_1: session 1 attempt 1 (fast): thinking… 12478 tokens after 1m44s
+[ 196.2s] stmt_1: session 4 attempt 1 (fast): thinking… 12126 tokens after 1m45s
+[ 196.6s] stmt_1: [fast] attempt 1.1 ✓ verified  (llm 1m43.6s, 9406 thinking tok, lean 2.197s, $0.2625)
+[ 196.8s] stmt_1: PROVED
+[ 196.8s] stmt_2: formalizing: attempt 1
+[ 210.9s] stmt_2: formalized as  theorem stmt_2 (s : Multiset ℕ) (hcard : s.card = 2026) (hgt : ∀ x ∈ s, 1 < x) : let Move : Multiset ℕ → Multiset ℕ → Prop := fun S T => ∃ a b : ℕ, ∃ r : Multiset ℕ, 1 < a ∧ 1 < b ∧ S = Multiset.cons a (Multiset.cons b r) ∧ T = Multiset.cons (Nat.gcd a b) (Multiset.cons (Nat.lcm a b / Nat.gcd a b) r); ∀ t₁ t₂ : Multiset ℕ, Relation.ReflTransGen Move s t₁ → Relation.ReflTransGen Move s t₂ → (¬ ∃ u : Multiset ℕ, Move t₁ u) → (¬ ∃ u : Multiset ℕ, Move t₂ u) → t₁.filter (fun x : ℕ => 1 < x) = t₂.filter (fun x : ℕ => 1 < x)
+[ 210.9s] stmt_2:   reads back as: The second statement says: for any multiset s of 2026 natural numbers all greater than 1, if we define a Move relation on multisets of naturals which replaces two entries a, b (both > 1) by gcd(a,b) and lcm(a,b)/gcd(a,b) (leaving the rest r unchanged), then any two terminal multisets reachable from s by a finite sequence of Moves (i.e. from which no further Move is possible) have the same multiset of entries greater than 1. In other words, the final multiset of integers exceeding 1 is independent of the order of moves.
+[ 220.5s] stmt_2: automation: none of 9 tactics closed the goal (9.6s)
+[ 220.5s] stmt_2: stage 1/3 "fast": claude-opus-5-5 effort none, 4 session(s) × 3 attempt(s)
+[ 269.2s] stmt_2: session 1 attempt 1 (fast): thinking… 5792 tokens after 49s
+[ 270.4s] stmt_2: [fast] attempt 1.1 ✓ verified  (llm 48.7s, 3931 thinking tok, lean 1.177s, $0.1335)
+[ 270.4s] stmt_2: PROVED
+[ 270.4s] independently re-checking 2 proof(s)...
+[ 280.9s] verified: 2/2 proof(s) confirmed by kernel re-check and axiom audit (10.5s)
+[ 280.9s] done: 2/2 proved
+
+── stmt_1 [proved] ──
+There are 2026 integers greater than 1 written on a blackboard, not necessarily different. In a move, Confucius chooses two integers m > 1 and n > 1 from different places on the blackboard and replaces these two integers with gcd(m, n) and lcm(m, n)/gcd(m, n). He continues to make moves while it is possible to do so. Prove that, regardless of the choices of Confucius, after finitely many moves, exactly one integer M on the blackboard is greater than 1.
+
+Lean:  theorem stmt_1 (s : Multiset ℕ) (hcard : s.card = 2026) (hgt : ∀ x ∈ s, 1 < x) : let Move : Multiset ℕ → Multiset ℕ → Prop := fun S T => ∃ a b : ℕ, ∃ r : Multiset ℕ, 1 < a ∧ 1 < b ∧ S = Multiset.cons a (Multiset.cons b r) ∧ T = Multiset.cons (Nat.gcd a b) (Multiset.cons (Nat.lcm a b / Nat.gcd a b) r); (∀ f : ℕ → Multiset ℕ, f 0 = s → (∀ i : ℕ, Move (f i) (f (i + 1))) → False) ∧ (∀ t : Multiset ℕ, Relation.ReflTransGen Move s t → (¬ ∃ u : Multiset ℕ, Move t u) → (t.filter (fun x : ℕ => 1 < x)).card = 1) ∧ (∃ t : Multiset ℕ, Relation.ReflTransGen Move s t ∧ (¬ ∃ u : Multiset ℕ, Move t u) ∧ (t.filter (fun x : ℕ => 1 < x)).card = 1)
+Means: Let s be a multiset of natural numbers with cardinality 2026 and all elements greater than 1. Define a "Move" relation on multisets: a move replaces two elements a, b > 1 of the multiset (the rest being r) by gcd(a,b) and lcm(a,b)/gcd(a,b). The theorem asserts three things: (1) there is no infinite sequence of such moves starting from s; (2) any terminal multiset reachable from s (one to which no further move applies) has exactly one element greater than 1 (counting with multiplicity); and (3) such a terminal multiset reachable from s actually exists.
+
+Proof:
+  intro Move
+  have key : ∀ S T, Move S T → (∀ x ∈ S, 0 < x) →
+      (∀ x ∈ T, 0 < x) ∧ Prod.Lex (· < ·) (· < ·)
+        (T.prod, (T.filter (fun x : ℕ => 1 < x)).card)
+        (S.prod, (S.filter (fun x : ℕ => 1 < x)).card) := by
+    rintro S T ⟨a, b, r, ha, hb, rfl, rfl⟩ hpos
+    have hr : ∀ x ∈ r, 0 < x := fun x hx => hpos x (by simp [hx])
+    have hrp : 0 < r.prod := Multiset.prod_pos hr
+    have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+    have hgl : Nat.gcd a b * Nat.lcm a b = a * b := Nat.gcd_mul_lcm a b
+    have hl : 0 < Nat.lcm a b := Nat.lcm_pos (by omega) (by omega)
+    have hdvd : Nat.gcd a b ∣ Nat.lcm a b :=
+      (Nat.gcd_dvd_left a b).trans (Nat.dvd_lcm_left a b)
+    have hq : Nat.gcd a b * (Nat.lcm a b / Nat.gcd a b) = Nat.lcm a b :=
+      Nat.mul_div_cancel' hdvd
+    have hq0 : 0 < Nat.lcm a b / Nat.gcd a b := by
+      apply Nat.pos_of_ne_zero; intro h; rw [h] at hq; omega
+    refine ⟨?_, ?_⟩
+    · intro x hx
+      simp only [Multiset.mem_cons] at hx
+      rcases hx with rfl | rfl | hx
+      · exact hg
+      · exact hq0
+      · exact hr x hx
+    · have hTp : (Nat.gcd a b ::ₘ (Nat.lcm a b / Nat.gcd a b) ::ₘ r).prod
+          = Nat.lcm a b * r.prod := by
+        rw [Multiset.prod_cons, Multiset.prod_cons, ← mul_assoc, hq]
+      have hSp : (a ::ₘ b ::ₘ r).prod = a * b * r.prod := by
+        rw [Multiset.prod_cons, Multiset.prod_cons, ← mul_assoc]
+      rw [hTp, hSp]
+      rcases Nat.lt_or_ge 1 (Nat.gcd a b) with h2 | h1
+      · apply Prod.Lex.left
+        have : Nat.lcm a b < a * b := by nlinarith
+        exact Nat.mul_lt_mul_of_pos_right this hrp
+      · have h1' : Nat.gcd a b = 1 := by omega
+        have hl' : Nat.lcm a b = a * b := by rw [h1'] at hgl; omega
+        rw [h1', hl', Nat.div_one]
+        apply Prod.Lex.right
+        have hab : 1 < a * b := by nlinarith
+        simp [Multiset.filter_cons, ha, hb, hab] <;> omega
+  have inv : ∀ S T, Move S T → (∃ x ∈ S, 1 < x) → ∃ x ∈ T, 1 < x := by
+    rintro S T ⟨a, b, r, ha, hb, rfl, rfl⟩ -
+    have hgl : Nat.gcd a b * Nat.lcm a b = a * b := Nat.gcd_mul_lcm a b
+    have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+    rcases Nat.lt_or_ge 1 (Nat.gcd a b) with h2 | h1
+    · exact ⟨_, by simp, h2⟩
+    · have h1' : Nat.gcd a b = 1 := by omega
+      refine ⟨Nat.lcm a b / Nat.gcd a b, by simp, ?_⟩
+      rw [h1', Nat.div_one]; rw [h1'] at hgl; nlinarith
+  have P1 : ∀ f : ℕ → Multiset ℕ, f 0 = s → (∀ i, Move (f i) (f (i+1))) → False := by
+    intro f h0 hstep
+    have hp : ∀ i, ∀ x ∈ f i, 0 < x := by
+      intro i
+      induction i with
+      | zero => rw [h0]; intro x hx; have := hgt x hx; omega
+      | succ i ih => exact (key _ _ (hstep i) ih).1
+    have wf : WellFounded (Prod.Lex (α := ℕ) (β := ℕ) (· < ·) (· < ·)) :=
+      WellFounded.prod_lex wellFounded_lt wellFounded_lt
+    obtain ⟨m, ⟨i, rfl⟩, hmin⟩ := wf.has_min
+      (Set.range fun i => ((f i).prod, ((f i).filter (fun x : ℕ => 1 < x)).card)) ⟨_, 0, rfl⟩
+    exact hmin _ ⟨i+1, rfl⟩ (key _ _ (hstep i) (hp i)).2
+  have P2 : ∀ t, Relation.ReflTransGen Move s t → (¬ ∃ u, Move t u) →
+      (t.filter (fun x : ℕ => 1 < x)).card = 1 := by
+    intro t hst
+    have hx : ∃ x ∈ t, 1 < x := by
+      induction hst with
+      | refl =>
+        obtain ⟨x, hx⟩ : ∃ x, x ∈ s := Multiset.card_pos_iff_exists_mem.mp (by omega)
+        exact ⟨x, hx, hgt x hx⟩
+      | tail _ hm ih => exact inv _ _ hm ih
+    intro hno
+    obtain ⟨x, hxt, hx1⟩ := hx
+    have hpos : 0 < (t.filter (fun x : ℕ => 1 < x)).card :=
+      Multiset.card_pos_iff_exists_mem.mpr ⟨x, Multiset.mem_filter.mpr ⟨hxt, hx1⟩⟩
+    by_contra hne
+    have h2 : 2 ≤ (t.filter (fun x : ℕ => 1 < x)).card := by omega
+    obtain ⟨a, ha⟩ := Multiset.card_pos_iff_exists_mem.mp
+      (by omega : 0 < (t.filter (fun x : ℕ => 1 < x)).card)
+    obtain ⟨q1, hq1⟩ := Multiset.exists_cons_of_mem ha
+    have : 0 < q1.card := by rw [hq1, Multiset.card_cons] at h2; omega
+    obtain ⟨b, hb⟩ := Multiset.card_pos_iff_exists_mem.mp this
+    obtain ⟨q2, hq2⟩ := Multiset.exists_cons_of_mem hb
+    have hle : a ::ₘ b ::ₘ q2 ≤ t := by
+      rw [← hq2, ← hq1]; exact Multiset.filter_le _ _
+    obtain ⟨u, hu⟩ := Multiset.le_iff_exists_add.mp hle
+    have ha1 : 1 < a := (Multiset.mem_filter.mp ha).2
+    have hb1 : 1 < b := by
+      have : b ∈ t.filter (fun x : ℕ => 1 < x) := by
+        rw [hq1]; exact Multiset.mem_cons_of_mem hb
+      exact (Multiset.mem_filter.mp this).2
+    exact hno ⟨_, a, b, q2 + u, ha1, hb1, by rw [hu]; simp [Multiset.cons_add], rfl⟩
+  refine ⟨P1, P2, ?_⟩
+  by_contra hc
+  have hex : ∀ t, Relation.ReflTransGen Move s t → ∃ u, Move t u := by
+    intro t ht; by_contra hno; exact hc ⟨t, ht, hno, P2 t ht hno⟩
+  let g : ℕ → {t // Relation.ReflTransGen Move s t} := fun n =>
+    Nat.rec (motive := fun _ => {t // Relation.ReflTransGen Move s t})
+      ⟨s, Relation.ReflTransGen.refl⟩
+      (fun _ p => ⟨Classical.choose (hex p.1 p.2),
+        p.2.tail (Classical.choose_spec (hex p.1 p.2))⟩) n
+  exact P1 (fun i => (g i).1) rfl (fun i => Classical.choose_spec (hex (g i).1 (g i).2))
+
+Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── stmt_2 [proved] ──
+There are 2026 integers greater than 1 written on a blackboard, not necessarily different. In a move, Confucius chooses two integers m > 1 and n > 1 from different places on the blackboard and replaces these two integers with gcd(m, n) and lcm(m, n)/gcd(m, n). He continues to make moves while it is possible to do so. Prove that the value of M (the unique integer greater than 1 remaining on the blackboard after finitely many moves, as in part (a)) does not depend on the choices of Confucius.
+
+Lean:  theorem stmt_2 (s : Multiset ℕ) (hcard : s.card = 2026) (hgt : ∀ x ∈ s, 1 < x) : let Move : Multiset ℕ → Multiset ℕ → Prop := fun S T => ∃ a b : ℕ, ∃ r : Multiset ℕ, 1 < a ∧ 1 < b ∧ S = Multiset.cons a (Multiset.cons b r) ∧ T = Multiset.cons (Nat.gcd a b) (Multiset.cons (Nat.lcm a b / Nat.gcd a b) r); ∀ t₁ t₂ : Multiset ℕ, Relation.ReflTransGen Move s t₁ → Relation.ReflTransGen Move s t₂ → (¬ ∃ u : Multiset ℕ, Move t₁ u) → (¬ ∃ u : Multiset ℕ, Move t₂ u) → t₁.filter (fun x : ℕ => 1 < x) = t₂.filter (fun x : ℕ => 1 < x)
+Means: The second statement says: for any multiset s of 2026 natural numbers all greater than 1, if we define a Move relation on multisets of naturals which replaces two entries a, b (both > 1) by gcd(a,b) and lcm(a,b)/gcd(a,b) (leaving the rest r unchanged), then any two terminal multisets reachable from s by a finite sequence of Moves (i.e. from which no further Move is possible) have the same multiset of entries greater than 1. In other words, the final multiset of integers exceeding 1 is independent of the order of moves.
+
+Proof:
+  intro Move t1 t2 h1 h2 n1 n2
+  have A := (stmt_1 s hcard hgt).2.1
+  have step : ∀ S T, Move S T → (∀ x ∈ S, 0 < x) → (∀ x ∈ T, 0 < x) ∧
+      ∀ p, (S.map (fun x => x.factorization p)).gcd = (T.map (fun x => x.factorization p)).gcd := by
+    rintro S T ⟨a, b, r, ha, hb, rfl, rfl⟩ hpos
+    have hr : ∀ x ∈ r, 0 < x := fun x hx => hpos x (by simp [hx])
+    have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+    have hl : 0 < Nat.lcm a b := Nat.lcm_pos (by omega) (by omega)
+    have hd : Nat.gcd a b ∣ Nat.lcm a b := dvd_trans (Nat.gcd_dvd_left a b) (Nat.dvd_lcm_left a b)
+    refine ⟨?_, fun p => ?_⟩
+    · intro x hx
+      simp only [Multiset.mem_cons] at hx
+      rcases hx with rfl | rfl | hx
+      · exact hg
+      · exact Nat.div_pos (Nat.le_of_dvd hl hd) hg
+      · exact hr x hx
+    · simp only [Multiset.map_cons, Multiset.gcd_cons]
+      rw [Nat.factorization_div hd, Nat.factorization_lcm (by omega) (by omega),
+        Nat.factorization_gcd (by omega) (by omega)]
+      simp only [Finsupp.tsub_apply, Finsupp.sup_apply, Finsupp.inf_apply]
+      generalize a.factorization p = x
+      generalize b.factorization p = y
+      generalize (Multiset.map (fun x => x.factorization p) r).gcd = R
+      change Nat.gcd x (Nat.gcd y R) = Nat.gcd (x ⊓ y) (Nat.gcd (x ⊔ y - x ⊓ y) R)
+      rw [← Nat.gcd_assoc, ← Nat.gcd_assoc]
+      congr 1
+      rcases le_total x y with h | h
+      · rw [inf_eq_left.mpr h, sup_eq_right.mpr h, Nat.gcd_sub_self_right h]
+      · rw [inf_eq_right.mpr h, sup_eq_left.mpr h, Nat.gcd_sub_self_right h, Nat.gcd_comm]
+  have inv : ∀ T, Relation.ReflTransGen Move s T → (∀ x ∈ T, 0 < x) ∧
+      ∀ p, (s.map (fun x => x.factorization p)).gcd = (T.map (fun x => x.factorization p)).gcd := by
+    intro T hT
+    induction hT with
+    | refl => exact ⟨fun x hx => by have := hgt x hx; omega, fun p => rfl⟩
+    | tail _ hm ih =>
+      obtain ⟨h1, h2⟩ := step _ _ hm ih.1
+      exact ⟨h1, fun p => (ih.2 p).trans (h2 p)⟩
+  have fin : ∀ T, Relation.ReflTransGen Move s T → (¬ ∃ u, Move T u) → ∃ M, 0 < M ∧
+      T.filter (fun x : ℕ => 1 < x) = {M} ∧
+      ∀ p, (s.map (fun x => x.factorization p)).gcd = M.factorization p := by
+    intro T hT hn
+    obtain ⟨hpos, hG⟩ := inv T hT
+    have hc : (T.filter (fun x : ℕ => 1 < x)).card = 1 := A T hT hn
+    obtain ⟨M, hM⟩ := Multiset.card_eq_one.mp hc
+    have hMm : M ∈ T.filter (fun x : ℕ => 1 < x) := by rw [hM]; simp
+    rw [Multiset.mem_filter] at hMm
+    refine ⟨M, by omega, hM, fun p => ?_⟩
+    rw [hG p, ← Multiset.filter_add_not (fun x : ℕ => 1 < x) T, Multiset.map_add,
+      Multiset.gcd_add, hM]
+    have : (Multiset.map (fun x => x.factorization p)
+        (T.filter (fun x => ¬ 1 < x))).gcd = 0 := by
+      rw [Multiset.gcd_eq_zero_iff]
+      intro y hy
+      simp only [Multiset.mem_map, Multiset.mem_filter] at hy
+      obtain ⟨x, ⟨hxT, hx1⟩, rfl⟩ := hy
+      have := hpos x hxT
+      have : x = 1 := by omega
+      subst this; simp
+    rw [this]; simp
+  obtain ⟨M1, p1, e1, f1⟩ := fin t1 h1 n1
+  obtain ⟨M2, p2, e2, f2⟩ := fin t2 h2 n2
+  rw [e1, e2]
+  congr 1
+  exact Nat.eq_of_factorization_eq (by omega) (by omega) (fun p => (f1 p).symm.trans (f2 p))
+
+Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (s : Multiset ℕ)
+    (hcard : s.card = 2026)
+    (hgt : ∀ x ∈ s, 1 < x) :
+    let Move : Multiset ℕ → Multiset ℕ → Prop :=
+      fun S T =>
+        ∃ a b : ℕ, ∃ r : Multiset ℕ,
+          1 < a ∧ 1 < b ∧
+          S = Multiset.cons a (Multiset.cons b r) ∧
+          T = Multiset.cons (Nat.gcd a b)
+                (Multiset.cons (Nat.lcm a b / Nat.gcd a b) r);
+    (∀ f : ℕ → Multiset ℕ,
+       f 0 = s →
+       (∀ i : ℕ, Move (f i) (f (i + 1))) →
+       False) ∧
+    (∀ t : Multiset ℕ,
+       Relation.ReflTransGen Move s t →
+       (¬ ∃ u : Multiset ℕ, Move t u) →
+       (t.filter (fun x : ℕ => 1 < x)).card = 1) ∧
+    (∃ t : Multiset ℕ,
+       Relation.ReflTransGen Move s t ∧
+       (¬ ∃ u : Multiset ℕ, Move t u) ∧
+       (t.filter (fun x : ℕ => 1 < x)).card = 1) := by
+  intro Move
+  have key : ∀ S T, Move S T → (∀ x ∈ S, 0 < x) →
+      (∀ x ∈ T, 0 < x) ∧ Prod.Lex (· < ·) (· < ·)
+        (T.prod, (T.filter (fun x : ℕ => 1 < x)).card)
+        (S.prod, (S.filter (fun x : ℕ => 1 < x)).card) := by
+    rintro S T ⟨a, b, r, ha, hb, rfl, rfl⟩ hpos
+    have hr : ∀ x ∈ r, 0 < x := fun x hx => hpos x (by simp [hx])
+    have hrp : 0 < r.prod := Multiset.prod_pos hr
+    have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+    have hgl : Nat.gcd a b * Nat.lcm a b = a * b := Nat.gcd_mul_lcm a b
+    have hl : 0 < Nat.lcm a b := Nat.lcm_pos (by omega) (by omega)
+    have hdvd : Nat.gcd a b ∣ Nat.lcm a b :=
+      (Nat.gcd_dvd_left a b).trans (Nat.dvd_lcm_left a b)
+    have hq : Nat.gcd a b * (Nat.lcm a b / Nat.gcd a b) = Nat.lcm a b :=
+      Nat.mul_div_cancel' hdvd
+    have hq0 : 0 < Nat.lcm a b / Nat.gcd a b := by
+      apply Nat.pos_of_ne_zero; intro h; rw [h] at hq; omega
+    refine ⟨?_, ?_⟩
+    · intro x hx
+      simp only [Multiset.mem_cons] at hx
+      rcases hx with rfl | rfl | hx
+      · exact hg
+      · exact hq0
+      · exact hr x hx
+    · have hTp : (Nat.gcd a b ::ₘ (Nat.lcm a b / Nat.gcd a b) ::ₘ r).prod
+          = Nat.lcm a b * r.prod := by
+        rw [Multiset.prod_cons, Multiset.prod_cons, ← mul_assoc, hq]
+      have hSp : (a ::ₘ b ::ₘ r).prod = a * b * r.prod := by
+        rw [Multiset.prod_cons, Multiset.prod_cons, ← mul_assoc]
+      rw [hTp, hSp]
+      rcases Nat.lt_or_ge 1 (Nat.gcd a b) with h2 | h1
+      · apply Prod.Lex.left
+        have : Nat.lcm a b < a * b := by nlinarith
+        exact Nat.mul_lt_mul_of_pos_right this hrp
+      · have h1' : Nat.gcd a b = 1 := by omega
+        have hl' : Nat.lcm a b = a * b := by rw [h1'] at hgl; omega
+        rw [h1', hl', Nat.div_one]
+        apply Prod.Lex.right
+        have hab : 1 < a * b := by nlinarith
+        simp [Multiset.filter_cons, ha, hb, hab] <;> omega
+  have inv : ∀ S T, Move S T → (∃ x ∈ S, 1 < x) → ∃ x ∈ T, 1 < x := by
+    rintro S T ⟨a, b, r, ha, hb, rfl, rfl⟩ -
+    have hgl : Nat.gcd a b * Nat.lcm a b = a * b := Nat.gcd_mul_lcm a b
+    have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+    rcases Nat.lt_or_ge 1 (Nat.gcd a b) with h2 | h1
+    · exact ⟨_, by simp, h2⟩
+    · have h1' : Nat.gcd a b = 1 := by omega
+      refine ⟨Nat.lcm a b / Nat.gcd a b, by simp, ?_⟩
+      rw [h1', Nat.div_one]; rw [h1'] at hgl; nlinarith
+  have P1 : ∀ f : ℕ → Multiset ℕ, f 0 = s → (∀ i, Move (f i) (f (i+1))) → False := by
+    intro f h0 hstep
+    have hp : ∀ i, ∀ x ∈ f i, 0 < x := by
+      intro i
+      induction i with
+      | zero => rw [h0]; intro x hx; have := hgt x hx; omega
+      | succ i ih => exact (key _ _ (hstep i) ih).1
+    have wf : WellFounded (Prod.Lex (α := ℕ) (β := ℕ) (· < ·) (· < ·)) :=
+      WellFounded.prod_lex wellFounded_lt wellFounded_lt
+    obtain ⟨m, ⟨i, rfl⟩, hmin⟩ := wf.has_min
+      (Set.range fun i => ((f i).prod, ((f i).filter (fun x : ℕ => 1 < x)).card)) ⟨_, 0, rfl⟩
+    exact hmin _ ⟨i+1, rfl⟩ (key _ _ (hstep i) (hp i)).2
+  have P2 : ∀ t, Relation.ReflTransGen Move s t → (¬ ∃ u, Move t u) →
+      (t.filter (fun x : ℕ => 1 < x)).card = 1 := by
+    intro t hst
+    have hx : ∃ x ∈ t, 1 < x := by
+      induction hst with
+      | refl =>
+        obtain ⟨x, hx⟩ : ∃ x, x ∈ s := Multiset.card_pos_iff_exists_mem.mp (by omega)
+        exact ⟨x, hx, hgt x hx⟩
+      | tail _ hm ih => exact inv _ _ hm ih
+    intro hno
+    obtain ⟨x, hxt, hx1⟩ := hx
+    have hpos : 0 < (t.filter (fun x : ℕ => 1 < x)).card :=
+      Multiset.card_pos_iff_exists_mem.mpr ⟨x, Multiset.mem_filter.mpr ⟨hxt, hx1⟩⟩
+    by_contra hne
+    have h2 : 2 ≤ (t.filter (fun x : ℕ => 1 < x)).card := by omega
+    obtain ⟨a, ha⟩ := Multiset.card_pos_iff_exists_mem.mp
+      (by omega : 0 < (t.filter (fun x : ℕ => 1 < x)).card)
+    obtain ⟨q1, hq1⟩ := Multiset.exists_cons_of_mem ha
+    have : 0 < q1.card := by rw [hq1, Multiset.card_cons] at h2; omega
+    obtain ⟨b, hb⟩ := Multiset.card_pos_iff_exists_mem.mp this
+    obtain ⟨q2, hq2⟩ := Multiset.exists_cons_of_mem hb
+    have hle : a ::ₘ b ::ₘ q2 ≤ t := by
+      rw [← hq2, ← hq1]; exact Multiset.filter_le _ _
+    obtain ⟨u, hu⟩ := Multiset.le_iff_exists_add.mp hle
+    have ha1 : 1 < a := (Multiset.mem_filter.mp ha).2
+    have hb1 : 1 < b := by
+      have : b ∈ t.filter (fun x : ℕ => 1 < x) := by
+        rw [hq1]; exact Multiset.mem_cons_of_mem hb
+      exact (Multiset.mem_filter.mp this).2
+    exact hno ⟨_, a, b, q2 + u, ha1, hb1, by rw [hu]; simp [Multiset.cons_add], rfl⟩
+  refine ⟨P1, P2, ?_⟩
+  by_contra hc
+  have hex : ∀ t, Relation.ReflTransGen Move s t → ∃ u, Move t u := by
+    intro t ht; by_contra hno; exact hc ⟨t, ht, hno, P2 t ht hno⟩
+  let g : ℕ → {t // Relation.ReflTransGen Move s t} := fun n =>
+    Nat.rec (motive := fun _ => {t // Relation.ReflTransGen Move s t})
+      ⟨s, Relation.ReflTransGen.refl⟩
+      (fun _ p => ⟨Classical.choose (hex p.1 p.2),
+        p.2.tail (Classical.choose_spec (hex p.1 p.2))⟩) n
+  exact P1 (fun i => (g i).1) rfl (fun i => Classical.choose_spec (hex (g i).1 (g i).2))
+
+#harness_axioms stmt_1
+
+
+theorem stmt_2 (s : Multiset ℕ)
+    (hcard : s.card = 2026)
+    (hgt : ∀ x ∈ s, 1 < x) :
+    let Move : Multiset ℕ → Multiset ℕ → Prop :=
+      fun S T =>
+        ∃ a b : ℕ, ∃ r : Multiset ℕ,
+          1 < a ∧ 1 < b ∧
+          S = Multiset.cons a (Multiset.cons b r) ∧
+          T = Multiset.cons (Nat.gcd a b)
+                (Multiset.cons (Nat.lcm a b / Nat.gcd a b) r);
+    ∀ t₁ t₂ : Multiset ℕ,
+      Relation.ReflTransGen Move s t₁ →
+      Relation.ReflTransGen Move s t₂ →
+      (¬ ∃ u : Multiset ℕ, Move t₁ u) →
+      (¬ ∃ u : Multiset ℕ, Move t₂ u) →
+      t₁.filter (fun x : ℕ => 1 < x) = t₂.filter (fun x : ℕ => 1 < x) := by
+  intro Move t1 t2 h1 h2 n1 n2
+  have A := (stmt_1 s hcard hgt).2.1
+  have step : ∀ S T, Move S T → (∀ x ∈ S, 0 < x) → (∀ x ∈ T, 0 < x) ∧
+      ∀ p, (S.map (fun x => x.factorization p)).gcd = (T.map (fun x => x.factorization p)).gcd := by
+    rintro S T ⟨a, b, r, ha, hb, rfl, rfl⟩ hpos
+    have hr : ∀ x ∈ r, 0 < x := fun x hx => hpos x (by simp [hx])
+    have hg : 0 < Nat.gcd a b := Nat.gcd_pos_of_pos_left _ (by omega)
+    have hl : 0 < Nat.lcm a b := Nat.lcm_pos (by omega) (by omega)
+    have hd : Nat.gcd a b ∣ Nat.lcm a b := dvd_trans (Nat.gcd_dvd_left a b) (Nat.dvd_lcm_left a b)
+    refine ⟨?_, fun p => ?_⟩
+    · intro x hx
+      simp only [Multiset.mem_cons] at hx
+      rcases hx with rfl | rfl | hx
+      · exact hg
+      · exact Nat.div_pos (Nat.le_of_dvd hl hd) hg
+      · exact hr x hx
+    · simp only [Multiset.map_cons, Multiset.gcd_cons]
+      rw [Nat.factorization_div hd, Nat.factorization_lcm (by omega) (by omega),
+        Nat.factorization_gcd (by omega) (by omega)]
+      simp only [Finsupp.tsub_apply, Finsupp.sup_apply, Finsupp.inf_apply]
+      generalize a.factorization p = x
+      generalize b.factorization p = y
+      generalize (Multiset.map (fun x => x.factorization p) r).gcd = R
+      change Nat.gcd x (Nat.gcd y R) = Nat.gcd (x ⊓ y) (Nat.gcd (x ⊔ y - x ⊓ y) R)
+      rw [← Nat.gcd_assoc, ← Nat.gcd_assoc]
+      congr 1
+      rcases le_total x y with h | h
+      · rw [inf_eq_left.mpr h, sup_eq_right.mpr h, Nat.gcd_sub_self_right h]
+      · rw [inf_eq_right.mpr h, sup_eq_left.mpr h, Nat.gcd_sub_self_right h, Nat.gcd_comm]
+  have inv : ∀ T, Relation.ReflTransGen Move s T → (∀ x ∈ T, 0 < x) ∧
+      ∀ p, (s.map (fun x => x.factorization p)).gcd = (T.map (fun x => x.factorization p)).gcd := by
+    intro T hT
+    induction hT with
+    | refl => exact ⟨fun x hx => by have := hgt x hx; omega, fun p => rfl⟩
+    | tail _ hm ih =>
+      obtain ⟨h1, h2⟩ := step _ _ hm ih.1
+      exact ⟨h1, fun p => (ih.2 p).trans (h2 p)⟩
+  have fin : ∀ T, Relation.ReflTransGen Move s T → (¬ ∃ u, Move T u) → ∃ M, 0 < M ∧
+      T.filter (fun x : ℕ => 1 < x) = {M} ∧
+      ∀ p, (s.map (fun x => x.factorization p)).gcd = M.factorization p := by
+    intro T hT hn
+    obtain ⟨hpos, hG⟩ := inv T hT
+    have hc : (T.filter (fun x : ℕ => 1 < x)).card = 1 := A T hT hn
+    obtain ⟨M, hM⟩ := Multiset.card_eq_one.mp hc
+    have hMm : M ∈ T.filter (fun x : ℕ => 1 < x) := by rw [hM]; simp
+    rw [Multiset.mem_filter] at hMm
+    refine ⟨M, by omega, hM, fun p => ?_⟩
+    rw [hG p, ← Multiset.filter_add_not (fun x : ℕ => 1 < x) T, Multiset.map_add,
+      Multiset.gcd_add, hM]
+    have : (Multiset.map (fun x => x.factorization p)
+        (T.filter (fun x => ¬ 1 < x))).gcd = 0 := by
+      rw [Multiset.gcd_eq_zero_iff]
+      intro y hy
+      simp only [Multiset.mem_map, Multiset.mem_filter] at hy
+      obtain ⟨x, ⟨hxT, hx1⟩, rfl⟩ := hy
+      have := hpos x hxT
+      have : x = 1 := by omega
+      subst this; simp
+    rw [this]; simp
+  obtain ⟨M1, p1, e1, f1⟩ := fin t1 h1 n1
+  obtain ⟨M2, p2, e2, f2⟩ := fin t2 h2 n2
+  rw [e1, e2]
+  congr 1
+  exact Nat.eq_of_factorization_eq (by omega) (by omega) (fun p => (f1 p).symm.trans (f2 p))
+
+#harness_axioms stmt_2
+
+
+4m37.2s, $0.8656 over 9 LLM calls
