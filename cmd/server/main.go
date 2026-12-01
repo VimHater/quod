@@ -50,6 +50,8 @@ func main() {
 		maxQueued   = flag.Int("max-queued", 32, "jobs waiting before 429")
 		model       = flag.String("model", "", "prover model, PROVIDER:MODEL (deepseek, 9router, openai, anthropic; default: PROVER_MODEL, else deepseek-flash)")
 		auxModel    = flag.String("aux-model", "", "model for splitting, formalizing, back-translation and explanations (default: AUX_MODEL, else deepseek-flash)")
+		allowCLI    = flag.Bool("allow-claude-cli", false, "allow claude-cli: models (the logged-in Claude Code subscription of the account running the server); personal use only: never on a server other people have keys for")
+		claudeBin   = flag.String("claude-bin", "claude", "Claude Code CLI for claude-cli: models")
 		allowProver = flag.String("allowed-provers", "", "extra prover models clients may choose per job, comma-separated (default: ALLOWED_PROVERS; the default prover is always allowed)")
 		allowAux    = flag.String("allowed-aux", "", "extra aux models clients may choose per job, comma-separated (default: ALLOWED_AUX; the default aux model is always allowed)")
 		effort      = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
@@ -101,9 +103,17 @@ func main() {
 		log.Warn("authentication disabled (-auth none): development only, localhost only")
 	}
 
-	// claude-cli is never enabled here: a Claude subscription is for its
-	// owner's personal use, not for serving other people's jobs.
-	router := llm.NewRouterFromEnv(llm.RouterOptions{})
+	// claude-cli bills the logged-in Claude subscription of the account the
+	// server runs as. A subscription is for its owner's personal use, so it
+	// is off unless the operator opts in for a server only they use.
+	router := llm.NewRouterFromEnv(llm.RouterOptions{ClaudeCLI: *allowCLI, ClaudeBin: *claudeBin})
+	if *allowCLI {
+		if router.Providers[llm.ProviderClaudeCLI] == nil {
+			fmt.Fprintf(os.Stderr, "server: -allow-claude-cli: %s not found in PATH\n", *claudeBin)
+			os.Exit(2)
+		}
+		log.Warn("claude-cli enabled: jobs may run on this account's personal Claude subscription; only give access keys to yourself")
+	}
 	prover, aux, err := router.ResolveModels(*model, *auxModel)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "server:", err)

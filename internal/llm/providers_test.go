@@ -32,7 +32,7 @@ func TestRouter(t *testing.T) {
 	}
 	for model, wantErr := range map[string]string{
 		"anthropic:claude-opus-5-5": "ANTHROPIC_API_KEY",
-		"claude-cli:opus":           "prove command",
+		"claude-cli:opus":           "-allow-claude-cli",
 		"cx/gpt-6.2-sol":            "prefix it with a provider",
 		"9router:":                  "empty model id",
 		"deepseek-flash":            "",

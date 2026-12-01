@@ -69,7 +69,7 @@ in `.env` or override them with `-model` / `-aux-model`.
 | `9router` | `9router:cx/gpt-6.2-sol` | `NINEROUTER_BASE_URL`, `NINEROUTER_API_KEY` | OpenAI-compatible gateway; prices unknown, counted as $0 |
 | `openai` | `openai:gpt-6.2` | `OPENAI_API_KEY` (`OPENAI_BASE_URL`) | prices unknown, counted as $0 |
 | `anthropic` | `anthropic:claude-opus-5-5` | `ANTHROPIC_API_KEY` (`ANTHROPIC_BASE_URL`) | Claude API: streaming, adaptive thinking, native tools |
-| `claude-cli` | `claude-cli:opus` | logged-in `claude` CLI | `prove` only, never the server: bills your personal subscription |
+| `claude-cli` | `claude-cli:opus` | logged-in `claude` CLI | bills your personal subscription: `prove`, or a server only you use with `-allow-claude-cli` |
 
 Defaults: prover `deepseek-flash`; aux `deepseek-flash`, or the prover model
 when DeepSeek is not configured. Formalization quality matters as much as

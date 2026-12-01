@@ -111,7 +111,7 @@ func providerHint(p string) string {
 	case ProviderAnthropic:
 		return "set ANTHROPIC_API_KEY"
 	case ProviderClaudeCLI:
-		return "only the prove command can use it, with the claude CLI installed and logged in"
+		return "the prove command can use it, and the server with -allow-claude-cli; needs the claude CLI installed and logged in"
 	}
 	return "known providers: " + strings.Join(knownProviders, ", ")
 }
