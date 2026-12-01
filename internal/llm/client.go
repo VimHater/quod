@@ -48,6 +48,10 @@ type Message struct {
 	ReasoningContent string     `json:"reasoning_content,omitempty"`
 	ToolCalls        []ToolCall `json:"tool_calls,omitempty"`   // assistant: calls requested
 	ToolCallID       string     `json:"tool_call_id,omitempty"` // tool: which call this answers
+	// Native is the provider's own form of an assistant turn (from
+	// Response.Native), replayed as is by providers that understand it, e.g.
+	// to keep Claude's thinking blocks across tool calls.
+	Native any `json:"-"`
 }
 
 // Tool describes a function the model may call (OpenAI-compatible).
@@ -136,6 +140,7 @@ type Response struct {
 	Usage        Usage
 	CostUSD      float64
 	Latency      time.Duration
+	Native       any // provider-specific assistant turn; see Message.Native
 }
 
 // Chatter is the interface the prompt layer depends on (fake it in tests).
@@ -145,20 +150,34 @@ type Chatter interface {
 
 // APIError is a non-2xx response or an unusable completion.
 type APIError struct {
-	Status    int // HTTP status; 0 for in-body failures
+	Provider  string // e.g. "deepseek", "anthropic"; empty = "llm"
+	Status    int    // HTTP status; 0 for in-body failures
 	Message   string
 	Retryable bool
 }
 
 func (e *APIError) Error() string {
-	if e.Status == 0 {
-		return "deepseek: " + e.Message
+	p := e.Provider
+	if p == "" {
+		p = "llm"
 	}
-	return fmt.Sprintf("deepseek: HTTP %d: %s", e.Status, e.Message)
+	if e.Status == 0 {
+		return p + ": " + e.Message
+	}
+	return fmt.Sprintf("%s: HTTP %d: %s", p, e.Status, e.Message)
+}
+
+// tagProvider fills in the provider of an *APIError.
+func tagProvider(err error, provider string) error {
+	var ae *APIError
+	if errors.As(err, &ae) && ae.Provider == "" {
+		ae.Provider = provider
+	}
+	return err
 }
 
 // ErrTruncated means the model hit max_tokens before finishing.
-var ErrTruncated = errors.New("deepseek: response truncated (finish_reason=length)")
+var ErrTruncated = errors.New("llm: response truncated (output token limit reached)")
 
 // Client is a minimal DeepSeek client using net/http.
 type Client struct {
@@ -169,6 +188,34 @@ type Client struct {
 	RetryBase  time.Duration // first backoff; default 2s
 	Pricing    Pricing       // for Response.CostUSD; default DefaultPricing
 	Now        func() time.Time
+	// Name labels errors; default "deepseek".
+	Name string
+	// Compat targets a generic OpenAI-compatible server: DeepSeek-only
+	// reasoning efforts ("none", "max") are mapped to standard ones.
+	Compat bool
+}
+
+// NewCompatClient returns a client for a generic OpenAI-compatible
+// endpoint such as 9router or OpenAI. baseURL includes the version path
+// (e.g. http://localhost:20128/v1); apiKey may be empty. Model prices are
+// unknown, so calls cost 0 unless Pricing is set.
+func NewCompatClient(name, baseURL, apiKey string) *Client {
+	c := NewClient(apiKey)
+	c.Name = name
+	c.BaseURL = strings.TrimRight(baseURL, "/")
+	c.Pricing = Pricing{}
+	c.Compat = true
+	return c
+}
+
+func compatEffort(e Effort) Effort {
+	switch e {
+	case EffortNone:
+		return "" // let the model decide; not every model can turn thinking off
+	case EffortMax:
+		return EffortHigh
+	}
+	return e
 }
 
 // NewClient returns a client for apiKey with defaults.
@@ -234,14 +281,30 @@ type wireResponse struct {
 
 // Chat performs one completion with retries on transient failures.
 func (c *Client) Chat(ctx context.Context, req Request) (*Response, error) {
+	name := c.Name
+	if name == "" {
+		name = "deepseek"
+	}
+	resp, err := c.chat(ctx, req)
+	return resp, tagProvider(err, name)
+}
+
+func (c *Client) chat(ctx context.Context, req Request) (*Response, error) {
 	if req.Model == "" {
-		return nil, errors.New("deepseek: model not set")
+		return nil, errors.New("model not set")
+	}
+	effort := req.Effort
+	maxTokens := req.MaxTokens
+	if c.Compat {
+		// Caps were tuned for DeepSeek; reasoning models count thinking
+		// against them, and OpenAI rejects max_tokens for those models.
+		effort, maxTokens = compatEffort(effort), 0
 	}
 	wr := wireRequest{
 		Model:           req.Model,
 		Messages:        req.Messages,
-		ReasoningEffort: req.Effort,
-		MaxTokens:       req.MaxTokens,
+		ReasoningEffort: effort,
+		MaxTokens:       maxTokens,
 		Temperature:     req.Temperature,
 		Tools:           req.Tools,
 	}
@@ -305,7 +368,9 @@ func (c *Client) once(ctx context.Context, body []byte, onProgress func(Progress
 	} else {
 		hreq.Header.Set("Accept", "application/json")
 	}
-	hreq.Header.Set("Authorization", "Bearer "+c.APIKey)
+	if c.APIKey != "" {
+		hreq.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
 
 	hc := c.HTTP
 	if hc == nil {
@@ -323,7 +388,9 @@ func (c *Client) once(ctx context.Context, body []byte, onProgress func(Progress
 		switch hresp.StatusCode {
 		case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway,
 			http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-			ae.Retryable = true
+			// OpenAI reports an empty balance as 429 insufficient_quota:
+			// waiting will not help.
+			ae.Retryable = !outOfQuota(raw)
 		}
 		return nil, retryAfter(hresp.Header.Get("Retry-After")), ae
 	}
@@ -472,6 +539,22 @@ func (c *Client) pricing() Pricing {
 		return DefaultPricing
 	}
 	return c.Pricing
+}
+
+// outOfQuota reports whether an error body says the account has no credit
+// left (as opposed to a temporary rate limit).
+func outOfQuota(raw []byte) bool {
+	var e struct {
+		Error struct {
+			Type string `json:"type"`
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(bytes.TrimSpace(raw), &e) == nil &&
+		(e.Error.Code == "insufficient_quota" || e.Error.Type == "insufficient_quota") {
+		return true
+	}
+	return bytes.Contains(bytes.ToLower(raw), []byte("no credits remaining"))
 }
 
 func errorMessage(raw []byte) string {

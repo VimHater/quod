@@ -21,8 +21,8 @@ Needs Go ≥ 1.26 (the pure-Go SQLite driver requires it).
 # 1. Lean toolchain, Mathlib (+ prebuilt cache), REPL, axiom checker, smoke tests
 scripts/bootstrap.sh
 
-# 2. API key
-cp .env.example .env    # then set DEEPSEEK_API_KEY=...
+# 2. Models and API keys
+cp .env.example .env    # then set PROVER_MODEL, AUX_MODEL and the provider keys
 
 # 3. Build
 go build -o bin/prove ./cmd/prove
@@ -47,7 +47,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 |---|---|---|
 | `-i` | off | prompt repeatedly (`\` continues a line, `:q` quits, Ctrl-C cancels a job) |
 | `-v` | off | show Lean feedback for failed attempts |
-| `-model` | `deepseek-flash` | prover model (`deepseek-v4-pro` for harder problems) |
+| `-model`, `-aux-model` | `PROVER_MODEL`, `AUX_MODEL` | prover and formalizing models (see below) |
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
@@ -56,6 +56,29 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-sandbox` | `bwrap` | Lean isolation: `bwrap` or `none` (trusted input only) |
 | `-sandbox-mem`, `-sandbox-tasks` | `10G`, 256 | per-worker memory and process/thread limits |
 | `-confirm`, `-no-split`, `-no-explain`, `-json`, `-timeout`, `-lean-dir`, `-env` | | see `-h` |
+
+### Models and providers
+
+Models are named `PROVIDER:MODEL`. `PROVER_MODEL` searches for proofs;
+`AUX_MODEL` splits input, formalizes, back-translates and explains. Set them
+in `.env` or override them with `-model` / `-aux-model`.
+
+| Provider | Example | Configure | Notes |
+|---|---|---|---|
+| `deepseek` | `deepseek-flash`, `deepseek:deepseek-v4-pro` | `DEEPSEEK_API_KEY` | bare `deepseek-*` ids work too |
+| `9router` | `9router:cx/gpt-6.2-sol` | `NINEROUTER_BASE_URL`, `NINEROUTER_API_KEY` | OpenAI-compatible gateway; prices unknown, counted as $0 |
+| `openai` | `openai:gpt-6.2` | `OPENAI_API_KEY` (`OPENAI_BASE_URL`) | prices unknown, counted as $0 |
+| `anthropic` | `anthropic:claude-opus-5-5` | `ANTHROPIC_API_KEY` (`ANTHROPIC_BASE_URL`) | Claude API: streaming, adaptive thinking, native tools |
+| `claude-cli` | `claude-cli:opus` | logged-in `claude` CLI | `prove` only, never the server: bills your personal subscription |
+
+Defaults: prover `deepseek-flash`; aux `deepseek-flash`, or the prover model
+when DeepSeek is not configured. Formalization quality matters as much as
+the prover: a weak aux model can produce statements that are false or
+unprovable as written.
+
+Effort maps per provider: `none` becomes `low` for Claude (thinking cannot
+be turned off) and is left to the model's default on OpenAI-compatible
+endpoints; `max` becomes `high` there.
 
 ## HTTP server
 
@@ -202,6 +225,9 @@ go test ./internal/...                                          # unit tests (no
 LEAN_INTEGRATION=1 go test -v ./internal/lean/                  # real Lean: REPL, sandbox escapes, verifier vs. cheats (~8 min)
 LEAN_INTEGRATION=1 LEAN_SANDBOX_MEMTEST=1 go test -v -run TestSandbox ./internal/lean/   # + memory bomb (needs >10 GB free)
 DEEPSEEK_LIVE=1 go test -v -run TestLive ./internal/llm/        # real API (< $0.01)
+ANTHROPIC_LIVE=1 go test -v -run TestAnthropicLive ./internal/llm/   # Claude API (needs ANTHROPIC_API_KEY)
+CLAUDE_LIVE=1 go test -v -run TestClaudeCLILive ./internal/llm/      # claude CLI subscription
+OPENAI_LIVE=1 go test -v -run TestOpenAILive ./internal/llm/         # OpenAI API: efforts, JSON, tool call (OPENAI_LIVE_MODEL, default gpt-5.4-nano)
 ```
 
 ## Project structure
@@ -220,7 +246,10 @@ internal/
     messages.go         diagnostics and error classification
     feedback.go         error rendering for the LLM (carets, goals)
   llm/                LLM source
-    client.go           HTTP client, retries, keep-alive handling
+    client.go           DeepSeek / OpenAI-compatible client, retries, keep-alive handling
+    anthropic.go        Claude API client (official SDK)
+    claudecli.go        Claude Code CLI client (prove only)
+    providers.go        PROVIDER:MODEL routing, PROVER_MODEL / AUX_MODEL
     pricing.go          cost estimation (peak/off-peak)
     prompts.go          system prompts
     tasks.go            split, formalize, back-translate, prove sessions, explain

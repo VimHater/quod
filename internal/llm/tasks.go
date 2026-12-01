@@ -345,7 +345,7 @@ func (s *ProofSession) NextTools(ctx context.Context, runner ToolRunner, maxCall
 			return "", false, ErrNoAnswer
 		}
 		msgs = append(msgs, Message{Role: "assistant", Content: resp.Content,
-			ReasoningContent: resp.Reasoning, ToolCalls: resp.ToolCalls})
+			ReasoningContent: resp.Reasoning, ToolCalls: resp.ToolCalls, Native: resp.Native})
 		for _, c := range resp.ToolCalls {
 			calls++
 			result, stop := runner.Run(ctx, c)

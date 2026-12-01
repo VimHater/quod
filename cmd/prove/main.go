@@ -27,27 +27,30 @@ import (
 
 func main() {
 	var (
-		leanDir   = flag.String("lean-dir", "lean_env", "Lake project with Mathlib (see scripts/bootstrap.sh)")
-		envFile   = flag.String("env", ".env", "dotenv file with DEEPSEEK_API_KEY")
-		workers   = flag.Int("workers", 1, "warm Lean workers; each job gets a fresh one (use 2 in -i mode to skip the ~4s restart between jobs)")
-		sandbox   = flag.String("sandbox", "bwrap", "Lean process isolation: bwrap | none")
-		sbMem     = flag.String("sandbox-mem", "10G", "memory limit per Lean worker; empty = none")
-		sbTasks   = flag.Int("sandbox-tasks", 256, "process/thread limit per Lean worker; 0 = none")
-		model     = flag.String("model", llm.ModelFlash, "prover model: deepseek-flash | deepseek-v4-pro")
-		effort    = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
-		stagesArg = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
-		attempts  = flag.Int("attempts", 0, "if > 0: proof attempts per session in every stage")
-		parallel  = flag.Int("parallel", 0, "if > 0: parallel proof sessions in every stage")
-		noAuto    = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
-		budget    = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
-		timeout   = flag.Duration("timeout", 30*time.Minute, "overall time limit")
-		confirm   = flag.Bool("confirm", false, "ask before proving each formalized statement")
-		noExplain = flag.Bool("no-explain", false, "skip plain-language explanations")
-		noSplit   = flag.Bool("no-split", false, "treat input as a single statement")
-		asJSON    = flag.Bool("json", false, "print the result as JSON")
-		verbose   = flag.Bool("v", false, "print Lean feedback for failed attempts")
-		interact  = flag.Bool("i", false, "interactive: keep Lean loaded and prompt for statements repeatedly")
-		verify    = flag.Bool("verify", true, "independently re-check proofs at the end (kernel + axiom audit, ~30s)")
+		leanDir    = flag.String("lean-dir", "lean_env", "Lake project with Mathlib (see scripts/bootstrap.sh)")
+		envFile    = flag.String("env", ".env", "dotenv file with provider keys and PROVER_MODEL / AUX_MODEL")
+		workers    = flag.Int("workers", 1, "warm Lean workers; each job gets a fresh one (use 2 in -i mode to skip the ~4s restart between jobs)")
+		sandbox    = flag.String("sandbox", "bwrap", "Lean process isolation: bwrap | none")
+		sbMem      = flag.String("sandbox-mem", "10G", "memory limit per Lean worker; empty = none")
+		sbTasks    = flag.Int("sandbox-tasks", 256, "process/thread limit per Lean worker; 0 = none")
+		model      = flag.String("model", "", "prover model, PROVIDER:MODEL with PROVIDER one of deepseek, 9router, openai, anthropic, claude-cli (bare deepseek-* ids work too; default: PROVER_MODEL, else deepseek-flash)")
+		auxModel   = flag.String("aux-model", "", "model for splitting, formalizing, back-translation and explanations (default: AUX_MODEL, else deepseek-flash, or the prover model when DeepSeek is not configured)")
+		claudeBin  = flag.String("claude-bin", "claude", "Claude Code CLI for claude-cli: models")
+		claudeFree = flag.Bool("claude-free", false, "count claude-cli calls as $0 instead of their list-price estimate (the subscription is not billed per call, but budgets then no longer limit usage)")
+		effort     = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
+		stagesArg  = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
+		attempts   = flag.Int("attempts", 0, "if > 0: proof attempts per session in every stage")
+		parallel   = flag.Int("parallel", 0, "if > 0: parallel proof sessions in every stage")
+		noAuto     = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
+		budget     = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
+		timeout    = flag.Duration("timeout", 30*time.Minute, "overall time limit")
+		confirm    = flag.Bool("confirm", false, "ask before proving each formalized statement")
+		noExplain  = flag.Bool("no-explain", false, "skip plain-language explanations")
+		noSplit    = flag.Bool("no-split", false, "treat input as a single statement")
+		asJSON     = flag.Bool("json", false, "print the result as JSON")
+		verbose    = flag.Bool("v", false, "print Lean feedback for failed attempts")
+		interact   = flag.Bool("i", false, "interactive: keep Lean loaded and prompt for statements repeatedly")
+		verify     = flag.Bool("verify", true, "independently re-check proofs at the end (kernel + axiom audit, ~30s)")
 	)
 	flag.Parse()
 
@@ -72,12 +75,22 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	client, err := llm.NewClientFromEnv()
+	router := llm.NewRouterFromEnv(llm.RouterOptions{ClaudeCLI: true, ClaudeBin: *claudeBin, ClaudeCLIFree: *claudeFree})
+	prover, aux, err := router.ResolveModels(*model, *auxModel)
 	if err != nil {
 		fatal("%v", err)
 	}
-	models := llm.DefaultModels()
-	models.Prove = llm.ModelSpec{Model: *model, Effort: llm.EffortHigh}
+	*model = prover
+	models := llm.ModelsFor(prover, aux)
+	progress("models: prover=%s aux=%s", prover, aux)
+	for _, m := range []string{prover, aux} {
+		switch p, _ := llm.SplitModel(m); p {
+		case llm.ProviderClaudeCLI:
+			progress("%s runs through %s on its logged-in subscription", m, *claudeBin)
+		case llm.Provider9Router, llm.ProviderOpenAI:
+			progress("%s: prices unknown, counted as $0 (-budget does not limit it)", m)
+		}
+	}
 	var stages []pipeline.Stage // nil = default ladder on *model
 	if *effort != "" {
 		stages = []pipeline.Stage{{Name: *effort, Spec: llm.ModelSpec{Model: *model, Effort: llm.Effort(*effort)}, Sessions: 1, Attempts: 6}}
@@ -93,7 +106,7 @@ func main() {
 		v = v[strings.LastIndex(v, ":")+1:]
 		leanVersion = fmt.Sprintf("Lean %s, Mathlib %s", v, v)
 	}
-	agent := llm.NewAgent(client, llm.Options{Models: models, LeanVersion: leanVersion, BudgetUSD: *budget})
+	agent := llm.NewAgent(router, llm.Options{Models: models, LeanVersion: leanVersion, BudgetUSD: *budget})
 
 	progress("starting %d Lean worker(s) (imports Mathlib)...", *workers)
 	t0 := time.Now()

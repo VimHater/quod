@@ -264,3 +264,49 @@ func TestChatToolCalls(t *testing.T) {
 		t.Errorf("calls = %+v", resp.ToolCalls)
 	}
 }
+
+func TestCompatClient(t *testing.T) {
+	var body map[string]any
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		io.WriteString(w, `{"model":"kimi-k2","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":2}}`)
+	}))
+	defer srv.Close()
+	c := NewCompatClient("test", srv.URL+"/v1/", "")
+	resp, err := c.Chat(context.Background(), Request{Model: "kimi-k2", Effort: EffortNone, Messages: []Message{User("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Content != "ok" || resp.CostUSD != 0 || auth != "" {
+		t.Errorf("resp = %+v, auth = %q", resp, auth)
+	}
+	if _, has := body["reasoning_effort"]; has {
+		t.Errorf("effort none should be omitted: %v", body)
+	}
+	c.APIKey = "k"
+	c.Chat(context.Background(), Request{Model: "kimi-k2", Effort: EffortMax, Messages: []Message{User("hi")}})
+	if body["reasoning_effort"] != "high" || auth != "Bearer k" {
+		t.Errorf("effort = %v, auth = %q", body["reasoning_effort"], auth)
+	}
+}
+
+func TestOutOfQuotaNotRetried(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusTooManyRequests)
+		io.WriteString(w, `{"error":{"message":"You exceeded your current quota.","type":"insufficient_quota","code":"insufficient_quota"}}`)
+	}))
+	defer srv.Close()
+	c := NewCompatClient("openai", srv.URL, "k")
+	c.RetryBase = time.Millisecond
+	_, err := c.Chat(context.Background(), Request{Model: "m", Messages: []Message{User("hi")}})
+	if err == nil || !strings.Contains(err.Error(), "openai: HTTP 429") || calls.Load() != 1 {
+		t.Fatalf("err = %v after %d calls; want one call", err, calls.Load())
+	}
+}

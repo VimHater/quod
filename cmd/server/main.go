@@ -32,7 +32,7 @@ func main() {
 	var (
 		addr        = flag.String("addr", "127.0.0.1:8080", "listen address")
 		leanDir     = flag.String("lean-dir", "lean_env", "Lake project with Mathlib")
-		envFile     = flag.String("env", ".env", "dotenv file (DEEPSEEK_API_KEY)")
+		envFile     = flag.String("env", ".env", "dotenv file (provider keys, PROVER_MODEL, AUX_MODEL)")
 		authMode    = flag.String("auth", "keys", "client authentication: keys (server-issued access keys) | none (development only)")
 		dbPath      = flag.String("db", "quod.db", "SQLite database with access keys (manage with: quod-admin keys ...)")
 		proxies     = flag.String("trusted-proxies", "", "comma-separated CIDRs/addresses of reverse proxies whose CF-Connecting-IP / X-Forwarded-For are trusted (e.g. 127.0.0.1,::1 for a local cloudflared)")
@@ -47,7 +47,8 @@ func main() {
 		sandboxPids = flag.Int("sandbox-tasks", 256, "process/thread limit per Lean worker; 0 = none")
 		maxRunning  = flag.Int("max-running", 2, "jobs running at once")
 		maxQueued   = flag.Int("max-queued", 32, "jobs waiting before 429")
-		model       = flag.String("model", llm.ModelFlash, "prover model")
+		model       = flag.String("model", "", "prover model, PROVIDER:MODEL (deepseek, 9router, openai, anthropic; default: PROVER_MODEL, else deepseek-flash)")
+		auxModel    = flag.String("aux-model", "", "model for splitting, formalizing, back-translation and explanations (default: AUX_MODEL, else deepseek-flash)")
 		effort      = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
 		stagesArg   = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
 		noAuto      = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
@@ -97,12 +98,22 @@ func main() {
 		log.Warn("authentication disabled (-auth none): development only, localhost only")
 	}
 
-	client, err := llm.NewClientFromEnv()
+	// claude-cli is never enabled here: a Claude subscription is for its
+	// owner's personal use, not for serving other people's jobs.
+	router := llm.NewRouterFromEnv(llm.RouterOptions{})
+	prover, aux, err := router.ResolveModels(*model, *auxModel)
 	if err != nil {
-		fatal(log, "llm client", err)
+		fmt.Fprintln(os.Stderr, "server:", err)
+		os.Exit(2)
 	}
-	models := llm.DefaultModels()
-	models.Prove = llm.ModelSpec{Model: *model, Effort: llm.EffortHigh}
+	*model = prover
+	models := llm.ModelsFor(prover, aux)
+	log.Info("models", "prover", prover, "aux", aux, "providers", router.Configured())
+	for _, m := range []string{prover, aux} {
+		if p, _ := llm.SplitModel(m); p == llm.Provider9Router || p == llm.ProviderOpenAI {
+			log.Warn("model prices unknown: its calls count as $0, so job and daily budgets do not limit it", "model", m)
+		}
+	}
 	stages, err := pipeline.NamedStages(*model, strings.Split(*stagesArg, ","))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -171,7 +182,7 @@ func main() {
 	}
 
 	mgr := jobs.NewManager(jobs.Deps{
-		Chatter:     client,
+		Chatter:     router,
 		Checkers:    pipeline.PoolSource{Pool: pool},
 		Verifier:    verifier,
 		Models:      models,
