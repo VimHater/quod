@@ -173,6 +173,9 @@ type FormalizeInput struct {
 	Context   []Lemma // earlier statements it may refer to
 	// Previous, if set, is a failed earlier formalization to repair.
 	Previous *FormalizeRetry
+	// Spec, if set, replaces the formalize model (escalation to a stronger
+	// model after repeated Lean rejections).
+	Spec *ModelSpec
 }
 
 // FormalizeRetry carries a rejected formalization and why it was rejected
@@ -196,13 +199,20 @@ func (a *Agent) Formalize(ctx context.Context, in FormalizeInput) (*Formalizatio
 		b.WriteString(c + "\n")
 	}
 	fmt.Fprintf(&b, "Theorem name: %s\n\nStatement:\n%s\n", in.Name, in.Statement)
+	if h := FormalizeHints(in.Statement); h != "" {
+		b.WriteString("\n" + h)
+	}
 	msgs := []Message{a.system(formalizeSystem), User(b.String())}
 	if p := in.Previous; p != nil {
 		msgs = append(msgs,
 			Assistant(fmt.Sprintf("```lean\ntheorem %s %s := by sorry\n```", in.Name, p.Signature)),
 			User("That formalization was rejected:\n"+p.Problem+"\n\nWrite a corrected formalization in the same format."))
 	}
-	resp, err := a.call(ctx, a.opts.Models.Formalize, false, msgs...)
+	spec := a.opts.Models.Formalize
+	if in.Spec != nil {
+		spec = *in.Spec
+	}
+	resp, err := a.call(ctx, spec, false, msgs...)
 	if err != nil {
 		return nil, err
 	}

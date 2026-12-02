@@ -38,25 +38,26 @@ type Deps struct {
 
 // Config bounds what clients can ask for. Zero values take defaults.
 type Config struct {
-	MaxRunning       int              // concurrent jobs; default 2
-	MaxQueued        int              // waiting jobs before ErrQueueFull; default 32
-	MaxActivePerKey  int              // queued + running jobs per principal; default 2
-	MaxInputBytes    int              // default 8192
-	MaxStatements    int              // per job; default 10
-	DefaultBudgetUSD float64          // default 0.25
-	MaxBudgetUSD     float64          // default 1.00
-	DailyBudgetUSD   float64          // across all jobs, per UTC day; default 5.00; <0 = unlimited
-	MaxAttempts      int              // default 12
-	MaxParallel      int              // default 4
-	JobTimeout       time.Duration    // default 30m
-	StatementTimeout time.Duration    // proof search per statement; 0 = none
-	NoPlan           bool             // no proof-outline stage unless a job asks for one
-	MaxPlanAttempts  int              // outlines per statement a job may ask for; default 5
-	Stages           []pipeline.Stage // proof-search ladder; nil = pipeline.DefaultStages
-	NoAutomation     bool             // skip automation tactics before the LLM
-	ConfirmTimeout   time.Duration    // default 30m
-	Retention        time.Duration    // finished jobs kept; default 24h
-	MaxJobs          int              // finished jobs kept; default 1000
+	MaxRunning        int              // concurrent jobs; default 2
+	MaxQueued         int              // waiting jobs before ErrQueueFull; default 32
+	MaxActivePerKey   int              // queued + running jobs per principal; default 2
+	MaxInputBytes     int              // default 8192
+	MaxStatements     int              // per job; default 10
+	DefaultBudgetUSD  float64          // default 0.25
+	MaxBudgetUSD      float64          // default 1.00
+	DailyBudgetUSD    float64          // across all jobs, per UTC day; default 5.00; <0 = unlimited
+	MaxAttempts       int              // default 12
+	MaxParallel       int              // default 4
+	JobTimeout        time.Duration    // default 30m
+	StatementTimeout  time.Duration    // proof search per statement; 0 = none
+	NoPlan            bool             // no proof-outline stage unless a job asks for one
+	FormalizeAttempts int              // Lean-rejected formalizations per statement; 0 = pipeline default
+	MaxPlanAttempts   int              // outlines per statement a job may ask for; default 5
+	Stages            []pipeline.Stage // proof-search ladder; nil = pipeline.DefaultStages
+	NoAutomation      bool             // skip automation tactics before the LLM
+	ConfirmTimeout    time.Duration    // default 30m
+	Retention         time.Duration    // finished jobs kept; default 24h
+	MaxJobs           int              // finished jobs kept; default 1000
 	// AllowedProvers and AllowedAux are the models clients may choose
 	// (Options.ProverModel / AuxModel) besides the defaults in Deps.Models.
 	AllowedProvers []string
@@ -326,21 +327,22 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		Models: models, LeanVersion: m.deps.LeanVersion, BudgetUSD: j.BudgetUSD,
 	})
 	p := pipeline.New(agent, checker, pipeline.Options{
-		Stages:           stages,
-		NoAutomation:     m.cfg.NoAutomation,
-		MaxProofAttempts: j.Options.Attempts,
-		ParallelSessions: j.Options.Parallel,
-		SkipSplit:        j.Options.NoSplit,
-		NoExplain:        j.Options.NoExplain,
-		MaxStatements:    m.cfg.MaxStatements,
-		StatementTimeout: m.cfg.StatementTimeout,
-		NoPlan:           j.Options.Plan == PlanOff || (m.cfg.NoPlan && j.Options.Plan == PlanDefault),
-		PlanFirst:        j.Options.Plan == PlanFirst,
-		PlanAttempts:     j.Options.PlanAttempts,
-		StepAttempts:     j.Options.StepAttempts,
-		StepModel:        j.Options.StepModel,
-		Verifier:         m.deps.Verifier,
-		Suggester:        m.deps.Suggester,
+		Stages:               stages,
+		NoAutomation:         m.cfg.NoAutomation,
+		MaxProofAttempts:     j.Options.Attempts,
+		ParallelSessions:     j.Options.Parallel,
+		SkipSplit:            j.Options.NoSplit,
+		NoExplain:            j.Options.NoExplain,
+		MaxStatements:        m.cfg.MaxStatements,
+		StatementTimeout:     m.cfg.StatementTimeout,
+		NoPlan:               j.Options.Plan == PlanOff || (m.cfg.NoPlan && j.Options.Plan == PlanDefault),
+		PlanFirst:            j.Options.Plan == PlanFirst,
+		PlanAttempts:         j.Options.PlanAttempts,
+		StepAttempts:         j.Options.StepAttempts,
+		StepModel:            j.Options.StepModel,
+		MaxFormalizeAttempts: m.cfg.FormalizeAttempts,
+		Verifier:             m.deps.Verifier,
+		Suggester:            m.deps.Suggester,
 	})
 	hooks := pipeline.Hooks{OnEvent: j.onPipelineEvent}
 	if j.Options.Confirm {

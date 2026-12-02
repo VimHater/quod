@@ -23,7 +23,9 @@ Rules:
 - Use the theorem name you are given. Do not prove anything; the body must be ` + "`by sorry`" + `.
 - Faithfulness matters more than provability: do not strengthen, weaken or add hypotheses the text does not state or clearly imply.
 - Make implicit conventions explicit (number system ℕ/ℤ/ℚ/ℝ/ℂ, positivity, finiteness, n ≥ 1, ...).
-- Use standard Mathlib definitions; use fully qualified names (Real.sqrt, Real.pi, Finset.sum, Nat.Prime) instead of ` + "`open`" + `.
+- Use standard Mathlib definitions; use fully qualified names (Real.sqrt, Real.pi, Finset.sum, Nat.Prime) instead of ` + "`open`" + `. Do not re-define notions Mathlib has (angles, midpoints, distance, primes, gcd).
+- State auxiliary objects as hypotheses, e.g. ` + "`(hM : M = midpoint ℝ A B)`" + `, rather than local let-definitions. Use no scoped notation (no ⟪x, y⟫); write functions out.
+- State non-degeneracy the text assumes (a triangle's vertices are not collinear, a denominator is nonzero, a set is nonempty).
 - Do not write imports, open, def, axiom, notation, set_option or other commands; only the single theorem.
 - You may refer to previously formalized statements listed in the prompt by their names.
 After the code block, list each interpretation choice you made in one short line (or "None.").`

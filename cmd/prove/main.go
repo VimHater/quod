@@ -45,6 +45,7 @@ func main() {
 		noHints    = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
 		budget     = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
 		timeout    = flag.Duration("timeout", 30*time.Minute, "overall time limit")
+		formTries  = flag.Int("formalize-attempts", 0, "Lean-rejected formalizations before giving up (default 3; from the 3rd on, the prover model formalizes)")
 		noPlan     = flag.Bool("no-plan", false, "no proof-outline stage after the ladder fails")
 		planFirst  = flag.Bool("plan-first", false, "start with proof outlines (the ladder still runs if they fail)")
 		planTries  = flag.Int("plan-attempts", 0, "outlines per statement (default 3)")
@@ -162,19 +163,20 @@ func main() {
 		go loadNameHints(ctx, lean.Config{ProjectDir: *leanDir, Sandbox: sb}, hints)
 	}
 	popts := pipeline.Options{
-		Verifier:         verifier,
-		Stages:           stages,
-		MaxProofAttempts: *attempts,
-		ParallelSessions: *parallel,
-		NoAutomation:     *noAuto,
-		SkipSplit:        *noSplit,
-		NoExplain:        *noExplain,
-		StatementTimeout: *stmtLimit,
-		NoPlan:           *noPlan,
-		PlanFirst:        *planFirst,
-		PlanAttempts:     *planTries,
-		StepAttempts:     *stepTries,
-		StepModel:        *stepModel,
+		Verifier:             verifier,
+		Stages:               stages,
+		MaxProofAttempts:     *attempts,
+		ParallelSessions:     *parallel,
+		NoAutomation:         *noAuto,
+		SkipSplit:            *noSplit,
+		NoExplain:            *noExplain,
+		StatementTimeout:     *stmtLimit,
+		NoPlan:               *noPlan,
+		MaxFormalizeAttempts: *formTries,
+		PlanFirst:            *planFirst,
+		PlanAttempts:         *planTries,
+		StepAttempts:         *stepTries,
+		StepModel:            *stepModel,
 	}
 	if hints != nil {
 		popts.Suggester = hints

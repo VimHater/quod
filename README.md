@@ -51,6 +51,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
+| `-formalize-attempts` | 3 | Lean-rejected formalizations before giving up (server: same flag) |
 | `-no-plan`, `-plan-first` | off | no outline stage / start with outlines (see How it works; server: `-no-plan`) |
 | `-plan-attempts`, `-step-attempts` | 3, 4 | outlines per statement; proof attempts per outline step |
 | `-step-model` | first stage's model | model that proves outline steps (e.g. a cheap one) |
@@ -391,6 +392,17 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
   `#harness_axioms <name>`. A proof counts only if there are no errors and no
   `sorry`, and the axiom check passes at that exact line, using only
   `propext`, `Classical.choice` and `Quot.sound`.
+- **Formalizing.** The aux model gets the rules in the system prompt plus
+  short topic hints chosen by keywords (geometry: `EuclideanGeometry.angle`,
+  `midpoint`, non-collinearity, convex-hull interiors; processes and
+  games: step relations and `Relation.ReflTransGen`; "determine/find"
+  problems: `IsGreatest`/`IsLeast`), sent in the user message so the system
+  prompt stays cacheable. When Lean rejects a statement, the retry shows
+  each error under the offending line with a caret, hints for known
+  pitfalls (`⟪⟫` notation, a value where a type is expected, `let`
+  definitions) and similar names for unknown identifiers. After 2
+  rejections the remaining attempts (`-formalize-attempts`, default 3)
+  use the prover model if it is a different one.
 - **Faithfulness.** The Lean statement is back-translated to English by a
   call that never sees the original text. With `-confirm` you check the two
   match before any proving happens.

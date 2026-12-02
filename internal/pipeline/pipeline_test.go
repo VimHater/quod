@@ -630,3 +630,43 @@ func TestLeanString(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestFormalizationEscalatesAndExplains(t *testing.T) {
+	fl := &fakeLLM{
+		formal: []string{formal("stmt_1", ": BAD ⟪x, y⟫"), formal("stmt_1", ": BAD"), formal("stmt_1", ": 1 = 1")},
+		proofs: []string{proof("good")},
+	}
+	p := New(llm.NewAgent(fl, llm.Options{Models: llm.ModelsFor("prover-x", "aux-y")}), &fakeLean{}, legacy(Options{SkipSplit: true, NoExplain: true}))
+	var msgs []string
+	res, err := p.Run(context.Background(), "x", Hooks{OnEvent: func(e Event) {
+		if e.Type == EvFormalizing {
+			msgs = append(msgs, e.Message)
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Statements[0].Status != StatusProved {
+		t.Fatalf("status %s", res.Statements[0].Status)
+	}
+	var models []string
+	var repair string
+	for _, r := range fl.reqs {
+		if strings.Contains(r.Messages[0].Content, "translate natural-language") {
+			models = append(models, r.Model)
+			if len(r.Messages) > 3 && repair == "" {
+				repair = r.Messages[3].Content
+			}
+		}
+	}
+	if strings.Join(models, " ") != "aux-y aux-y prover-x" {
+		t.Errorf("formalize models = %v", models)
+	}
+	if len(msgs) != 3 || !strings.Contains(msgs[2], "escalated to prover-x") {
+		t.Errorf("formalizing events = %q", msgs)
+	}
+	// The first repair shows the offending line with a caret and the ⟪⟫ hint.
+	if !strings.Contains(repair, "  theorem stmt_1 : BAD ⟪x, y⟫ := by\n  ^") || !strings.Contains(repair, "inner-product notation") {
+		t.Errorf("repair message:\n%s", repair)
+	}
+}

@@ -25,8 +25,10 @@ lcm(m, n)/gcd(m, n). (a) The process ends with exactly one integer M > 1.
 (b) M does not depend on the choices.
 
 The input was split into two statements, (a) and (b), each formalized and
-proved separately. All runs used `main` at 69018b8 (or its uncommitted
-equivalent), 60 min timeout, `-v -no-explain`.
+proved separately. Runs 1-5 used `main` at 69018b8 (or its uncommitted
+equivalent); runs 6-7 used 824a653 (adds name hints, stuck detection and
+proof outlines, none of which came into play). All runs: 60 min timeout,
+`-v -no-explain`.
 
 | # | Prover | Aux | Stages | (a) | (b) | Result | Time | LLM calls | Cost counted |
 |---|---|---|---|---|---|---|---|---|---|
@@ -35,9 +37,11 @@ equivalent), 60 min timeout, `-v -no-explain`.
 | 3 | GPT-6.1-sol | DeepSeek Flash | default | ✓ tools, 25th attempt | ✓ fast, 7th attempt | **2/2** | 20m26s | 63 | $0.009 (aux only) |
 | 4 | GPT-6.2-sol (effort high) | DeepSeek Flash | `deep-tools,deep` | ✓ deep-tools, 1st attempt | ✗ statement false | 1/2 | 14m24s | 79 | $0.006 (aux only) |
 | 5 | GPT-6.2-sol (effort high) | GPT-6.2-sol | `deep-tools,deep` | ✓ deep-tools, 5th attempt | ✓ deep-tools, 1st attempt | **2/2** | 9m52s | 69 | $0 |
+| 6 | Claude Opus 5.5 | DeepSeek V4 Flash | default (`fast,tools,deep-tools`) | ✓ fast, 1st round (2nd of 4 parallel sessions) | ✓ fast, 1st round (4th session) | **2/2** | **4m14s** | 8 | $0.54 (list-price est., subscription) |
+| 7 | GPT-6.2-sol | DeepSeek V4 Flash | default (`fast,tools,deep-tools`) | ✓ fast, 3rd round (9th attempt) | ✓ fast, 1st round (2nd attempt) | **2/2** | 7m27s | 16 | $0.011 (aux only) |
 
 Logs: [`benchmarks/2026-12-01-imo2026p1/`](benchmarks/2026-12-01-imo2026p1/)
-(`01-…` to `05-…`, numbered as in the table).
+(`01-…` to `07-…`, numbered as in the table).
 
 ### Formalizations
 
@@ -63,6 +67,16 @@ same theorem. This is the main caveat of these runs.
   step is a legal move on distinct positions or, only when none exists, no
   change; (a) = some time has exactly one position > 1; (b) = two runs from
   the same board end with the same value. Faithful.
+- **Run 6 (DeepSeek V4 Flash):** sequence `s : ℕ → Multiset ℕ` that moves
+  while a move exists and otherwise stays (as in run 3); (a) = some `N` with
+  exactly one element > 1 at `N` and no change afterwards; (b) = for two
+  runs `s`, `t` from the same board, once both have stopped with one
+  element > 1, that element is the same `M > 1`. Faithful.
+- **Run 7 (DeepSeek V4 Flash):** a `Step` relation on `Multiset ℕ` (as in
+  run 1) bound with `let` in the statement; (a) = a terminal multiset with
+  exactly one element > 1 is reachable ∧ every reachable terminal one has
+  exactly one ∧ no infinite run; (b) = any two reachable terminal multisets
+  have the same elements > 1. Faithful.
 
 ### Observations
 
@@ -72,7 +86,10 @@ same theorem. This is the main caveat of these runs.
   attempt), type mismatches, one `forbidden_syntax`, and one 21m49s attempt
   that spent its 65,536-token thinking budget and was truncated.
 - **Speed.** Claude Opus 5.5 solved both parts in the cheap `fast` stage
-  (≈ 1-2 min per call). GPT-6.1-sol needed the `tools` stage for (a).
+  (≈ 1-2 min per call), in both of its runs (1 and 6: 4m37s and 4m14s,
+  2/2 each, with different formalizations). GPT-6.2-sol at the `fast`
+  stage's default effort (run 7) also solved both parts there, in 7m27s:
+  about 1-2 min per call and more attempts on (a) (9 checked, vs. 1 for Opus in run 6). GPT-6.1-sol needed the `tools` stage for (a).
   GPT-6.2-sol at high effort took ≈ 4.5 min per call on (a).
 - **Aux model matters as much as the prover.** With DeepSeek Flash as aux,
   run 4 got an unprovable statement for (b). With GPT-6.2-sol as aux

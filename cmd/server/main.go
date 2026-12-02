@@ -63,6 +63,7 @@ func main() {
 		maxBudget   = flag.Float64("max-job-budget", 1.00, "max USD budget a client may request")
 		dailyBudget = flag.Float64("daily-budget", 5.00, "USD cap across all jobs per UTC day (<0 = unlimited)")
 		jobTimeout  = flag.Duration("job-timeout", 30*time.Minute, "max duration of one job")
+		formTries   = flag.Int("formalize-attempts", 0, "Lean-rejected formalizations before giving up (default 3)")
 		noPlan      = flag.Bool("no-plan", false, "no proof-outline stage after the ladder fails")
 		stmtTimeout = flag.Duration("stmt-timeout", 0, "time limit for proof search per statement (0 = none)")
 		grace       = flag.Duration("grace", 30*time.Second, "on shutdown, wait this long for running jobs")
@@ -247,19 +248,20 @@ func main() {
 		Models:      models,
 		LeanVersion: leanVersion(*leanDir),
 	}, jobs.Config{
-		MaxRunning:       *maxRunning,
-		MaxQueued:        *maxQueued,
-		MaxActivePerKey:  *maxJobsKey,
-		DefaultBudgetUSD: *jobBudget,
-		MaxBudgetUSD:     *maxBudget,
-		DailyBudgetUSD:   *dailyBudget,
-		JobTimeout:       *jobTimeout,
-		StatementTimeout: *stmtTimeout,
-		NoPlan:           *noPlan,
-		Stages:           stages,
-		AllowedProvers:   allowedProvers,
-		AllowedAux:       allowedAux,
-		NoAutomation:     *noAuto,
+		MaxRunning:        *maxRunning,
+		MaxQueued:         *maxQueued,
+		MaxActivePerKey:   *maxJobsKey,
+		DefaultBudgetUSD:  *jobBudget,
+		MaxBudgetUSD:      *maxBudget,
+		DailyBudgetUSD:    *dailyBudget,
+		JobTimeout:        *jobTimeout,
+		StatementTimeout:  *stmtTimeout,
+		NoPlan:            *noPlan,
+		FormalizeAttempts: *formTries,
+		Stages:            stages,
+		AllowedProvers:    allowedProvers,
+		AllowedAux:        allowedAux,
+		NoAutomation:      *noAuto,
 	})
 	srv.SetManager(mgr)
 

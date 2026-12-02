@@ -17,7 +17,11 @@ import (
 // Options tunes a Pipeline. Zero values get defaults.
 type Options struct {
 	MaxFormalizeAttempts int // Lean-rejected formalizations before giving up; default 3
-	MaxRevisions         int // user corrections per statement; default 3
+	// EscalateAfter: after this many Lean-rejected formalizations by the
+	// aux model, the remaining attempts use the prover model (when it is a
+	// different model). Default 2; < 0 never escalates.
+	EscalateAfter int
+	MaxRevisions  int // user corrections per statement; default 3
 	// Stages is the escalation ladder for proof search; nil means
 	// DefaultStages(the agent's prover model).
 	Stages []Stage
@@ -57,6 +61,9 @@ type Options struct {
 func (o Options) withDefaults() Options {
 	if o.MaxFormalizeAttempts <= 0 {
 		o.MaxFormalizeAttempts = 3
+	}
+	if o.EscalateAfter == 0 {
+		o.EscalateAfter = 2
 	}
 	if o.MaxRevisions <= 0 {
 		o.MaxRevisions = 3
@@ -347,8 +354,14 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 	var prev *llm.FormalizeRetry
 	leanFails, revisions := 0, 0
 	for {
-		j.emit(Event{Type: EvFormalizing, Stmt: sr.Index, Message: fmt.Sprintf("attempt %d", leanFails+revisions+1)})
-		f, err := j.p.agent.Formalize(ctx, llm.FormalizeInput{Name: sr.Name, Statement: sr.Text, Context: lemmas, Previous: prev})
+		in := llm.FormalizeInput{Name: sr.Name, Statement: sr.Text, Context: lemmas, Previous: prev}
+		msg := fmt.Sprintf("attempt %d", leanFails+revisions+1)
+		if spec, ok := j.escalation(leanFails); ok {
+			in.Spec = &spec
+			msg += " (escalated to " + spec.Model + ")"
+		}
+		j.emit(Event{Type: EvFormalizing, Stmt: sr.Index, Message: msg})
+		f, err := j.p.agent.Formalize(ctx, in)
 		if err != nil {
 			if fatalErr(ctx, err) {
 				return lean.Statement{}, false, err
@@ -372,7 +385,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 				return lean.Statement{}, false, fmt.Errorf("lean: %w", err)
 			}
 			if !sc.OK {
-				problem = renderStatementErrors(sc)
+				problem = j.statementProblem(ctx, sc, f.Signature)
 			}
 		}
 		if problem != "" {
@@ -421,13 +434,66 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 	}
 }
 
-func renderStatementErrors(sc *lean.StatementCheck) string {
+// escalation is the model spec for the next formalization after fails
+// Lean rejections: the prover model once the aux model has failed
+// EscalateAfter times (ok false: keep the aux model).
+func (j *job) escalation(fails int) (llm.ModelSpec, bool) {
+	n := j.p.opts.EscalateAfter
+	if n < 0 || fails < n {
+		return llm.ModelSpec{}, false
+	}
+	m := j.p.agent.Models()
+	spec := m.Prove
+	spec.Model = llm.PickModel(spec.Model, 0)
+	if spec.Model == "" || spec.Model == llm.PickModel(m.Formalize.Model, 0) {
+		return llm.ModelSpec{}, false
+	}
+	return spec, true
+}
+
+// statementProblem explains Lean's errors on a formalization for the
+// formalizer: each error with the offending line of the statement and a
+// caret, hints for known pitfalls, and similar names for unknown ones.
+func (j *job) statementProblem(ctx context.Context, sc *lean.StatementCheck, sig string) string {
+	lines := strings.Split(sc.Code, "\n")
 	var b strings.Builder
+	for i, d := range sc.Errors {
+		if i == 6 {
+			fmt.Fprintf(&b, "(%d more errors)\n", len(sc.Errors)-i)
+			break
+		}
+		fmt.Fprintf(&b, "line %d (%s): %s\n", d.Pos.Line, d.Kind, truncateText(d.Data, 600))
+		if k := d.Pos.Line - 1; k >= 0 && k < len(lines) && strings.TrimSpace(lines[k]) != "" {
+			l := lines[k]
+			fmt.Fprintf(&b, "  %s\n  %s^\n", l, strings.Repeat(" ", min(d.Pos.Column, len([]rune(l)))))
+		}
+	}
+	var hints []string
+	all := sc.Code
 	for _, d := range sc.Errors {
-		fmt.Fprintf(&b, "line %d (%s): %s\n", d.Pos.Line, d.Kind, d.Data)
+		all += "\n" + d.Data
+	}
+	if strings.Contains(sig, "⟪") {
+		hints = append(hints, "The ⟪x, y⟫ inner-product notation is not available here. Use Mathlib's definitions instead (EuclideanGeometry.angle, dist, inner ℝ x y).")
+	}
+	if reExpectedType.MatchString(all) {
+		hints = append(hints, "A value is used where a type is expected: check the arguments and notation on that line (a point passed where Lean expects a type usually means a notation or function was misread).")
+	}
+	if strings.Contains(sig, "let ") {
+		hints = append(hints, "Prefer hypotheses such as (hM : M = midpoint ℝ A B) over let-definitions.")
+	}
+	if len(hints) > 0 {
+		b.WriteString("Hints:\n- " + strings.Join(hints, "\n- ") + "\n")
+	}
+	if j.p.opts.Suggester != nil {
+		if ids := lean.UnknownIdents(sc.Errors); len(ids) > 0 {
+			b.WriteString(j.p.opts.Suggester.Suggest(ctx, j.p.check, ids))
+		}
 	}
 	return strings.TrimSpace(b.String())
 }
+
+var reExpectedType = regexp.MustCompile(`(?s)expected to have type\s+Type`)
 
 // prove first tries automation tactics directly in Lean, then climbs the
 // stage ladder: each stage races its sessions, the first verified outcome
