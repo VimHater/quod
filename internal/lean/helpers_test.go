@@ -52,3 +52,20 @@ func TestAttemptWithHelpers(t *testing.T) {
 		t.Errorf("feedback:\n%s", fb)
 	}
 }
+
+func TestJudgeDropsAxiomLineNoise(t *testing.T) {
+	a := NewAttempt(Statement{Name: "stmt_1", Signature: ": 1 = 1"}, "bad")
+	res := &Result{Messages: []Message{
+		{Severity: "error", Pos: Pos{Line: a.BodyLine}, Data: "unexpected token ')'; expected command"},
+		{Severity: "error", Pos: Pos{Line: a.AxiomsLine}, Data: "Unknown constant `stmt_1`"},
+	}}
+	v := Judge(a, res)
+	if len(v.Errors) != 1 || v.Errors[0].Pos.Line != a.BodyLine {
+		t.Errorf("errors = %+v", v.Errors)
+	}
+	// Alone, an axiom-line error is kept (it is the only signal).
+	v = Judge(a, &Result{Messages: []Message{{Severity: "error", Pos: Pos{Line: a.AxiomsLine}, Data: "Unknown constant `stmt_1`"}}})
+	if len(v.Errors) != 1 {
+		t.Errorf("lone axiom-line error dropped: %+v", v.Errors)
+	}
+}

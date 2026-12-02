@@ -468,20 +468,7 @@ func (j *job) statementProblem(ctx context.Context, sc *lean.StatementCheck, sig
 			fmt.Fprintf(&b, "  %s\n  %s^\n", l, strings.Repeat(" ", min(d.Pos.Column, len([]rune(l)))))
 		}
 	}
-	var hints []string
-	all := sc.Code
-	for _, d := range sc.Errors {
-		all += "\n" + d.Data
-	}
-	if strings.Contains(sig, "⟪") {
-		hints = append(hints, "The ⟪x, y⟫ inner-product notation is not available here. Use Mathlib's definitions instead (EuclideanGeometry.angle, dist, inner ℝ x y).")
-	}
-	if reExpectedType.MatchString(all) {
-		hints = append(hints, "A value is used where a type is expected: check the arguments and notation on that line (a point passed where Lean expects a type usually means a notation or function was misread).")
-	}
-	if strings.Contains(sig, "let ") {
-		hints = append(hints, "Prefer hypotheses such as (hM : M = midpoint ℝ A B) over let-definitions.")
-	}
+	hints := pitfallHints(sig, sc.Errors, true)
 	if len(hints) > 0 {
 		b.WriteString("Hints:\n- " + strings.Join(hints, "\n- ") + "\n")
 	}
@@ -492,8 +479,6 @@ func (j *job) statementProblem(ctx context.Context, sc *lean.StatementCheck, sig
 	}
 	return strings.TrimSpace(b.String())
 }
-
-var reExpectedType = regexp.MustCompile(`(?s)expected to have type\s+Type`)
 
 // prove first tries automation tactics directly in Lean, then climbs the
 // stage ladder: each stage races its sessions, the first verified outcome

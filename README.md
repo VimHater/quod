@@ -425,6 +425,13 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
   3 min with Mathlib, in the background; until it is ready there are no
   hints). It is cached in `~/.quod/names/`, keyed by the Lean project,
   imports, toolchain and dependency pins.
+  Errors whose message hides the cause get a one-line hint, only when they
+  occur (API changes newer than the models: `inner ℝ x y` instead of
+  `inner x y`; `⟪x, y⟫_ℝ` needs `open scoped InnerProductSpace in` before
+  the tactic). Of Lean's warnings only deprecations are passed on (at most
+  3; Lean names the replacement); linter and unused-variable warnings stay
+  out of the prompt. The axiom check's own error after a broken proof
+  ("unknown constant") is dropped as noise.
 
 ## Security
 

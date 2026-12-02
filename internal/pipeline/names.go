@@ -73,15 +73,22 @@ func (h *NameHints) Suggest(ctx context.Context, c Checker, unknown []string) st
 // name suggestions for unknown identifiers.
 func (j *job) feedback(ctx context.Context, o *lean.Outcome) string {
 	fb := lean.RenderFeedback(o, j.p.opts.Feedback)
-	if j.p.opts.Suggester == nil {
-		return fb
+	code := ""
+	if o.Attempt != nil {
+		code = o.Attempt.FullBody()
 	}
-	ids := lean.UnknownIdents(o.Verdict.Errors)
-	if len(ids) == 0 {
-		return fb
+	if hints := pitfallHints(code, o.Verdict.Errors, false); len(hints) > 0 {
+		fb += "\nHints:\n- " + strings.Join(hints, "\n- ")
 	}
-	if hint := j.p.opts.Suggester.Suggest(ctx, j.p.check, ids); hint != "" {
-		fb += "\n\n" + hint
+	if notes := deprecationNotes(o.Verdict.Warnings); len(notes) > 0 {
+		fb += "\nDeprecated names (they still compile, but use the replacement):\n- " + strings.Join(notes, "\n- ")
+	}
+	if j.p.opts.Suggester != nil {
+		if ids := lean.UnknownIdents(o.Verdict.Errors); len(ids) > 0 {
+			if hint := j.p.opts.Suggester.Suggest(ctx, j.p.check, ids); hint != "" {
+				fb += "\n\n" + hint
+			}
+		}
 	}
 	return fb
 }

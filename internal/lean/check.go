@@ -177,11 +177,13 @@ func Judge(a *Attempt, res *Result) Verdict {
 		}
 	}
 	// A failed proof is still added (via sorryAx) so #harness_axioms also
-	// fails; that is noise when the real error is already reported.
+	// fails, or reports the theorem as an unknown constant when the proof
+	// broke the declaration; that is noise when the real error is already
+	// reported.
 	if len(v.Errors) > 1 {
 		kept := v.Errors[:0]
 		for _, d := range v.Errors {
-			if d.Kind != KindAxiom {
+			if d.Kind != KindAxiom && d.Pos.Line != a.AxiomsLine {
 				kept = append(kept, d)
 			}
 		}

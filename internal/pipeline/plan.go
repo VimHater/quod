@@ -225,7 +225,7 @@ func (t stepTarget) check(ctx context.Context, body string, explore bool) (*lean
 	} else if len(errs) == 0 {
 		errs = append(errs, lean.Diagnostic{Message: lean.Message{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: "not checked"}, Kind: lean.KindOther})
 	}
-	out.Verdict = lean.Verdict{Errors: errs, Verified: len(errs) == 0 && (out.Result == nil || len(out.Result.Sorries) == 0)}
+	out.Verdict = lean.Verdict{Errors: errs, Warnings: o.Verdict.Warnings, Verified: len(errs) == 0 && (out.Result == nil || len(out.Result.Sorries) == 0)}
 	return out, nil
 }
 
