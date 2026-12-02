@@ -117,6 +117,69 @@ timeout, $0.31; outline mode 29 min, $0.35; part (b) alone with `-v`,
 claims, `forbidden_syntax` rejections) and are not comparable with the runs
 above.
 
+## 2026-12-01/02 — IMO 2026 Problem 2
+
+Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p2/problem.txt)):
+in triangle ABC with midpoints M of AB and N of AC, points K and L inside
+triangles BMC and BNC (K inside ABL, L inside AKC) satisfy
+∠KBA = ∠ACL, ∠LBK = ∠LNC, ∠LCK = ∠BMK; O is the circumcentre of AKL.
+Prove OM = ON. One statement (no split).
+
+| # | Commit | Prover | Aux | Stages | Result | Time | LLM calls | Cost counted |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 038da8f | Claude Opus 5.5 | Claude Opus 5.5 | default | ✗ stopped by the default $0.50 budget in stage `tools` (12 `fast` attempts failed) | 1m33s | 15 | $0.52 (list-price est.) |
+| 2 | 038da8f | Claude Opus 5.5 | Claude Opus 5.5 | default, no budget | ✗ canceled by hand | ~16 min | ~26 | ≈ $3.75 (list-price est.) |
+| 3 | 824a653 | GPT-6.2-sol | GPT-6 luna | default | ✗ formalization failed 3 times | 1m35s | 4 | $0 |
+| 4 | 39d7ad0 | GPT-6.2-sol | GPT-6.2-sol | default (`fast,tools,deep-tools`) | **✓ proved** in `tools` (session 5, 12th checked attempt) | **37m19s** | 79 | $0 (≈ 0.5–1M input, ≈ 0.2M output tokens) |
+
+Logs: [`benchmarks/2026-12-01-imo2026p2/`](benchmarks/2026-12-01-imo2026p2/)
+(`01-…` to `04-…`); run 4's verified proof:
+[`04-proof.lean`](benchmarks/2026-12-01-imo2026p2/04-proof.lean) (≈ 460
+lines; re-checked independently, axioms `propext`, `Classical.choice`,
+`Quot.sound`).
+
+### Formalizations
+
+- **Runs 1, 2, 4** (Claude Opus 5.5, GPT-6.2-sol): points in
+  `EuclideanSpace ℝ (Fin 2)`, `EuclideanGeometry.angle` for the angles,
+  `midpoint ℝ`, `¬ Collinear ℝ {A, B, C}` (run 4) or affine independence
+  (runs 1-2), "strictly inside" as `interior (convexHull ℝ {…})`, O given by
+  `dist O A = dist O K` and `dist O A = dist O L`. Faithful.
+- **Run 3** (GPT-6 luna): defined its own `angle` with `Real.arccos` and the
+  `⟪x, y⟫_ℝ` notation, which does not parse in this Mathlib (it needs
+  `open scoped InnerProductSpace`; the `inner` function now takes the field
+  explicitly, `inner ℝ x y`); it also dropped the non-degeneracy of the
+  triangle. Lean rejected all three attempts. After 45b1b5f (formalizer
+  rules, geometry hints, retry feedback with the offending line) luna
+  produced the faithful statement on its second attempt in a re-test.
+
+### Observations
+
+- **First IMO geometry proof.** Run 4 found a complex-coordinates proof:
+  the plane is mapped to ℂ, each "strictly inside" hypothesis becomes a
+  half-plane sign condition (proved in the file), the angle conditions
+  become complex identities (`linear_combination`), and an algebraic lemma
+  gives `dist O M ^ 2 = dist O N ^ 2`.
+- **The tool stage did it.** All 12 `fast` attempts (one-shot proofs of
+  2.5-9k tokens, 3-7 min each) failed. In `tools` the model compiled
+  partial proofs with `check_proof` again and again and fixed what Lean
+  reported. Outlines and the high-effort stage were not reached.
+- **Claude Opus 5.5 runs (1-2) failed for harness reasons as much as
+  model reasons.** Many replies were prose ("I can't write this reliably…"),
+  which the harness then compiled as Lean and rejected as
+  `forbidden_syntax`; deep calls (6-7.5 min, 37-50k thinking tokens,
+  $0.76-1.40 each) ended in `sorry`. Prose replies are now recognised
+  (`no_code`, 03aac69) and the prompts ask for Lean in any case (39d7ad0);
+  Claude Opus 5.5 has not been re-run on P2 since.
+- **Errors in run 4** (all stages): `unsolved_goals` 49, `tactic_failed` 36,
+  `type_mismatch` 19, `unknown_identifier` 14, `sorry` 14, `parse` 14,
+  `timeout` 13. Mostly strategy, not names; several `type_mismatch` and
+  `parse` errors came from the `inner`/`⟪⟫` API change, which feedback now
+  explains (7e43d55, after this run).
+- **Cost.** The tool stage resends the whole conversation on every tool
+  call, so input tokens dominate. GPT models via subscription count as $0
+  and are not limited by `-budget`.
+
 ## Future comparisons
 
 Three questions, each needing its own protocol. All three should run on the

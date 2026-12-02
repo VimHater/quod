@@ -1,0 +1,69 @@
+[   0.0s] models: prover=gpt-6.2-sol aux=gpt-6-luna
+[   0.0s] gpt-6.2-sol: prices unknown, counted as $0 (-budget does not limit it)
+[   0.0s] gpt-6-luna: prices unknown, counted as $0 (-budget does not limit it)
+[   0.0s] starting 1 Lean worker(s) (imports Mathlib)...
+[   3.5s] Lean ready in 3.5s
+[   4.6s] name hints ready: 441980 declarations (cached)
+[  10.3s] error: split failed, treating input as one statement: llm: split: bad json "{\"statements\":[\"Let \\(ABC\\) be a triangle, and let \\(M\\) and \\(N\\) be the midpoints of \\(AB\\) and \\(AC\\), respectively. Let \\(K\\) lie strictly inside triangle \\(BMC\\) and strictly inside triangle \\(AB...": invalid escape sequence `\(` in string
+[  10.3s] split: 1 statement(s)
+[  10.3s] stmt_1: formalizing: attempt 1
+[  53.5s] stmt_1: Lean rejected statement: line 19 (type_mismatch): Type mismatch
+[  53.5s] stmt_1: formalizing: attempt 2
+[  71.7s] stmt_1: Lean rejected statement: line 18 (parse): expected token
+[  71.7s] stmt_1: formalizing: attempt 3
+[  99.5s] stmt_1: Lean rejected statement: line 18 (type_mismatch): Type mismatch
+[  99.5s] done: 0/1 proved
+
+── stmt_1 [formalization_failed] ──
+Let ABC be a triangle and let points M and N be the midpoints of sides AB and AC, respectively. Let points K and L be chosen strictly inside triangles BMC and BNC, respectively, such that K lies strictly inside triangle ABL and L lies strictly inside triangle AKC. Suppose that angle KBA = angle ACL, angle LBK = angle LNC, and angle LCK = angle BMK. Let O be the circumcentre of triangle AKL. Prove that OM = ON.
+
+Error: Lean rejected every formalization; last error:
+line 18 (type_mismatch): Type mismatch
+  K - B
+has type
+  EuclideanSpace ℝ (Fin 2)
+of sort `Type` but is expected to have type
+  Type ?u.346
+of sort `Type (?u.346 + 1)`
+line 19 (type_mismatch): Type mismatch
+  A - C
+has type
+  EuclideanSpace ℝ (Fin 2)
+of sort `Type` but is expected to have type
+  Type ?u.369
+of sort `Type (?u.369 + 1)`
+line 20 (type_mismatch): Type mismatch
+  L - B
+has type
+  EuclideanSpace ℝ (Fin 2)
+of sort `Type` but is expected to have type
+  Type ?u.395
+of sort `Type (?u.395 + 1)`
+line 21 (type_mismatch): Type mismatch
+  L - N
+has type
+  EuclideanSpace ℝ (Fin 2)
+of sort `Type` but is expected to have type
+  Type ?u.418
+of sort `Type (?u.418 + 1)`
+line 22 (type_mismatch): Type mismatch
+  L - C
+has type
+  EuclideanSpace ℝ (Fin 2)
+of sort `Type` but is expected to have type
+  Type ?u.444
+of sort `Type (?u.444 + 1)`
+line 23 (type_mismatch): Type mismatch
+  B - M
+has type
+  EuclideanSpace ℝ (Fin 2)
+of sort `Type` but is expected to have type
+  Type ?u.467
+of sort `Type (?u.467 + 1)`
+
+── Lean file ──
+import Mathlib
+import Harness
+
+
+1m35.5s, $0.0000 over 4 LLM calls
