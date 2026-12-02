@@ -38,6 +38,9 @@ type Options struct {
 	// Verifier, if set, re-checks every proved statement independently at
 	// the end of the job; a statement only stays "proved" if it passes.
 	Verifier Verifier
+	// Suggester, if set, adds similar existing names to the feedback for
+	// unknown identifiers (see NameHints).
+	Suggester Suggester
 }
 
 func (o Options) withDefaults() Options {
@@ -649,7 +652,7 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 			rec.ErrorKinds = append(rec.ErrorKinds, string(d.Kind))
 		}
 		if !rec.Verified {
-			rec.Feedback = lean.RenderFeedback(o, j.p.opts.Feedback)
+			rec.Feedback = j.feedback(ctx, o)
 		}
 		j.record(sr, rec)
 		if rec.Verified {

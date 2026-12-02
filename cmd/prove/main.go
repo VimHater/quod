@@ -42,6 +42,7 @@ func main() {
 		attempts   = flag.Int("attempts", 0, "if > 0: proof attempts per session in every stage")
 		parallel   = flag.Int("parallel", 0, "if > 0: parallel proof sessions in every stage")
 		noAuto     = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
+		noHints    = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
 		budget     = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
 		timeout    = flag.Duration("timeout", 30*time.Minute, "overall time limit")
 		confirm    = flag.Bool("confirm", false, "ask before proving each formalized statement")
@@ -141,6 +142,11 @@ func main() {
 		}
 		verifier = v
 	}
+	var hints *pipeline.NameHints
+	if !*noHints {
+		hints = &pipeline.NameHints{}
+		go loadNameHints(ctx, lean.Config{ProjectDir: *leanDir, Sandbox: sb}, hints)
+	}
 	popts := pipeline.Options{
 		Verifier:         verifier,
 		Stages:           stages,
@@ -149,6 +155,9 @@ func main() {
 		NoAutomation:     *noAuto,
 		SkipSplit:        *noSplit,
 		NoExplain:        *noExplain,
+	}
+	if hints != nil {
+		popts.Suggester = hints
 	}
 	hooks := pipeline.Hooks{OnEvent: func(e pipeline.Event) { printEvent(e, *verbose) }}
 	if *confirm {
@@ -243,6 +252,31 @@ func readInput() (string, bool) {
 }
 
 var start = time.Now()
+
+// loadNameHints builds the name index for "did you mean" hints in the
+// background (cached in ~/.quod/names; the first build takes minutes).
+// Until it is ready, feedback simply has no hints.
+func loadNameHints(ctx context.Context, cfg lean.Config, hints *pipeline.NameHints) {
+	dir, err := lean.DefaultNamesCacheDir()
+	if err != nil {
+		progress("name hints disabled: %v", err)
+		return
+	}
+	t0 := time.Now()
+	idx, cached, err := lean.LoadNames(ctx, cfg, dir)
+	if err != nil {
+		if ctx.Err() == nil {
+			progress("name hints disabled: %v", err)
+		}
+		return
+	}
+	hints.Set(idx)
+	if cached {
+		progress("name hints ready: %d declarations (cached)", idx.Len())
+	} else {
+		progress("name hints ready: %d declarations indexed in %s", idx.Len(), time.Since(t0).Round(100*time.Millisecond))
+	}
+}
 
 func progress(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "[%6.1fs] %s\n", time.Since(start).Seconds(), fmt.Sprintf(format, args...))

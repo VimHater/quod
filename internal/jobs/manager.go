@@ -31,6 +31,7 @@ type Deps struct {
 	Chatter     llm.Chatter            // one HTTP client shared by all jobs
 	Checkers    pipeline.CheckerSource // per-job Lean access; PoolSource isolates jobs
 	Verifier    pipeline.Verifier      // independent final check; nil disables it
+	Suggester   pipeline.Suggester     // name hints for unknown identifiers; nil disables them
 	Models      llm.Models
 	LeanVersion string
 }
@@ -309,6 +310,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		NoExplain:        j.Options.NoExplain,
 		MaxStatements:    m.cfg.MaxStatements,
 		Verifier:         m.deps.Verifier,
+		Suggester:        m.deps.Suggester,
 	})
 	hooks := pipeline.Hooks{OnEvent: j.onPipelineEvent}
 	if j.Options.Confirm {

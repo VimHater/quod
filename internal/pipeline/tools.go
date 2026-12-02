@@ -118,7 +118,7 @@ func (t *leanTools) checkProof(ctx context.Context, body string) (string, bool) 
 		t.win = o
 		return "Verified.", true
 	}
-	fb := lean.RenderFeedback(o, t.j.p.opts.Feedback)
+	fb := t.j.feedback(ctx, o)
 	if o.Result != nil && len(o.Result.Sorries) > 0 {
 		var b strings.Builder
 		b.WriteString("\n\nOpen goals at your sorry placeholders:")

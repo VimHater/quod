@@ -51,6 +51,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
+| `-no-name-hints` | off | no "did you mean" names for unknown identifiers (server: also `-names-cache DIR`) |
 | `-budget` | 0.50 | USD cap for the run/session |
 | `-workers` | 1 | warm Lean workers (each job gets a fresh one; use 2 with `-i`) |
 | `-sandbox` | `bwrap` | Lean isolation: `bwrap` or `none` (trusted input only) |
@@ -276,6 +277,8 @@ internal/
     forbidden.go        rejects sorry/axiom/#eval/... in model output
     messages.go         diagnostics and error classification
     feedback.go         error rendering for the LLM (carets, goals)
+    names.go            declaration-name index, "did you mean" search, name dump
+    namecache.go        name index cache (~/.quod/names)
   llm/                LLM source
     client.go           DeepSeek / OpenAI-compatible client, retries, keep-alive handling
     anthropic.go        Claude API client (official SDK)
@@ -292,6 +295,7 @@ internal/
   dotenv/             .env loader
 lean_env/             Lake project: Mathlib + REPL + Harness
   Harness/AxiomCheck.lean   #harness_axioms command
+  Harness/Names.lean        #harness_dump_names (name hints)
 scripts/bootstrap.sh  environment setup
 scripts/client.sh     example API client (shell)
 temp_web_testing_tool/ temporary browser test client (GitHub Pages)
@@ -350,7 +354,15 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
   match before any proving happens.
 - **Feedback.** Lean errors are classified (unknown identifier, unsolved
   goals, tactic failure, ...) and rendered under the offending proof line,
-  with the goal state before the failing tactic.
+  with the goal state before the failing tactic. For an unknown identifier
+  the feedback also lists up to 5 existing declarations with similar names
+  and their signatures (right lemma in another namespace first, then shared
+  name parts, then spelling). The name index comes from
+  `#harness_dump_names`, run once per Lean setup in a one-shot sandboxed
+  Lean process that may write only its own temporary directory (about
+  3 min with Mathlib, in the background; until it is ready there are no
+  hints). It is cached in `~/.quod/names/`, keyed by the Lean project,
+  imports, toolchain and dependency pins.
 
 ## Security
 

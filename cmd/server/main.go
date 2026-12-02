@@ -57,6 +57,8 @@ func main() {
 		effort      = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
 		stagesArg   = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
 		noAuto      = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
+		noHints     = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
+		namesDir    = flag.String("names-cache", "", "directory for the cached declaration-name index (default ~/.quod/names)")
 		jobBudget   = flag.Float64("job-budget", 0.25, "default USD budget per job")
 		maxBudget   = flag.Float64("max-job-budget", 1.00, "max USD budget a client may request")
 		dailyBudget = flag.Float64("daily-budget", 5.00, "USD cap across all jobs per UTC day (<0 = unlimited)")
@@ -208,10 +210,38 @@ func main() {
 		log.Warn("independent verification disabled: results rely on the in-job check only")
 	}
 
+	var suggester pipeline.Suggester
+	if !*noHints {
+		hints := &pipeline.NameHints{}
+		suggester = hints
+		go func() {
+			dir := *namesDir
+			if dir == "" {
+				d, err := lean.DefaultNamesCacheDir()
+				if err != nil {
+					log.Warn("name hints disabled", "err", err)
+					return
+				}
+				dir = d
+			}
+			t0 := time.Now()
+			idx, cached, err := lean.LoadNames(sigCtx, lean.Config{ProjectDir: *leanDir, Sandbox: sb}, dir)
+			if err != nil {
+				if sigCtx.Err() == nil {
+					log.Warn("name hints disabled", "err", err)
+				}
+				return
+			}
+			hints.Set(idx)
+			log.Info("name hints ready", "declarations", idx.Len(), "cached", cached, "took", time.Since(t0).Round(100*time.Millisecond))
+		}()
+	}
+
 	mgr := jobs.NewManager(jobs.Deps{
 		Chatter:     router,
 		Checkers:    pipeline.PoolSource{Pool: pool},
 		Verifier:    verifier,
+		Suggester:   suggester,
 		Models:      models,
 		LeanVersion: leanVersion(*leanDir),
 	}, jobs.Config{

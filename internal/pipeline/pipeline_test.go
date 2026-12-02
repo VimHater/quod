@@ -105,6 +105,8 @@ func (f *fakeLean) CheckProof(_ context.Context, base *lean.Snapshot, s lean.Sta
 	res := &lean.Result{Snapshot: base.Extend(a.Code)}
 	if ok {
 		res.Messages = []lean.Message{{Severity: "info", Pos: lean.Pos{Line: a.AxiomsLine}, Data: "HARNESS_AXIOMS_OK " + s.Name + ": []"}}
+	} else if id, found := strings.CutPrefix(a.Body, "unk_"); found {
+		res.Messages = []lean.Message{{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: "unknown identifier '" + id + "'"}}
 	} else {
 		res.Messages = []lean.Message{{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: "linarith failed"}}
 	}
