@@ -46,8 +46,7 @@ var reConstName = regexp.MustCompile(`^[^\s()\[\]{},:;"#@` + "`" + `]+$`)
 type leanTools struct {
 	j      *job
 	sr     *StatementResult
-	stmt   lean.Statement
-	base   *lean.Snapshot
+	tgt    proofTarget
 	failed *failedSet
 	rec    func(body string, o *lean.Outcome, leanTime time.Duration, repeated string) // records a check_proof
 	calls  int
@@ -109,7 +108,7 @@ func (t *leanTools) checkProof(ctx context.Context, body string) (string, bool) 
 		return "This exact proof already failed with:\n" + fb, false
 	}
 	t0 := time.Now()
-	o, err := t.j.p.check.ExploreProof(ctx, t.base, t.stmt, body)
+	o, err := t.tgt.Explore(ctx, body)
 	if err != nil {
 		return "error: Lean check failed to run: " + err.Error(), false
 	}
@@ -133,7 +132,7 @@ func (t *leanTools) checkProof(ctx context.Context, body string) (string, bool) 
 
 // query runs a read-only Lean command and formats its messages.
 func (t *leanTools) query(ctx context.Context, code string) string {
-	res, err := t.j.p.check.Query(ctx, t.base, code, toolTimeout)
+	res, err := t.j.p.check.Query(ctx, t.tgt.Base(), code, toolTimeout)
 	if errors.Is(err, lean.ErrTimeout) {
 		return "error: Lean timed out on this query (try something more specific)"
 	}

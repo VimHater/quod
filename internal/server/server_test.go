@@ -742,10 +742,26 @@ func TestModelRotationChoice(t *testing.T) {
 	if code := h.do("POST", "/v1/jobs", `{"input":"a","options":{"prover_model":"9router:cx/gpt-6.2-sol, openai:gpt-6"}}`, &e); code != http.StatusBadRequest {
 		t.Errorf("list with an unoffered model: status %d", code)
 	}
+	// Hold proof calls until both sessions have called their model: the
+	// first verified proof cancels the other session, which could otherwise
+	// end before its first call.
+	gate := make(chan struct{})
+	h.llm.mu.Lock()
+	h.llm.gate = gate
+	h.llm.mu.Unlock()
 	v := h.submit(`{"input":"a","options":{"prover_model":" 9router:cx/gpt-6.2-sol , anthropic:claude-opus-5-5 ","parallel":2}}`)
 	if v.Options.ProverModel != "9router:cx/gpt-6.2-sol,anthropic:claude-opus-5-5" {
 		t.Errorf("normalized prover list = %q", v.Options.ProverModel)
 	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		h.llm.mu.Lock()
+		both := h.llm.models["9router:cx/gpt-6.2-sol"] && h.llm.models["anthropic:claude-opus-5-5"]
+		h.llm.mu.Unlock()
+		if both {
+			break
+		}
+	}
+	close(gate)
 	h.waitState(v.ID, jobs.StateDone)
 	h.llm.mu.Lock()
 	defer h.llm.mu.Unlock()

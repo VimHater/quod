@@ -420,8 +420,9 @@ func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statemen
 
 // search is prove without the per-statement time limit.
 func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, error) {
+	tgt := statementTarget{c: j.p.check, base: base, stmt: stmt}
 	if !j.p.opts.NoAutomation {
-		o, err := j.automate(ctx, sr, stmt, base)
+		o, err := j.automate(ctx, sr, tgt)
 		if err != nil || o != nil {
 			return o, err
 		}
@@ -433,7 +434,7 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 	for i, st := range stages {
 		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
 			i+1, len(stages), st.Name, st.Spec.Model, effortName(st.Spec.Effort), st.Sessions, st.Attempts)})
-		o, err := j.runStage(ctx, sr, stmt, base, in, st, &sessionNo, failed)
+		o, err := j.runStage(ctx, sr, tgt, in, st, &sessionNo, failed)
 		if err != nil || o != nil {
 			return o, err
 		}
@@ -451,7 +452,7 @@ var DefaultAutomation = []string{
 var reTryThis = regexp.MustCompile(`(?s)^Try this:\s*(?:\[apply\]\s*)?(.+)$`)
 
 // automate tries each automation tactic as a complete proof.
-func (j *job) automate(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot) (*lean.Outcome, error) {
+func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget) (*lean.Outcome, error) {
 	tactics := j.p.opts.Automation
 	if tactics == nil {
 		tactics = DefaultAutomation
@@ -459,7 +460,7 @@ func (j *job) automate(ctx context.Context, sr *StatementResult, stmt lean.State
 	t0 := time.Now()
 	for i, tac := range tactics {
 		t1 := time.Now()
-		o, err := j.p.check.CheckProof(ctx, base, stmt, tac)
+		o, err := tgt.Check(ctx, tac)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -474,7 +475,7 @@ func (j *job) automate(ctx context.Context, sr *StatementResult, stmt lean.State
 		if o.Result != nil {
 			for _, m := range o.Result.Messages {
 				if mm := reTryThis.FindStringSubmatch(strings.TrimSpace(m.Data)); mm != nil && m.Severity == "info" {
-					if o2, err := j.p.check.CheckProof(ctx, base, stmt, mm[1]); err == nil && o2.Verdict.Verified {
+					if o2, err := tgt.Check(ctx, mm[1]); err == nil && o2.Verdict.Verified {
 						o, tac = o2, mm[1]
 					}
 					break
@@ -511,7 +512,7 @@ func (f *failedSet) add(body, feedback string) {
 }
 
 // runStage races st.Sessions sessions; the first verified outcome wins.
-func (j *job) runStage(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot,
+func (j *job) runStage(ctx context.Context, sr *StatementResult, tgt proofTarget,
 	in llm.ProveInput, st Stage, sessionNo *int, failed *failedSet) (*lean.Outcome, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -524,7 +525,7 @@ func (j *job) runStage(ctx context.Context, sr *StatementResult, stmt lean.State
 		*sessionNo++
 		sn := *sessionNo
 		go func() {
-			o, err := j.session(ctx, sn, st, sr, stmt, base, in, failed)
+			o, err := j.session(ctx, sn, st, sr, tgt, in, failed)
 			ch <- res{o, err}
 		}()
 	}
@@ -556,8 +557,8 @@ const thinkingEvery = 10 * time.Second
 // session runs one propose → check → feedback loop. In tool stages the
 // model may also look things up and test proofs (check_proof) inside an
 // attempt; every check_proof is recorded as an attempt of its own.
-func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult, stmt lean.Statement,
-	base *lean.Snapshot, in llm.ProveInput, failed *failedSet) (*lean.Outcome, error) {
+func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult, tgt proofTarget,
+	in llm.ProveInput, failed *failedSet) (*lean.Outcome, error) {
 	// A model list rotates across sessions; each session keeps one model.
 	st.Spec.Model = llm.PickModel(st.Spec.Model, sn-1)
 	sess := j.p.agent.NewProofSessionWith(in, st.Spec)
@@ -632,7 +633,7 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		var body string
 		var err error
 		if st.Tools {
-			tools := &leanTools{j: j, sr: sr, stmt: stmt, base: base, failed: failed}
+			tools := &leanTools{j: j, sr: sr, tgt: tgt, failed: failed}
 			lastCalls := 0
 			tools.rec = func(b string, o *lean.Outcome, leanTime time.Duration, repeated string) {
 				r := newRec(b)
@@ -700,7 +701,7 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 			continue
 		}
 		t1 := time.Now()
-		o, err := j.p.check.CheckProof(ctx, base, stmt, body)
+		o, err := tgt.Check(ctx, body)
 		rec.LeanTime = time.Since(t1)
 		if err != nil {
 			if ctx.Err() != nil {
