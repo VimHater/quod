@@ -119,6 +119,10 @@ prove options:
   --prover MODELS   prover model for this job, or a comma-separated list to
                     rotate through (one per proof session); see `models`
   --aux MODELS      aux (formalizing) model, or a list to rotate per call
+  --plan MODE       proof outlines: after (when the ladder fails), first, off
+  --plan-attempts N outlines per statement
+  --step-attempts N proof attempts per outline step
+  --step-model MODELS  model (or rotation list) for outline steps; see `models`
   -v, --verbose     show Lean feedback for failed attempts
 EOF
   exit "${1:-0}"
@@ -279,6 +283,7 @@ on_interrupt() {
 
 cmd_prove() {
   local confirm=false split=true explain=true attempts=0 parallel=0 budget=0 prover="" aux="" input
+  local plan="" plan_attempts=0 step_attempts=0 step_model=""
   while (( $# )); do
     case $1 in
       --confirm)    confirm=true ;;
@@ -290,6 +295,10 @@ cmd_prove() {
       --budget)     budget=${2:?}; shift ;;
       --prover)     prover=${2:?}; shift ;;
       --aux)        aux=${2:?}; shift ;;
+      --plan)       plan=${2:?}; shift ;;
+      --plan-attempts) plan_attempts=${2:?}; shift ;;
+      --step-attempts) step_attempts=${2:?}; shift ;;
+      --step-model) step_model=${2:?}; shift ;;
       -v|--verbose) VERBOSE=true ;;
       -h|--help)    usage ;;
       --)           shift; break ;;
@@ -309,9 +318,11 @@ cmd_prove() {
   local body view
   body=$(jq -nc --arg input "$input" --argjson confirm "$confirm" --argjson split "$split" \
     --argjson explain "$explain" --argjson attempts "$attempts" --argjson parallel "$parallel" \
-    --argjson budget "$budget" --arg prover "$prover" --arg aux "$aux" '
+    --argjson budget "$budget" --arg prover "$prover" --arg aux "$aux" \
+    --arg plan "$plan" --argjson pa "$plan_attempts" --argjson sa "$step_attempts" --arg sm "$step_model" '
     {input: $input, options: ({confirm: $confirm, no_split: ($split | not), no_explain: ($explain | not),
-      attempts: $attempts, parallel: $parallel, budget_usd: $budget, prover_model: $prover, aux_model: $aux}
+      attempts: $attempts, parallel: $parallel, budget_usd: $budget, prover_model: $prover, aux_model: $aux,
+      plan: $plan, plan_attempts: $pa, step_attempts: $sa, step_model: $sm}
       | with_entries(select(.value != 0 and .value != false and .value != "")))}')
   view=$(api POST /v1/jobs "$body")
   JOB_ID=$(jq -r .id <<<"$view")
@@ -368,7 +379,7 @@ case ${1:-} in
   confirm) shift; cmd_confirm "$@" ;;
   health)  call GET /readyz ;;
   usage)   call GET /v1/status ;;
-  models)  call GET /v1/models "" '"prover (default first):", (.provers[] | "  " + .), "aux (default first):", (.aux[] | "  " + .)' ;;
+  models)  call GET /v1/models "" '"prover (default first; also for --step-model):", (.provers[] | "  " + .), "aux (default first):", (.aux[] | "  " + .), "outlines: \(.default_plan // "after") by default, at most \(.max_plan_attempts // "?") per statement"' ;;
   -h|--help|help|"") usage ;;
   *)       die "unknown command $1 (see --help)" ;;
 esac

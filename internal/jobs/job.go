@@ -74,7 +74,23 @@ type Options struct {
 	// model must be offered (see Manager.Models).
 	ProverModel string `json:"prover_model,omitempty"`
 	AuxModel    string `json:"aux_model,omitempty"`
+	// Proof outlines: Plan is "" (server default), "after" (outline when
+	// the ladder fails), "first" (outline before the ladder) or "off".
+	// StepModel proves the outline steps (one model or a rotation list from
+	// the offered provers; empty = the first stage's model).
+	Plan         string `json:"plan,omitempty"`
+	PlanAttempts int    `json:"plan_attempts,omitempty"` // outlines per statement
+	StepAttempts int    `json:"step_attempts,omitempty"` // attempts per outline step
+	StepModel    string `json:"step_model,omitempty"`
 }
+
+// Plan modes for Options.Plan.
+const (
+	PlanDefault = ""
+	PlanAfter   = "after"
+	PlanFirst   = "first"
+	PlanOff     = "off"
+)
 
 var (
 	ErrNoPending      = errors.New("no confirmation pending for that statement")

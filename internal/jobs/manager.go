@@ -50,7 +50,8 @@ type Config struct {
 	MaxParallel      int              // default 4
 	JobTimeout       time.Duration    // default 30m
 	StatementTimeout time.Duration    // proof search per statement; 0 = none
-	NoPlan           bool             // no proof-outline stage
+	NoPlan           bool             // no proof-outline stage unless a job asks for one
+	MaxPlanAttempts  int              // outlines per statement a job may ask for; default 5
 	Stages           []pipeline.Stage // proof-search ladder; nil = pipeline.DefaultStages
 	NoAutomation     bool             // skip automation tactics before the LLM
 	ConfirmTimeout   time.Duration    // default 30m
@@ -71,13 +72,23 @@ type ModelChoices struct {
 	DefaultAux    string   `json:"default_aux"`
 	Provers       []string `json:"provers"`
 	Aux           []string `json:"aux"`
+	// Outline defaults: DefaultPlan is "after" or "off" (Options.Plan "");
+	// outline steps may use any of Provers (Options.StepModel).
+	DefaultPlan     string `json:"default_plan"`
+	MaxPlanAttempts int    `json:"max_plan_attempts"`
+	MaxAttempts     int    `json:"max_attempts"`
 }
 
 // Models returns the models clients may choose.
 func (m *Manager) Models() ModelChoices {
 	dp, da := m.deps.Models.Prove.Model, m.deps.Models.Formalize.Model
+	plan := PlanAfter
+	if m.cfg.NoPlan {
+		plan = PlanOff
+	}
 	return ModelChoices{DefaultProver: dp, DefaultAux: da,
-		Provers: offered(dp, m.cfg.AllowedProvers), Aux: offered(da, m.cfg.AllowedAux)}
+		Provers: offered(dp, m.cfg.AllowedProvers), Aux: offered(da, m.cfg.AllowedAux),
+		DefaultPlan: plan, MaxPlanAttempts: m.cfg.MaxPlanAttempts, MaxAttempts: m.cfg.MaxAttempts}
 }
 
 func offered(def string, allowed []string) []string {
@@ -115,6 +126,7 @@ func (c Config) withDefaults() Config {
 	def(&c.MaxStatements, 10)
 	def(&c.MaxAttempts, 12)
 	def(&c.MaxParallel, 4)
+	def(&c.MaxPlanAttempts, 5)
 	def(&c.MaxJobs, 1000)
 	if c.DefaultBudgetUSD <= 0 {
 		c.DefaultBudgetUSD = 0.25
@@ -192,8 +204,13 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 		return nil, fmt.Errorf("%w: input is empty", ErrInvalid)
 	case len(input) > m.cfg.MaxInputBytes:
 		return nil, fmt.Errorf("%w: input is %d bytes, limit is %d", ErrInvalid, len(input), m.cfg.MaxInputBytes)
-	case opts.BudgetUSD < 0 || opts.Attempts < 0 || opts.Parallel < 0:
+	case opts.BudgetUSD < 0 || opts.Attempts < 0 || opts.Parallel < 0 || opts.PlanAttempts < 0 || opts.StepAttempts < 0:
 		return nil, fmt.Errorf("%w: negative option", ErrInvalid)
+	}
+	switch opts.Plan {
+	case PlanDefault, PlanAfter, PlanFirst, PlanOff:
+	default:
+		return nil, fmt.Errorf("%w: plan must be one of after, first, off", ErrInvalid)
 	}
 	choices := m.Models()
 	var err error
@@ -203,6 +220,11 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	if opts.AuxModel, err = normalizeChoice("aux", opts.AuxModel, choices.Aux); err != nil {
 		return nil, err
 	}
+	if opts.StepModel, err = normalizeChoice("step", opts.StepModel, choices.Provers); err != nil {
+		return nil, err
+	}
+	opts.PlanAttempts = min(opts.PlanAttempts, m.cfg.MaxPlanAttempts)
+	opts.StepAttempts = min(opts.StepAttempts, m.cfg.MaxAttempts)
 	// 0 keeps the pipeline's stage ladder; > 0 overrides every stage.
 	opts.Attempts = min(opts.Attempts, m.cfg.MaxAttempts)
 	opts.Parallel = min(opts.Parallel, m.cfg.MaxParallel)
@@ -312,7 +334,11 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		NoExplain:        j.Options.NoExplain,
 		MaxStatements:    m.cfg.MaxStatements,
 		StatementTimeout: m.cfg.StatementTimeout,
-		NoPlan:           m.cfg.NoPlan,
+		NoPlan:           j.Options.Plan == PlanOff || (m.cfg.NoPlan && j.Options.Plan == PlanDefault),
+		PlanFirst:        j.Options.Plan == PlanFirst,
+		PlanAttempts:     j.Options.PlanAttempts,
+		StepAttempts:     j.Options.StepAttempts,
+		StepModel:        j.Options.StepModel,
 		Verifier:         m.deps.Verifier,
 		Suggester:        m.deps.Suggester,
 	})

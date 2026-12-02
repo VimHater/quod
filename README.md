@@ -118,7 +118,12 @@ Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/bench
 | `GET /healthz`, `GET /readyz` | public; liveness and readiness only (`{"ready": true}`), no stats |
 
 Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `no_split`, `no_explain`,
-`prover_model`, `aux_model`.
+`prover_model`, `aux_model`, and for proof outlines `plan` (`after` = when
+the ladder fails, `first`, `off`; empty = server default, `after` unless the
+server runs with `-no-plan`), `plan_attempts` (clamped to 5),
+`step_attempts` (clamped like `attempts`) and `step_model` (one of the
+offered provers, or a list to rotate). `GET /v1/models` also reports
+`default_plan` and the limits.
 
 Clients may pick a job's prover and aux model only from what the operator
 offers: the defaults (`PROVER_MODEL`, `AUX_MODEL`) plus
@@ -147,6 +152,7 @@ scripts/client.sh prove --confirm -v "1) ... 2) ..."
 scripts/client.sh models                                  # models you may choose
 scripts/client.sh prove --prover anthropic:claude-opus-5-5 --aux deepseek-v4-pro "..."
 scripts/client.sh prove --prover claude-cli:opus,deepseek-v4-pro "..."   # rotate two provers
+scripts/client.sh prove --plan first --step-model deepseek-v4-flash "..."  # outline first, cheap steps
 scripts/client.sh list | watch ID | result ID | status ID | cancel ID
 scripts/client.sh -r prove "..." | jq -c 'select(.type=="attempt")'   # --raw: server JSON as-is
 ```

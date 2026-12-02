@@ -24,10 +24,11 @@ import (
 
 // fakeLLM answers by task; prove calls block on gate when it is non-nil.
 type fakeLLM struct {
-	gate   chan struct{}
-	mu     sync.Mutex
-	calls  int
-	models map[string]bool // every model asked for
+	gate     chan struct{}
+	outlines int // outline requests seen
+	mu       sync.Mutex
+	calls    int
+	models   map[string]bool // every model asked for
 }
 
 var reName = regexp.MustCompile(`Theorem name: (\S+)`)
@@ -54,6 +55,11 @@ func (f *fakeLLM) Chat(ctx context.Context, r llm.Request) (*llm.Response, error
 		return &llm.Response{Content: "```lean\ntheorem " + name + " : 1 = 1 := by sorry\n```"}, nil
 	case strings.Contains(sys, "say in plain mathematical English"):
 		return &llm.Response{Content: "one equals one"}, nil
+	case strings.Contains(sys, "proof OUTLINE"):
+		f.mu.Lock()
+		f.outlines++
+		f.mu.Unlock()
+		return &llm.Response{Content: "```lean\nno steps\n```"}, nil
 	case strings.Contains(sys, "write tactic proofs"):
 		if f.gate != nil {
 			select {
@@ -769,5 +775,42 @@ func TestModelRotationChoice(t *testing.T) {
 	// sees the list itself in this fake (no Router in between).
 	if !h.llm.models["9router:cx/gpt-6.2-sol"] || !h.llm.models["anthropic:claude-opus-5-5"] {
 		t.Errorf("models used = %v; want both rotation entries", h.llm.models)
+	}
+}
+
+func TestPlanOptions(t *testing.T) {
+	h := newHarness(t, jobs.Config{AllowedProvers: []string{"9router:cx/gpt-6.2-sol"}}, nil)
+	var mc jobs.ModelChoices
+	h.do("GET", "/v1/models", "", &mc)
+	if mc.DefaultPlan != "after" || mc.MaxPlanAttempts != 5 {
+		t.Errorf("models = %+v", mc)
+	}
+	var e map[string]any
+	for _, bad := range []string{
+		`{"input":"a","options":{"plan":"sometimes"}}`,
+		`{"input":"a","options":{"step_model":"openai:gpt-6"}}`,
+		`{"input":"a","options":{"step_attempts":-1}}`,
+	} {
+		if code := h.do("POST", "/v1/jobs", bad, &e); code != http.StatusBadRequest {
+			t.Errorf("%s: status %d", bad, code)
+		}
+	}
+	outlines := func() int {
+		h.llm.mu.Lock()
+		defer h.llm.mu.Unlock()
+		return h.llm.outlines
+	}
+	v := h.submit(`{"input":"a","options":{"plan":"first","plan_attempts":9,"step_attempts":2,"step_model":" 9router:cx/gpt-6.2-sol "}}`)
+	if v.Options.Plan != "first" || v.Options.PlanAttempts != 5 || v.Options.StepModel != "9router:cx/gpt-6.2-sol" {
+		t.Errorf("options = %+v", v.Options)
+	}
+	h.waitState(v.ID, jobs.StateDone)
+	if n := outlines(); n != 5 {
+		t.Errorf("outline requests = %d, want 5 (plan first, clamped attempts)", n)
+	}
+	v = h.submit(`{"input":"a","options":{"plan":"off"}}`)
+	h.waitState(v.ID, jobs.StateDone)
+	if n := outlines(); n != 5 {
+		t.Errorf("plan off still asked for an outline (%d)", n)
 	}
 }

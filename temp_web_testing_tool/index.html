@@ -35,6 +35,11 @@
           <div id="aux-models"></div>
           <small class="muted" id="aux-summary"></small>
         </fieldset>
+        <fieldset class="pick">
+          <legend>Outline steps <small class="muted">prove outline steps</small></legend>
+          <div id="step-models"></div>
+          <small class="muted" id="step-summary"></small>
+        </fieldset>
       </div>
       <div class="row">
         <span class="hint">Ctrl/⌘ + Enter to submit</span>
@@ -97,6 +102,16 @@
           <label>Attempts <input name="attempts" type="number" min="0" max="12" step="1"><small>0 = server ladder</small></label>
           <label>Parallel <input name="parallel" type="number" min="0" max="4" step="1"><small>0 = server ladder</small></label>
           <label>Budget $ <input name="budget" type="number" min="0" max="1" step="0.05"><small>0 = server default</small></label>
+        </div>
+        <div class="grid3">
+          <label>Outlines <select name="plan">
+              <option value="">server default</option>
+              <option value="after">after the ladder fails</option>
+              <option value="first">first, before the ladder</option>
+              <option value="off">off</option>
+            </select><small><code>--plan</code></small></label>
+          <label>Outline attempts <input name="planAttempts" type="number" min="0" max="5" step="1"><small>0 = default (3)</small></label>
+          <label>Step attempts <input name="stepAttempts" type="number" min="0" max="12" step="1"><small>0 = default (4)</small></label>
         </div>
       </fieldset>
 

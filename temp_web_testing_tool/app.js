@@ -11,6 +11,8 @@ const DEFAULTS = {
   attempts: 0, parallel: 0, budget: 0,
   feedback: false, raw: false,
   proverModels: [], auxModels: [], // [] = server default; several = rotate
+  stepModels: [], // outline steps; [] = the first stage's model
+  plan: "", planAttempts: 0, stepAttempts: 0, // proof outlines
 };
 const SETTINGS_KEY = "quod.settings";
 const KEY_KEY = "quod.key";
@@ -19,6 +21,7 @@ function loadSettings() {
   let s = { ...DEFAULTS };
   try { Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
   // Earlier versions stored a single proverModel / auxModel string.
+  if (!Array.isArray(s.stepModels)) s.stepModels = [];
   for (const [old, key] of [["proverModel", "proverModels"], ["auxModel", "auxModels"]]) {
     if (!Array.isArray(s[key])) s[key] = [];
     if (typeof s[old] === "string") { if (s[old] && !s[key].length) s[key] = s[old].split(","); delete s[old]; }
@@ -383,6 +386,10 @@ async function submit() {
   if (settings.budget > 0) options.budget_usd = Number(settings.budget);
   if (settings.proverModels.length) options.prover_model = settings.proverModels.join(",");
   if (settings.auxModels.length) options.aux_model = settings.auxModels.join(",");
+  if (settings.stepModels.length) options.step_model = settings.stepModels.join(",");
+  if (settings.plan) options.plan = settings.plan;
+  if (settings.planAttempts > 0) options.plan_attempts = Number(settings.planAttempts);
+  if (settings.stepAttempts > 0) options.step_attempts = Number(settings.stepAttempts);
   $("#submit").disabled = true;
   $("#result").replaceChildren();
   $("#log").replaceChildren();
@@ -391,7 +398,7 @@ async function submit() {
   try {
     const { json, text } = await api("POST", "/v1/jobs", { input, options });
     if (settings.raw) logLine("mono", text.trim());
-    else logLine("", `job ${json.id} submitted (budget ${money(json.budget_usd)}; prover ${json.options?.prover_model || "default"}, aux ${json.options?.aux_model || "default"})`);
+    else logLine("", `job ${json.id} submitted (budget ${money(json.budget_usd)}; prover ${json.options?.prover_model || "default"}, aux ${json.options?.aux_model || "default"}${json.options?.plan ? ", outlines " + json.options.plan : ""}${json.options?.step_model ? ", steps " + json.options.step_model : ""})`);
     follow(json.id, { fresh: true });
   } catch (e) {
     logLine("bad", e.message);
@@ -458,17 +465,19 @@ async function refreshModels() {
   try { ({ json: mc } = await api("GET", "/v1/models")); } catch { box.hidden = true; return; }
   fillPicker("prover", mc.default_prover, mc.provers || [], "proverModels");
   fillPicker("aux", mc.default_aux, mc.aux || [], "auxModels");
+  fillPicker("step", "", mc.provers || [], "stepModels",
+    `same as the prover's first stage · outlines ${mc.default_plan || "after"} by default`);
   box.hidden = false;
 }
 
-function fillPicker(kind, def, offered, key) {
+function fillPicker(kind, def, offered, key, defaultText) {
   // Keep only models the server still offers, in the order they were ticked.
   const kept = (settings[key] || []).filter((m) => offered.includes(m));
   if (kept.length !== (settings[key] || []).length) { settings[key] = kept; saveSettings(settings); }
   const summary = $(`#${kind}-summary`);
   const describeChoice = () => {
     const l = settings[key];
-    summary.textContent = !l.length ? `server default: ${def.split(",").join(" → ")}`
+    summary.textContent = !l.length ? (defaultText || `server default: ${def.split(",").join(" → ")}`)
       : l.length === 1 ? `pinned: ${l[0]}` : `rotating: ${l.join(" → ")}`;
   };
   $(`#${kind}-models`).replaceChildren(...offered.map((m) => {

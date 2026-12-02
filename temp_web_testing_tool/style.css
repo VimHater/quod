@@ -133,7 +133,7 @@ legend { padding: 0 6px; color: var(--muted); font-size: 13px; }
 fieldset label { display: grid; gap: 4px; font-size: 14px; }
 fieldset label.check { display: flex; align-items: center; gap: 8px; }
 fieldset small { color: var(--muted); font-size: 12px; }
-.models { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.models { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .models .pick { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 .models legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .models legend small { font-weight: 400; }
