@@ -45,6 +45,7 @@ func main() {
 		noHints    = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
 		budget     = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
 		timeout    = flag.Duration("timeout", 30*time.Minute, "overall time limit")
+		stmtLimit  = flag.Duration("stmt-timeout", 0, "time limit for proof search per statement (0 = none); when it runs out the next statement starts")
 		confirm    = flag.Bool("confirm", false, "ask before proving each formalized statement")
 		noExplain  = flag.Bool("no-explain", false, "skip plain-language explanations")
 		noSplit    = flag.Bool("no-split", false, "treat input as a single statement")
@@ -155,6 +156,7 @@ func main() {
 		NoAutomation:     *noAuto,
 		SkipSplit:        *noSplit,
 		NoExplain:        *noExplain,
+		StatementTimeout: *stmtLimit,
 	}
 	if hints != nil {
 		popts.Suggester = hints
@@ -301,6 +303,9 @@ func printEvent(e pipeline.Event, verbose bool) {
 	case pipeline.EvAttempt:
 		a := e.Attempt
 		status := "✗ " + strings.Join(a.ErrorKinds, ", ")
+		if a.Free {
+			status += " (free)"
+		}
 		if a.Verified {
 			status = "✓ verified"
 		}
@@ -327,7 +332,8 @@ func printEvent(e pipeline.Event, verbose bool) {
 		progress("%sFAILED: %s", tag, e.Statement.Error)
 	case pipeline.EvExplained:
 		// shown in the final report
-	case pipeline.EvStage, pipeline.EvAutomation, pipeline.EvThinking:
+	case pipeline.EvStage, pipeline.EvAutomation, pipeline.EvThinking,
+		pipeline.EvRestarted, pipeline.EvGaveUp, pipeline.EvTimedOut:
 		progress("%s%s", tag, e.Message)
 	case pipeline.EvVerifying:
 		progress("%s%s...", tag, e.Message)

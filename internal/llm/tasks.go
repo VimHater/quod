@@ -247,6 +247,7 @@ type ProofSession struct {
 	pending          string  // last proposed reply awaiting feedback
 	pendingReasoning string  // its reasoning (sent back when tools are used)
 	dropped          int     // rounds summarized away
+	restart          string  // after Restart: what was tried, sent instead of the old rounds
 }
 
 type round struct{ reply, reasoning, feedback string }
@@ -293,6 +294,9 @@ func (s *ProofSession) NextProgress(ctx context.Context, onProgress func(Progres
 // withReasoning keeps each round's reasoning (required with tools).
 func (s *ProofSession) history(system string, withReasoning bool) []Message {
 	msgs := []Message{s.a.system(system), s.intro}
+	if s.restart != "" {
+		msgs = append(msgs, Assistant("(earlier attempts omitted)"), User(s.restart))
+	}
 	if s.dropped > 0 {
 		msgs = append(msgs, Assistant("(earlier attempts omitted)"),
 			User(fmt.Sprintf("%d earlier attempt(s) failed and are omitted. Continue.", s.dropped)))
@@ -373,6 +377,14 @@ func (s *ProofSession) Feedback(feedback string) {
 		s.rounds = s.rounds[over:]
 		s.dropped += over
 	}
+}
+
+// Restart drops the conversation so far (the model keeps repeating a failing
+// approach and its own earlier attempts anchor it) and continues from the
+// intro plus summary, which should say what was tried and what to do now.
+func (s *ProofSession) Restart(summary string) {
+	s.restart = summary
+	s.rounds, s.pending, s.pendingReasoning, s.dropped = nil, "", "", 0
 }
 
 // Rounds is the number of failed attempts recorded so far.

@@ -51,6 +51,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
+| `-stmt-timeout` | 0 (none) | time limit for proof search per statement; when it runs out the next statement starts (server: same flag) |
 | `-no-name-hints` | off | no "did you mean" names for unknown identifiers (server: also `-names-cache DIR`) |
 | `-budget` | 0.50 | USD cap for the run/session |
 | `-workers` | 1 | warm Lean workers (each job gets a fresh one; use 2 with `-i`) |
@@ -158,7 +159,7 @@ Pick the server with `-s URL` before the command (for example
 `-k FILE`, or `~/.config/quod/key`.
 
 - **Limits:** `-max-running`, `-max-queued` (429 when full), `-job-budget`,
-  `-max-job-budget`, `-daily-budget`, `-job-timeout`. Input is capped at 8 KB
+  `-max-job-budget`, `-daily-budget`, `-job-timeout`, `-stmt-timeout`. Input is capped at 8 KB
   and 10 statements. Per client:
 
   | limit | default | flag |
@@ -319,6 +320,20 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
 
   Choose your own ladder with `-stages` (presets: `fast`, `tools`,
   `tools-low`, `think`, `deep`, `deep-tools`).
+
+  **Stuck sessions.** A model that keeps resubmitting one failing idea
+  wastes attempts, and its own earlier replies anchor it. So in a session:
+  - an exact repeat of a failed proof is not re-checked and, twice per
+    session, not charged as an attempt (shown as `repeated (free)`);
+  - an attempt is *stuck* if it is an exact repeat, nearly the same proof
+    as the previous one (≥ 80% of tokens) failing with the same error
+    kinds, or a proof that leaves a `sorry`/`admit` (the model gave up on
+    a step);
+  - after 2 stuck attempts the conversation restarts with a summary of the
+    approaches tried and a different direction (e.g. "they all relied on
+    `nlinarith`; ..."), at most twice per session (`restarted` event);
+  - stuck again after that, the session ends early (`gave_up` event) and
+    its remaining attempts are not spent; the ladder moves on.
 
   **Tools** let the model use Lean while it works instead of guessing:
   - `search_lemmas` finds theorems by name fragments (`#harness_search`);

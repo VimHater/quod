@@ -32,6 +32,10 @@ type Options struct {
 	SkipSplit     bool // treat the whole input as one statement
 	NoExplain     bool
 	MaxStatements int // reject inputs that split into more; 0 = unlimited
+	// StatementTimeout, if > 0, limits proof search (automation and the
+	// ladder) per statement; when it runs out the statement fails and the
+	// job moves on to the next one.
+	StatementTimeout time.Duration
 	// LeanHeader starts LeanFile; default "import Mathlib\nimport Harness".
 	LeanHeader string
 	Feedback   lean.FeedbackOptions
@@ -400,6 +404,22 @@ func renderStatementErrors(sc *lean.StatementCheck) string {
 // wins and cancels the rest, and the next (more expensive) stage only runs
 // if the current one found nothing. Returns (nil, nil) if all failed.
 func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, error) {
+	limit := j.p.opts.StatementTimeout
+	if limit <= 0 {
+		return j.search(ctx, sr, stmt, base, lemmas)
+	}
+	sctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	o, err := j.search(sctx, sr, stmt, base, lemmas)
+	if err != nil && ctx.Err() == nil && errors.Is(sctx.Err(), context.DeadlineExceeded) {
+		j.emit(Event{Type: EvTimedOut, Stmt: sr.Index, Message: fmt.Sprintf("statement time limit (%s) reached; moving on", limit)})
+		return nil, nil
+	}
+	return o, err
+}
+
+// search is prove without the per-statement time limit.
+func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, error) {
 	if !j.p.opts.NoAutomation {
 		o, err := j.automate(ctx, sr, stmt, base)
 		if err != nil || o != nil {
@@ -558,6 +578,39 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		acc.ReasoningTokens += resp.Usage.ReasoningTokens()
 	}
 
+	var tried []AttemptRecord // Lean-rejected attempts since the last restart
+	var last *AttemptRecord   // the previous Lean-rejected attempt
+	free, stuck, restarts := 0, 0, 0
+	// next gives the model its feedback; once it has been stuck on one
+	// approach stuckLimit times it restarts the conversation with a summary
+	// instead, and when the restarts are used up it ends the session (stop).
+	next := func(rec AttemptRecord, round int) (stop bool) {
+		if stuck >= stuckLimit && round < st.Attempts { // after the last attempt nothing would use it
+			if restarts >= maxRestarts {
+				j.mu.Lock()
+				sr.GaveUp++
+				j.mu.Unlock()
+				j.emit(Event{Type: EvGaveUp, Stmt: sr.Index, Message: fmt.Sprintf("session %d still stuck after %d restart(s); ended it after %d of %d attempt(s)",
+					sn, restarts, round, st.Attempts)})
+				return true
+			}
+			if len(tried) > 0 {
+				restarts++
+				stuck, last = 0, nil
+				j.mu.Lock()
+				sr.Restarts++
+				j.mu.Unlock()
+				sess.Restart(restartSummary(tried))
+				tried = nil
+				j.emit(Event{Type: EvRestarted, Stmt: sr.Index, Message: fmt.Sprintf("session %d stuck on one approach; restarted the conversation with a summary (%d of %d)",
+					sn, restarts, maxRestarts)})
+				return false
+			}
+		}
+		sess.Feedback(rec.Feedback)
+		return false
+	}
+
 	for round := 1; round <= st.Attempts; round++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -634,8 +687,16 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 			rec.ErrorKinds = []string{"repeated"}
 			rec.Feedback = "This proof is identical to an earlier attempt that already failed with:\n\n" + fb +
 				"\n\nUse a different approach."
+			if free < freeRepeats { // not checked by Lean, so not charged as an attempt
+				free++
+				rec.Free = true
+				round--
+			}
+			stuck++
 			j.record(sr, rec)
-			sess.Feedback(rec.Feedback)
+			if next(rec, round) {
+				return nil, nil
+			}
 			continue
 		}
 		t1 := time.Now()
@@ -659,7 +720,17 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 			return o, nil
 		}
 		failed.add(norm, rec.Feedback)
-		sess.Feedback(rec.Feedback)
+		// Nearly the same proof failing the same way = stuck; a small edit
+		// that changes the errors is progress. A proof that leaves a sorry
+		// is the model giving up on a step, which also counts.
+		if (last != nil && similarity(last.Body, body) >= nearDuplicate && sameKinds(last.ErrorKinds, rec.ErrorKinds)) || givesUp(body) {
+			stuck++
+		}
+		tried = append(tried, rec)
+		last = &tried[len(tried)-1]
+		if next(rec, round) {
+			return nil, nil
+		}
 	}
 	return nil, nil
 }

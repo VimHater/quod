@@ -43,6 +43,10 @@ type StatementResult struct {
 	Verification *lean.VerifiedItem `json:"verification,omitempty"`
 	Attempts     []AttemptRecord    `json:"attempts,omitempty"`
 	Error        string             `json:"error,omitempty"`
+	// Restarts counts conversations restarted because a session was stuck
+	// on one approach; GaveUp counts sessions ended early for that reason.
+	Restarts int `json:"restarts,omitempty"`
+	GaveUp   int `json:"gave_up,omitempty"`
 }
 
 // AttemptRecord is one proof attempt.
@@ -64,6 +68,9 @@ type AttemptRecord struct {
 	ReasoningTokens  int `json:"reasoning_tokens,omitempty"`
 	// ToolCalls the model made since the previous record (tool stages).
 	ToolCalls int `json:"tool_calls,omitempty"`
+	// Free is set for an exact repeat that was not checked by Lean and not
+	// counted against the session's attempts.
+	Free bool `json:"free,omitempty"`
 }
 
 // Result of a whole job.
@@ -97,6 +104,9 @@ const (
 	EvThinking       EventType = "thinking"   // LLM still generating (throttled progress)
 	EvVerifying      EventType = "verifying"  // independent re-check started
 	EvVerified       EventType = "verified"   // independent re-check finished (Message: summary)
+	EvRestarted      EventType = "restarted"  // a stuck session restarted its conversation
+	EvGaveUp         EventType = "gave_up"    // a stuck session ended early
+	EvTimedOut       EventType = "timed_out"  // statement time limit reached
 	EvDone           EventType = "done"
 	EvError          EventType = "error"
 )

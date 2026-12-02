@@ -222,11 +222,13 @@ func TestProofGivesUpAndDetectsRepeats(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := res.Statements[0]
-	if s.Status != StatusFailed || len(s.Attempts) != 3 {
+	// The exact repeat is free: not checked by Lean, not charged, so the
+	// session still gets 3 Lean-checked attempts.
+	if s.Status != StatusFailed || len(s.Attempts) != 4 {
 		t.Fatalf("stmt = %+v", s)
 	}
-	if s.Attempts[1].ErrorKinds[0] != "repeated" || len(fk.proofs) != 2 {
-		t.Errorf("repeat should skip Lean: kinds=%v lean calls=%d", s.Attempts[1].ErrorKinds, len(fk.proofs))
+	if s.Attempts[1].ErrorKinds[0] != "repeated" || !s.Attempts[1].Free || len(fk.proofs) != 3 {
+		t.Errorf("repeat should skip Lean: kinds=%v free=%v lean calls=%d", s.Attempts[1].ErrorKinds, s.Attempts[1].Free, len(fk.proofs))
 	}
 	if !strings.Contains(res.LeanFile, "/- Not proved (failed):\ntheorem stmt_1 : 1 = 1") {
 		t.Errorf("lean file:\n%s", res.LeanFile)
