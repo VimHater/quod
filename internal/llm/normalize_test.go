@@ -75,3 +75,11 @@ func TestUnmarshalLenient(t *testing.T) {
 		t.Errorf("fenced json: %v %v", err, out.Statements)
 	}
 }
+
+func TestReplyFormatShared(t *testing.T) {
+	for name, p := range map[string]string{"prove": proveSystem, "outline": outlineSystem, "tools": proveSystem + proveToolsAddendum} {
+		if !strings.Contains(p, replyFormat) {
+			t.Errorf("%s prompt lacks the reply format", name)
+		}
+	}
+}

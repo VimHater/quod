@@ -34,8 +34,17 @@ const backTranslateSystem = `You read Lean 4 + Mathlib theorem statements and sa
 Include every hypothesis and the types of all variables (natural numbers, integers, reals, ...).
 Do not judge whether it is true, do not prove it, do not guess what was intended. Answer in 1-3 sentences.`
 
+// replyFormat is shared by the proof, step and outline prompts, so every
+// model gets the same output contract (the harness also normalizes what
+// models send anyway: see ExtractProofBody and lean.SplitHelpers).
+const replyFormat = `Reply format:
+- Exactly one lean code block, holding only Lean: the tactic script that goes after ` + "`:= by`" + `, without the theorem header. Any explanation goes after the block, in at most two sentences.
+- No line numbers or markers copied from feedback; indent with 2 spaces.`
+
 const proveSystem = `You are an expert in Lean 4 and Mathlib ({{LEAN_VERSION}}). You write tactic proofs that compile.
-Output the tactic script that goes after ` + "`:= by`" + `, in one lean code block. Do not restate the theorem.
+
+` + replyFormat + `
+- If you cannot finish the proof, still reply with Lean: prove what you can as ` + "`have`" + ` steps and give your best attempt at the rest; the compiler's feedback will guide the next try.
 
 Rules (violations are rejected without compiling):
 - Never use sorry, admit, native_decide, axiom, set_option, #eval or any # command.
@@ -67,6 +76,8 @@ Rules:
 - Use 2 to 8 steps. Each must be a real intermediate fact, strictly easier than the theorem, and true: it is proved separately, by someone who sees only its goal.
 - The rest of the proof (everything except the step proofs) must compile as written; Lean checks it with the steps assumed.
 - Prefer steps that are standard, self-contained facts (an inequality, a divisibility, a case analysis result) over vague ones.
+
+` + replyFormat + `
 When you get feedback about steps that could not be proved, keep the proved steps word for word, and split, weaken, correct or replace the others.`
 
 const explainSystem = `You explain a formally verified proof to a reader who knows mathematics but not Lean.
