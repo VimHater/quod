@@ -51,6 +51,7 @@ func StatementCode(s Statement) string {
 // model cannot change what is being proved.
 type Attempt struct {
 	Statement  Statement
+	Helpers    string // helper lemmas placed before the theorem (see SplitHelpers)
 	Body       string // normalized tactic script, unindented
 	Code       string // full command text sent to the REPL
 	BodyLine   int    // 1-based line in Code of Body's first line
@@ -59,11 +60,21 @@ type Attempt struct {
 }
 
 // NewAttempt lays out a proof body under the statement.
-func NewAttempt(s Statement, body string) *Attempt {
+func NewAttempt(s Statement, body string) *Attempt { return newAttempt(s, "", body) }
+
+// FullBody is what the model wrote: the helper lemmas, then the proof.
+func (a *Attempt) FullBody() string {
+	if a.Helpers == "" {
+		return a.Body
+	}
+	return a.Helpers + a.Body
+}
+
+func newAttempt(s Statement, helpers, body string) *Attempt {
 	body = NormalizeBody(body)
 	lines := strings.Split(body, "\n")
 	var b strings.Builder
-	header := s.header()
+	header := helpers + s.header()
 	b.WriteString(header)
 	for _, l := range lines {
 		if l != "" {
@@ -76,6 +87,7 @@ func NewAttempt(s Statement, body string) *Attempt {
 	bodyLine := strings.Count(header, "\n") + 1
 	return &Attempt{
 		Statement:  s,
+		Helpers:    helpers,
 		Body:       body,
 		Code:       b.String(),
 		BodyLine:   bodyLine,
@@ -224,7 +236,12 @@ func checkProof(ctx context.Context, r *REPL, base *Snapshot, s Statement, body 
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
-	a := NewAttempt(s, body)
+	helpers, main, herr := SplitHelpers(s.Name, body)
+	if herr != nil {
+		a := NewAttempt(s, body)
+		return rejected(a, synthetic(a.BodyLine, KindParse, herr.Error())), nil
+	}
+	a := newAttempt(s, helpers, main)
 	if a.Body == "" {
 		return rejected(a, synthetic(a.BodyLine, KindParse, "empty proof")), nil
 	}

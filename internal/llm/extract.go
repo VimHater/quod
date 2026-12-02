@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 )
@@ -43,13 +44,15 @@ func lastBlock(text string) string {
 // model restated the theorem anyway, everything up to `:= by` is dropped.
 func ExtractProofBody(reply string) string {
 	code := lastBlock(reply)
-	if reTheoremHdr.MatchString(firstCodeLine(code)) {
+	// A single restated theorem: keep only its proof. Several top-level
+	// declarations are helper lemmas plus the proof (lean.SplitHelpers).
+	if reTheoremHdr.MatchString(firstCodeLine(code)) && len(reTopDecl.FindAllString(code, -1)) == 1 {
 		if loc := reByStart.FindStringIndex(code); loc != nil {
 			code = code[loc[1]:]
 		}
 	}
 	// Keep indentation: lean.NormalizeBody dedents using every line.
-	return trimBlankLines(code)
+	return trimBlankLines(stripGutter(code))
 }
 
 // ExtractSignature pulls `<binders> : <prop>` out of a formalizer reply of
@@ -101,4 +104,145 @@ func trimBlankLines(s string) string {
 		lines = lines[:len(lines)-1]
 	}
 	return strings.Join(lines, "\n")
+}
+
+var reTopDecl = regexp.MustCompile(`(?m)^(theorem|lemma)\s`)
+
+// reGutter matches the line-number gutter of our own feedback ("  12 | "),
+// which models sometimes copy into their reply.
+var (
+	reGutter      = regexp.MustCompile(`^\s*\d+ \| ?`)
+	reGutterCaret = regexp.MustCompile(`^\s*\| `)
+)
+
+// stripGutter removes a copied feedback gutter when every non-empty line
+// has one (lines of carets and messages under the gutter are dropped).
+func stripGutter(code string) string {
+	lines := strings.Split(code, "\n")
+	numbered := 0
+	for _, l := range lines {
+		switch {
+		case strings.TrimSpace(l) == "":
+		case reGutter.MatchString(l):
+			numbered++
+		case reGutterCaret.MatchString(l):
+		default:
+			return code
+		}
+	}
+	if numbered == 0 {
+		return code
+	}
+	var out []string
+	for _, l := range lines {
+		if loc := reGutter.FindStringIndex(l); loc != nil {
+			out = append(out, l[loc[1]:])
+		} else if strings.TrimSpace(l) == "" {
+			out = append(out, "")
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+var proseWords = []string{" the ", " I ", " is ", " to ", " and ", " of ", " would ", " can't ", " cannot "}
+
+// LooksLikeProse reports a reply body that is mostly English rather than
+// Lean (a model explaining instead of proving; with no code block the
+// whole reply becomes the body). Lines that are Lean comments do not
+// count either way.
+func LooksLikeProse(body string) bool {
+	prose, code := 0, 0
+	for _, l := range strings.Split(body, "\n") {
+		t := strings.TrimSpace(l)
+		if t == "" || strings.HasPrefix(t, "--") || strings.HasPrefix(t, "/-") {
+			continue
+		}
+		p := " " + t + " "
+		isProse := false
+		if len(strings.Fields(t)) >= 5 {
+			for _, w := range proseWords {
+				if strings.Contains(p, w) {
+					isProse = true
+					break
+				}
+			}
+		}
+		if isProse {
+			prose++
+		} else {
+			code++
+		}
+	}
+	return prose > 0 && prose >= code
+}
+
+// reTermStart: a proof body that starts like a term, not a tactic.
+var reTermStart = regexp.MustCompile(`^(fun\b|λ|⟨|\(|[A-Z][\w'.]*\.[\w'.]+)`)
+
+// LooksLikeTerm reports a body that is probably a term proof (to be tried
+// as `exact (...)` when Lean rejects it as tactics).
+func LooksLikeTerm(body string) bool {
+	return reTermStart.MatchString(strings.TrimSpace(body))
+}
+
+// unmarshalLenient parses JSON, repairing the commonest model mistake on
+// failure: backslashes that are not JSON escapes (LaTeX such as \( or
+// \frac inside strings), which are doubled. Code fences are removed.
+func unmarshalLenient(text string, v any) error {
+	text = strings.TrimSpace(text)
+	if bs := CodeBlocks(text); len(bs) > 0 {
+		text = strings.TrimSpace(bs[0])
+	}
+	err := json.Unmarshal([]byte(text), v)
+	if err == nil {
+		return nil
+	}
+	if fixed := fixJSONEscapes(text); fixed != text && json.Unmarshal([]byte(fixed), v) == nil {
+		return nil
+	}
+	return err
+}
+
+// fixJSONEscapes doubles every backslash that does not start a valid JSON
+// escape (\" \\ \/ \b \f \n \r \t \uXXXX). LaTeX commands that happen to
+// start with a valid escape letter (\frac, \neq, \times) are doubled too
+// when a lowercase letter follows (a real newline before a lowercase word
+// is then kept as the two characters \n; this runs only after plain
+// parsing failed).
+func fixJSONEscapes(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c != '\\' {
+			b.WriteByte(c)
+			continue
+		}
+		if i+1 >= len(s) {
+			b.WriteString(`\\`)
+			continue
+		}
+		n := s[i+1]
+		switch {
+		case n == '"' || n == '\\' || n == '/':
+			b.WriteByte(c)
+			b.WriteByte(n)
+			i++
+		case n == 'u' && i+5 < len(s) && isHex(s[i+2:i+6]):
+			b.WriteByte(c)
+		case strings.IndexByte("bfnrt", n) >= 0 && !(i+2 < len(s) && s[i+2] >= 'a' && s[i+2] <= 'z'):
+			b.WriteByte(c)
+		default:
+			b.WriteString(`\\`)
+		}
+	}
+	return b.String()
+}
+
+func isHex(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if !strings.ContainsRune("0123456789abcdefABCDEF", rune(s[i])) {
+			return false
+		}
+	}
+	return true
 }

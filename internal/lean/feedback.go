@@ -51,10 +51,14 @@ func RenderFeedback(o *Outcome, opts FeedbackOptions) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "The proof of `%s` failed with %d error(s).\n\n", a.Statement.Name, len(errs))
 
+	helperLines := strings.Split(a.Helpers, "\n")
 	for _, d := range outside {
 		where := "after the proof"
 		if d.Pos.Line < a.BodyLine {
 			where = "for the proof as a whole"
+			if k := d.Pos.Line - 1; a.Helpers != "" && k >= 0 && k < len(helperLines) {
+				where = fmt.Sprintf("in the helper lemmas, line %d `%s`", k+1, strings.TrimSpace(helperLines[k]))
+			}
 		}
 		fmt.Fprintf(&b, "error %s (%s):\n%s\n\n", where, d.Kind, indent(truncRunes(d.Data, opts.MaxMessageRune), "  "))
 	}

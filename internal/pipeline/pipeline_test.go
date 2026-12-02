@@ -670,3 +670,41 @@ func TestFormalizationEscalatesAndExplains(t *testing.T) {
 		t.Errorf("repair message:\n%s", repair)
 	}
 }
+
+func TestProseReplyNotChecked(t *testing.T) {
+	fl := &fakeLLM{
+		formal: []string{formal("stmt_1", ": 1 = 1")},
+		proofs: []string{"I cannot write this proof because the geometry is too hard to do in one pass.", proof("good")},
+	}
+	fk := &fakeLean{}
+	res, err, _ := run(t, fl, fk, Options{SkipSplit: true, NoExplain: true}, Hooks{}, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Statements[0]
+	if s.Status != StatusProved || s.Attempts[0].ErrorKinds[0] != "no_code" || len(fk.proofs) != 1 {
+		t.Fatalf("attempts %+v, lean checks %d", s.Attempts, len(fk.proofs))
+	}
+}
+
+// termLean verifies only `exact (...)` bodies.
+type termLean struct{ fakeLean }
+
+func (f *termLean) CheckProof(ctx context.Context, base *lean.Snapshot, s lean.Statement, body string) (*lean.Outcome, error) {
+	if strings.HasPrefix(lean.NormalizeBody(body), "exact (") {
+		return f.fakeLean.CheckProof(ctx, base, s, "good")
+	}
+	return f.fakeLean.CheckProof(ctx, base, s, body)
+}
+
+func TestTermProofWrapped(t *testing.T) {
+	fl := &fakeLLM{formal: []string{formal("stmt_1", ": 1 = 1")}, proofs: []string{proof("fun x => x")}}
+	p := New(llm.NewAgent(fl, llm.Options{}), &termLean{}, legacy(Options{SkipSplit: true, NoExplain: true, MaxProofAttempts: 1}))
+	res, err := p.Run(context.Background(), "x", Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := res.Statements[0]; s.Status != StatusProved || len(s.Attempts) != 1 {
+		t.Fatalf("status %s attempts %+v", s.Status, s.Attempts)
+	}
+}

@@ -406,6 +406,14 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
 - **Faithfulness.** The Lean statement is back-translated to English by a
   call that never sees the original text. With `-confirm` you check the two
   match before any proving happens.
+- **Model output.** Replies are normalized before Lean sees them: a copied
+  feedback gutter (`12 | `) is stripped; a restated theorem header is
+  dropped; leading helper lemmas (plain `theorem`/`lemma` only, scanned
+  like proofs) are placed before the theorem, so the final file, the axiom
+  audit and the independent re-check include them; a reply that is an
+  explanation instead of Lean is not checked (`no_code`, counted as stuck);
+  a term proof written where tactics go is retried as `exact (...)`. JSON
+  replies (statement splitting) with LaTeX backslashes are repaired.
 - **Feedback.** Lean errors are classified (unknown identifier, unsolved
   goals, tactic failure, ...) and rendered under the offending proof line,
   with the goal state before the failing tactic. For an unknown identifier

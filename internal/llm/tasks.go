@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -151,7 +150,7 @@ func (a *Agent) SplitStatements(ctx context.Context, input string) ([]string, er
 	var out struct {
 		Statements []string `json:"statements"`
 	}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(resp.Content)), &out); err != nil {
+	if err := unmarshalLenient(resp.Content, &out); err != nil {
 		return nil, fmt.Errorf("llm: split: bad json %q: %w", truncate(resp.Content, 200), err)
 	}
 	var stmts []string

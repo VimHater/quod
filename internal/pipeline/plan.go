@@ -282,6 +282,10 @@ func (j *job) plan(ctx context.Context, sr *StatementResult, tgt statementTarget
 			sess.Feedback(fb)
 		}
 
+		if llm.LooksLikeProse(body) {
+			reject([]string{"no_code"}, "Your reply was an explanation, not an outline. Reply with the outline in one lean code block.")
+			continue
+		}
 		ol, perr := parseOutline(body)
 		if perr != nil {
 			reject([]string{"bad_outline"}, perr.Error())

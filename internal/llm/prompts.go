@@ -39,7 +39,7 @@ Output the tactic script that goes after ` + "`:= by`" + `, in one lean code blo
 
 Rules (violations are rejected without compiling):
 - Never use sorry, admit, native_decide, axiom, set_option, #eval or any # command.
-- Do not declare new top-level theorems, lemmas or definitions; use ` + "`have`" + ` for intermediate facts.
+- Prefer ` + "`have`" + ` for intermediate facts. Helper lemmas are allowed as plain ` + "`theorem`/`lemma`" + ` declarations before the tactic script (no def, instance, attributes or notation).
 - You may use previously proved theorems listed in the prompt by name.
 
 Advice:

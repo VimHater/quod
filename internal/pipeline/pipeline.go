@@ -325,7 +325,7 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 
 	j.mu.Lock()
 	sr.Status = StatusProved
-	sr.Proof = o.Attempt.Body
+	sr.Proof = o.Attempt.FullBody()
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
 	j.mu.Unlock()
@@ -655,6 +655,10 @@ func (j *job) runStage(ctx context.Context, sr *StatementResult, tgt proofTarget
 	return nil, firstErr
 }
 
+// proseFeedback answers a reply that explains instead of proving.
+const proseFeedback = "Your reply was an explanation, not a Lean proof, so nothing was checked. Reply with only a tactic script in one lean code block. " +
+	"If a complete proof is out of reach, write the steps you can prove as `have` facts and your best attempt at the rest: Lean's errors will show what is missing."
+
 // thinkingEvery throttles "thinking…" progress events per attempt.
 const thinkingEvery = 10 * time.Second
 
@@ -787,6 +791,16 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		}
 
 		rec := newRec(body)
+		if llm.LooksLikeProse(body) {
+			// An explanation instead of a proof: not worth a Lean check.
+			rec.ErrorKinds, rec.Feedback = []string{"no_code"}, proseFeedback
+			stuck++
+			j.record(sr, rec)
+			if next(rec, round) {
+				return nil, nil
+			}
+			continue
+		}
 		norm := lean.NormalizeBody(body)
 		if fb, seen := failed.get(norm); seen {
 			rec.ErrorKinds = []string{"repeated"}
@@ -812,6 +826,12 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 				return nil, ctx.Err()
 			}
 			return nil, fmt.Errorf("lean: %w", err)
+		}
+		if !o.Verdict.Verified && llm.LooksLikeTerm(body) {
+			// A term proof written where tactics go: try it as `exact`.
+			if o2, err := tgt.Check(ctx, "exact (\n"+indentBody(lean.NormalizeBody(body), "  ")+")"); err == nil && o2.Verdict.Verified {
+				o = o2
+			}
 		}
 		rec.Verified = o.Verdict.Verified
 		for _, d := range o.Verdict.Errors {
