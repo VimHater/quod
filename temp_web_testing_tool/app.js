@@ -209,13 +209,14 @@ function describe(ev) {
     case "confirm_required": return ["warn", `${tag}waiting for your confirmation`];
     case "attempt": {
       if (a.stage === "auto") return ["ok", `${tag}automation \`${a.body}\` ✓ verified`];
-      const status = a.verified ? "✓ verified" : "✗ " + (a.error_kinds || []).join(", ") + (a.free ? " (free)" : "");
+      const status = a.verified ? (a.stage === "outline" ? "✓ accepted" : "✓ verified") : "✗ " + (a.error_kinds || []).join(", ") + (a.free ? " (free)" : "");
       const tools = a.tool_calls ? `, ${a.tool_calls} tool calls` : "";
       const model = a.model ? " " + a.model : "";
       return [a.verified ? "ok" : "", `${tag}[${a.stage}${model}] attempt ${a.session}.${a.n} ${status}  (llm ${secs(a.llm_time)}s, ${a.reasoning_tokens || 0} thinking tok${tools}, lean ${ms(a.lean_time)}ms, ${money(a.cost_usd)})`];
     }
     case "stage": case "automation": case "thinking": return ["dim", tag + ev.message];
     case "restarted": case "gave_up": case "timed_out": return ["warn", tag + ev.message];
+    case "planning": case "planned": case "step_done": return ["", tag + ev.message];
     case "proved": return ["ok", `${tag}PROVED`];
     case "failed": return ["bad", `${tag}FAILED: ${ev.statement?.error || ""}`];
     case "explained": return ["dim", `${tag}explanation ready`];

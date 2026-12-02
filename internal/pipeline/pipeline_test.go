@@ -137,6 +137,9 @@ func legacy(o Options) Options {
 	if o.Automation == nil {
 		o.NoAutomation = true
 	}
+	if !o.PlanFirst && o.PlanAttempts == 0 {
+		o.NoPlan = true // outline tests opt in
+	}
 	return o
 }
 
@@ -568,7 +571,7 @@ func TestToolStage(t *testing.T) {
 	}
 	fk := &fakeLean{}
 	stages := []Stage{{Name: "tools", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 2, Tools: true}}
-	p := New(llm.NewAgent(tc, llm.Options{}), fk, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, Stages: stages})
+	p := New(llm.NewAgent(tc, llm.Options{}), fk, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, Stages: stages})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)
@@ -611,7 +614,7 @@ func TestToolStageBudget(t *testing.T) {
 		turns:   []llm.Response{loop, loop, loop},
 	}
 	stages := []Stage{{Name: "tools", Sessions: 1, Attempts: 1, Tools: true, MaxToolCalls: 2}}
-	p := New(llm.NewAgent(tc, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, Stages: stages})
+	p := New(llm.NewAgent(tc, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, Stages: stages})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)

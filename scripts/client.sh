@@ -143,7 +143,7 @@ elif .type == "attempt" and .attempt.stage == "auto" then
   "\(tag)automation `\(.attempt.body)` ✓ verified"
 elif .type == "attempt" then .attempt as $a |
   "\(tag)[\($a.stage)\(if ($a.model // "") != "" then " " + $a.model else "" end)] attempt \($a.session).\($a.n) "
-  + (if $a.verified then "✓ verified" else "✗ " + (($a.error_kinds // []) | join(", ")) + (if $a.free then " (free)" else "" end) end)
+  + (if $a.verified then (if $a.stage == "outline" then "✓ accepted" else "✓ verified" end) else "✗ " + (($a.error_kinds // []) | join(", ")) + (if $a.free then " (free)" else "" end) end)
   + "  (llm \($a.llm_time | secs)s, \($a.reasoning_tokens // 0) thinking tok\(if ($a.tool_calls // 0) > 0 then ", \($a.tool_calls) tool calls" else "" end), lean \($a.lean_time | ms)ms, $\((($a.cost_usd // 0) * 10000 | round) / 10000))"
   + (if $verbose and ($a.feedback // "") != "" then "\n" + ($a.feedback | split("\n") | map("      │ " + .) | join("\n")) else "" end)
 elif .type == "proved" then "\(tag)PROVED"
@@ -151,6 +151,7 @@ elif .type == "failed" then "\(tag)FAILED: \(.statement.error // "")"
 elif .type == "explained" then "\(tag)explanation ready"
 elif .type == "stage" or .type == "automation" or .type == "thinking" then "\(tag)\(.message)"
 elif .type == "restarted" or .type == "gave_up" or .type == "timed_out" then "\(tag)\(.message)"
+elif .type == "planning" or .type == "planned" or .type == "step_done" then "\(tag)\(.message)"
 elif .type == "verifying" then "\(.message)…"
 elif .type == "verified" then "verified: \(.message)"
 elif .type == "error" then "\(tag)error: \(.message)"
@@ -164,7 +165,7 @@ color_for() {
     proved|done|verified) printf '%s' "$GRN" ;;
     failed|error|statement_error) printf '%s' "$RED" ;;
     confirm_required|revising|restarted|gave_up|timed_out) printf '%s' "$YEL" ;;
-    formalized) printf '%s' "$BLU" ;;
+    formalized|planning|planned|step_done) printf '%s' "$BLU" ;;
     state|split|formalizing|explained|thinking|stage|automation) printf '%s' "$DIM" ;;
     *) printf '' ;;
   esac

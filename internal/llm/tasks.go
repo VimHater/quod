@@ -234,6 +234,12 @@ type ProveInput struct {
 	Signature string
 	Text      string  // natural-language statement (helps the model)
 	Context   []Lemma // only Proved ones are offered for use
+	// Goal, if set, is a Lean goal state to prove instead of the theorem
+	// (an outline step: a gap inside a larger proof).
+	Goal string
+	// Extra is more context placed before the request (e.g. the outline a
+	// step comes from, or what direct attempts already tried).
+	Extra string
 }
 
 // ProofSession is a multi-turn conversation: propose a proof, receive
@@ -242,6 +248,7 @@ type ProveInput struct {
 type ProofSession struct {
 	a                *Agent
 	spec             ModelSpec
+	system           string // proveSystem or outlineSystem
 	intro            Message
 	rounds           []round // completed (proof, feedback) pairs
 	pending          string  // last proposed reply awaiting feedback
@@ -267,8 +274,33 @@ func (a *Agent) NewProofSessionWith(in ProveInput, spec ModelSpec) *ProofSession
 	if in.Text != "" {
 		fmt.Fprintf(&b, "Informal statement: %s\n\n", oneLine(in.Text))
 	}
-	fmt.Fprintf(&b, "Prove:\n```lean\ntheorem %s %s := by\n  ...\n```\nReply with the tactic script only.", in.Name, in.Signature)
-	return &ProofSession{a: a, spec: spec, intro: User(b.String())}
+	if in.Extra != "" {
+		b.WriteString(strings.TrimSpace(in.Extra) + "\n\n")
+	}
+	if in.Goal != "" {
+		fmt.Fprintf(&b, "Prove this goal (the hypotheses above ⊢ are in scope by name):\n```lean\n%s\n```\nReply with the tactic script that proves it, only.", strings.TrimSpace(in.Goal))
+	} else {
+		fmt.Fprintf(&b, "Prove:\n```lean\ntheorem %s %s := by\n  ...\n```\nReply with the tactic script only.", in.Name, in.Signature)
+	}
+	return &ProofSession{a: a, spec: spec, system: proveSystem, intro: User(b.String())}
+}
+
+// NewPlanSession starts a conversation that asks for a proof outline (see
+// outlineSystem): a proof whose hard facts are `have name : P := by sorry`
+// steps. It takes feedback like a proof session.
+func (a *Agent) NewPlanSession(in ProveInput, spec ModelSpec) *ProofSession {
+	var b strings.Builder
+	if c := renderLemmas("Previously proved theorems you may use:", in.Context, true); c != "" {
+		b.WriteString(c + "\n")
+	}
+	if in.Text != "" {
+		fmt.Fprintf(&b, "Informal statement: %s\n\n", oneLine(in.Text))
+	}
+	if in.Extra != "" {
+		b.WriteString(strings.TrimSpace(in.Extra) + "\n\n")
+	}
+	fmt.Fprintf(&b, "Write a proof outline for:\n```lean\ntheorem %s %s := by\n  ...\n```\nReply with the outline in one lean code block.", in.Name, in.Signature)
+	return &ProofSession{a: a, spec: spec, system: outlineSystem, intro: User(b.String())}
 }
 
 // Next asks for a proof (the first one, or a fix after Feedback).
@@ -278,7 +310,7 @@ func (s *ProofSession) Next(ctx context.Context) (body string, resp *Response, e
 
 // NextProgress is Next with streaming progress reports (see Request.OnProgress).
 func (s *ProofSession) NextProgress(ctx context.Context, onProgress func(Progress)) (body string, resp *Response, err error) {
-	msgs := s.history(proveSystem, false)
+	msgs := s.history(s.system, false)
 	resp, err = s.a.callProgress(ctx, s.spec, false, onProgress, msgs...)
 	if err != nil {
 		return "", resp, err
@@ -370,8 +402,11 @@ func (s *ProofSession) Feedback(feedback string) {
 	if s.pending == "" {
 		return
 	}
-	s.rounds = append(s.rounds, round{reply: s.pending, reasoning: s.pendingReasoning, feedback: feedback +
-		"\n\nFix the proof. Reply with the complete corrected tactic script in one lean code block."})
+	fix := "\n\nFix the proof. Reply with the complete corrected tactic script in one lean code block."
+	if s.system == outlineSystem {
+		fix = "\n\nRevise the outline. Reply with the complete outline in one lean code block."
+	}
+	s.rounds = append(s.rounds, round{reply: s.pending, reasoning: s.pendingReasoning, feedback: feedback + fix})
 	s.pending, s.pendingReasoning = "", ""
 	if over := len(s.rounds) - s.a.opts.MaxFeedbackRounds; over > 0 {
 		s.rounds = s.rounds[over:]

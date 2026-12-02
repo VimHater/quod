@@ -45,6 +45,11 @@ func main() {
 		noHints    = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
 		budget     = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
 		timeout    = flag.Duration("timeout", 30*time.Minute, "overall time limit")
+		noPlan     = flag.Bool("no-plan", false, "no proof-outline stage after the ladder fails")
+		planFirst  = flag.Bool("plan-first", false, "start with proof outlines (the ladder still runs if they fail)")
+		planTries  = flag.Int("plan-attempts", 0, "outlines per statement (default 3)")
+		stepTries  = flag.Int("step-attempts", 0, "proof attempts per outline step (default 4)")
+		stepModel  = flag.String("step-model", "", "model for outline steps (default: the first stage's model)")
 		stmtLimit  = flag.Duration("stmt-timeout", 0, "time limit for proof search per statement (0 = none); when it runs out the next statement starts")
 		confirm    = flag.Bool("confirm", false, "ask before proving each formalized statement")
 		noExplain  = flag.Bool("no-explain", false, "skip plain-language explanations")
@@ -86,8 +91,16 @@ func main() {
 	models := llm.ModelsFor(prover, aux)
 	rotating = len(llm.ModelList(prover)) > 1
 	progress("models: prover=%s aux=%s", prover, aux)
+	used := append(llm.ModelList(prover), llm.ModelList(aux)...)
+	if *stepModel != "" {
+		if err := router.Check(*stepModel); err != nil {
+			fatal("-step-model: %v", err)
+		}
+		progress("outline steps: %s", *stepModel)
+		used = append(used, llm.ModelList(*stepModel)...)
+	}
 	seen := map[string]bool{}
-	for _, m := range append(llm.ModelList(prover), llm.ModelList(aux)...) {
+	for _, m := range used {
 		if seen[m] {
 			continue
 		}
@@ -157,6 +170,11 @@ func main() {
 		SkipSplit:        *noSplit,
 		NoExplain:        *noExplain,
 		StatementTimeout: *stmtLimit,
+		NoPlan:           *noPlan,
+		PlanFirst:        *planFirst,
+		PlanAttempts:     *planTries,
+		StepAttempts:     *stepTries,
+		StepModel:        *stepModel,
 	}
 	if hints != nil {
 		popts.Suggester = hints
@@ -308,6 +326,9 @@ func printEvent(e pipeline.Event, verbose bool) {
 		}
 		if a.Verified {
 			status = "✓ verified"
+			if a.Stage == "outline" {
+				status = "✓ accepted"
+			}
 		}
 		if a.Stage == "auto" {
 			progress("%sautomation `%s` %s  (lean %s)", tag, a.Body, status, a.LeanTime.Round(time.Millisecond))
@@ -333,7 +354,8 @@ func printEvent(e pipeline.Event, verbose bool) {
 	case pipeline.EvExplained:
 		// shown in the final report
 	case pipeline.EvStage, pipeline.EvAutomation, pipeline.EvThinking,
-		pipeline.EvRestarted, pipeline.EvGaveUp, pipeline.EvTimedOut:
+		pipeline.EvRestarted, pipeline.EvGaveUp, pipeline.EvTimedOut,
+		pipeline.EvPlanning, pipeline.EvPlanned, pipeline.EvStepDone:
 		progress("%s%s", tag, e.Message)
 	case pipeline.EvVerifying:
 		progress("%s%s...", tag, e.Message)

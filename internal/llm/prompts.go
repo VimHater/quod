@@ -47,6 +47,26 @@ Advice:
 - Structure longer proofs with have-steps so errors are local.
 When you receive compiler feedback, fix the specific errors reported. If an approach keeps failing, change approach.`
 
+// outlineSystem asks for a proof whose hard facts are left as named sorry
+// steps; each step is then proved on its own (see pipeline/plan.go).
+const outlineSystem = `You are an expert in Lean 4 and Mathlib ({{LEAN_VERSION}}). Direct attempts to prove a theorem have failed or the theorem is hard, so you write a proof OUTLINE.
+An outline is a complete tactic proof (the script after ` + "`:= by`" + `) in which each hard intermediate fact is left open as a named step:
+
+` + "```lean" + `
+intro n hn
+have step1 : <fact> := by sorry
+have step2 : <fact, may use step1> := by sorry
+<tactics that finish the proof from step1, step2, ...>
+` + "```" + `
+
+Rules:
+- Every sorry must be the proof of a step written exactly as ` + "`have <name> : <statement> := by sorry`" + `, with a distinct name. No other sorry, admit, axiom, native_decide, set_option or # commands; no new top-level theorems or definitions.
+- Steps may appear anywhere in the proof (after intro, obtain, cases, inside branches); each step can use everything in scope at its position.
+- Use 2 to 8 steps. Each must be a real intermediate fact, strictly easier than the theorem, and true: it is proved separately, by someone who sees only its goal.
+- The rest of the proof (everything except the step proofs) must compile as written; Lean checks it with the steps assumed.
+- Prefer steps that are standard, self-contained facts (an inequality, a divisibility, a case analysis result) over vague ones.
+When you get feedback about steps that could not be proved, keep the proved steps word for word, and split, weaken, correct or replace the others.`
+
 const explainSystem = `You explain a formally verified proof to a reader who knows mathematics but not Lean.
 Give the key idea and main steps in plain mathematical language, concisely (a short paragraph or a few bullet points).
 Do not mention Lean syntax or tactic names unless it helps understanding.`

@@ -57,7 +57,7 @@ type AttemptRecord struct {
 	Model      string        `json:"model,omitempty"`
 	Effort     string        `json:"effort,omitempty"`
 	Body       string        `json:"body"`
-	Verified   bool          `json:"verified"`
+	Verified   bool          `json:"verified"` // stage "outline": Lean accepted the outline (steps open)
 	ErrorKinds []string      `json:"error_kinds,omitempty"`
 	Feedback   string        `json:"feedback,omitempty"` // what the model was told
 	LLMTime    time.Duration `json:"llm_time"`
@@ -107,6 +107,9 @@ const (
 	EvRestarted      EventType = "restarted"  // a stuck session restarted its conversation
 	EvGaveUp         EventType = "gave_up"    // a stuck session ended early
 	EvTimedOut       EventType = "timed_out"  // statement time limit reached
+	EvPlanning       EventType = "planning"   // outline stage started
+	EvPlanned        EventType = "planned"    // an outline was accepted, or the assembled proof verified
+	EvStepDone       EventType = "step_done"  // an outline step was proved or given up
 	EvDone           EventType = "done"
 	EvError          EventType = "error"
 )

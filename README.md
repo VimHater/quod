@@ -51,6 +51,9 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
+| `-no-plan`, `-plan-first` | off | no outline stage / start with outlines (see How it works; server: `-no-plan`) |
+| `-plan-attempts`, `-step-attempts` | 3, 4 | outlines per statement; proof attempts per outline step |
+| `-step-model` | first stage's model | model that proves outline steps (e.g. a cheap one) |
 | `-stmt-timeout` | 0 (none) | time limit for proof search per statement; when it runs out the next statement starts (server: same flag) |
 | `-no-name-hints` | off | no "did you mean" names for unknown identifiers (server: also `-names-cache DIR`) |
 | `-budget` | 0.50 | USD cap for the run/session |
@@ -334,6 +337,24 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
     `nlinarith`; ..."), at most twice per session (`restarted` event);
   - stuck again after that, the session ends early (`gave_up` event) and
     its remaining attempts are not spent; the ladder moves on.
+
+  **Proof outlines.** If the ladder finds no proof (or first, with
+  `-plan-first`), the prover (on the last stage's model and effort) writes
+  an outline: a complete proof whose hard facts are left open as
+  `have name : P := by sorry` steps, anywhere in the proof (after `intro`,
+  `obtain`, inside case branches). Lean checks the outline as written,
+  accepting the sorries and reporting the open goal at each one, so a step
+  sees everything in scope at its position, `let`-bound names included.
+  Each step is then proved on its own, all in parallel: a few cheap
+  automation tactics, then one session on the first stage (`-step-model`
+  to use another model). A step proof is checked by putting it in place of
+  its sorry, the other steps still open, and re-checking the outline; its
+  errors are reported against the step's own lines. Steps that fail go
+  back to the outline conversation with their errors, so it can split,
+  correct or replace them; proved steps are reused unchanged when a
+  revised outline keeps them. When every step is proved, the proofs are
+  filled in and the result is checked against the original statement like
+  any other proof (and re-checked independently at the end).
 
   **Tools** let the model use Lean while it works instead of guessing:
   - `search_lemmas` finds theorems by name fragments (`#harness_search`);

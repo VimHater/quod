@@ -50,6 +50,7 @@ type Config struct {
 	MaxParallel      int              // default 4
 	JobTimeout       time.Duration    // default 30m
 	StatementTimeout time.Duration    // proof search per statement; 0 = none
+	NoPlan           bool             // no proof-outline stage
 	Stages           []pipeline.Stage // proof-search ladder; nil = pipeline.DefaultStages
 	NoAutomation     bool             // skip automation tactics before the LLM
 	ConfirmTimeout   time.Duration    // default 30m
@@ -311,6 +312,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		NoExplain:        j.Options.NoExplain,
 		MaxStatements:    m.cfg.MaxStatements,
 		StatementTimeout: m.cfg.StatementTimeout,
+		NoPlan:           m.cfg.NoPlan,
 		Verifier:         m.deps.Verifier,
 		Suggester:        m.deps.Suggester,
 	})

@@ -36,6 +36,13 @@ type Options struct {
 	// ladder) per statement; when it runs out the statement fails and the
 	// job moves on to the next one.
 	StatementTimeout time.Duration
+	// Proof outlines (see plan.go): by default an outline stage runs after
+	// the ladder fails. NoPlan turns it off; PlanFirst runs it before the
+	// ladder (the ladder still runs if no outline works).
+	NoPlan, PlanFirst bool
+	PlanAttempts      int    // outlines per statement; default 3
+	StepAttempts      int    // proof attempts per outline step; default 4
+	StepModel         string // model for outline steps; default the first stage's
 	// LeanHeader starts LeanFile; default "import Mathlib\nimport Harness".
 	LeanHeader string
 	Feedback   lean.FeedbackOptions
@@ -128,6 +135,29 @@ func NamedStages(model string, names []string) ([]Stage, error) {
 		return nil, errors.New("no stages given")
 	}
 	return out, nil
+}
+
+// stagePrefix labels messages of outline steps ("step:step1: ...").
+func stagePrefix(stage string) string {
+	if stage == "auto" {
+		return ""
+	}
+	return stage + ": "
+}
+
+// stepStage is the stage outline steps run on: the ladder's first stage
+// with one session of StepAttempts attempts, on StepModel if set.
+func (p *Pipeline) stepStage() Stage {
+	st := p.stages()[0]
+	st.Sessions = 1
+	st.Attempts = p.opts.StepAttempts
+	if st.Attempts <= 0 {
+		st.Attempts = defaultStepAttempts
+	}
+	if p.opts.StepModel != "" {
+		st.Spec.Model = p.opts.StepModel
+	}
+	return st
 }
 
 func (p *Pipeline) stages() []Stage {
@@ -422,7 +452,7 @@ func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statemen
 func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, error) {
 	tgt := statementTarget{c: j.p.check, base: base, stmt: stmt}
 	if !j.p.opts.NoAutomation {
-		o, err := j.automate(ctx, sr, tgt)
+		o, err := j.automate(ctx, sr, tgt, j.p.opts.Automation, "auto")
 		if err != nil || o != nil {
 			return o, err
 		}
@@ -430,6 +460,12 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 	in := llm.ProveInput{Name: stmt.Name, Signature: stmt.Signature, Text: sr.Text, Context: lemmas}
 	failed := &failedSet{m: map[string]string{}}
 	sessionNo := 0
+	if j.p.opts.PlanFirst && !j.p.opts.NoPlan {
+		o, err := j.plan(ctx, sr, tgt, in, &sessionNo, "outline first")
+		if err != nil || o != nil {
+			return o, err
+		}
+	}
 	stages := j.p.stages()
 	for i, st := range stages {
 		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
@@ -438,6 +474,9 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 		if err != nil || o != nil {
 			return o, err
 		}
+	}
+	if !j.p.opts.NoPlan && !j.p.opts.PlanFirst {
+		return j.plan(ctx, sr, tgt, in, &sessionNo, "no direct proof found")
 	}
 	return nil, nil
 }
@@ -452,8 +491,7 @@ var DefaultAutomation = []string{
 var reTryThis = regexp.MustCompile(`(?s)^Try this:\s*(?:\[apply\]\s*)?(.+)$`)
 
 // automate tries each automation tactic as a complete proof.
-func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget) (*lean.Outcome, error) {
-	tactics := j.p.opts.Automation
+func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget, tactics []string, stage string) (*lean.Outcome, error) {
 	if tactics == nil {
 		tactics = DefaultAutomation
 	}
@@ -482,12 +520,12 @@ func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget
 				}
 			}
 		}
-		j.record(sr, AttemptRecord{Stage: "auto", N: i + 1, Body: tac, Verified: true, LeanTime: time.Since(t1)})
-		j.emit(Event{Type: EvAutomation, Stmt: sr.Index, Message: fmt.Sprintf("closed by automation: %s", tac)})
+		j.record(sr, AttemptRecord{Stage: stage, N: i + 1, Body: tac, Verified: true, LeanTime: time.Since(t1)})
+		j.emit(Event{Type: EvAutomation, Stmt: sr.Index, Message: fmt.Sprintf("%sclosed by automation: %s", stagePrefix(stage), tac)})
 		return o, nil
 	}
-	j.emit(Event{Type: EvAutomation, Stmt: sr.Index, Message: fmt.Sprintf("automation: none of %d tactics closed the goal (%s)",
-		len(tactics), time.Since(t0).Round(10*time.Millisecond))})
+	j.emit(Event{Type: EvAutomation, Stmt: sr.Index, Message: fmt.Sprintf("%sautomation: none of %d tactics closed the goal (%s)",
+		stagePrefix(stage), len(tactics), time.Since(t0).Round(10*time.Millisecond))})
 	return nil, nil
 }
 
