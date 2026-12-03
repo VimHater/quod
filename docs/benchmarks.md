@@ -17,11 +17,38 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 - **Time** is wall-clock for the whole run, including Lean startup (≈ 5-30 s)
   and the final re-check.
 
-## Suite
+## Summary
+
+| Problem set | Prover / aux | Result | Time | Notes |
+|---|---|---|---|---|
+| Suite tiers 1-4 (20 classic problems) | GPT-6.2-sol / GPT-6.2-sol | **20/20** | 16m42s | all in the `fast` stage, no reasoning tokens |
+| Suite tier 5 (IMO 2025 Shortlist, 5 problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 30m26s | A2 needed the `tools` stage (16 min) |
+| IMO 2026 P1 (2 parts) | Claude Opus 5.5 / DeepSeek Flash | **2/2** | 4m14s-4m37s | fastest; $0.54-0.87 at list price |
+| IMO 2026 P1 | GPT-6.2-sol / various | **2/2** (1/2 with a false formalization) | 7m27s-14m24s | GPT-6.1-sol: 2/2 in 20m26s |
+| IMO 2026 P1 | DeepSeek V4 Pro / DeepSeek Flash | 0/2 | 60m (timeout) | wrong lemma names |
+| IMO 2026 P2 (geometry) | GPT-6.2-sol / GPT-6.2-sol | **1/1** | 37m19s | `tools` stage, ~460-line complex-coordinates proof |
+| IMO 2026 P2 | Claude Opus 5.5 / Claude Opus 5.5 | 0/1 | stopped | budget stop and cancels |
+
+Takeaways:
+
+- **Classic problems measure recall, not search.** GPT-6.2-sol solves all
+  20 classic suite problems (tiers 1-4) on a first or second `fast` attempt.
+  Most have public Lean proofs (Mathlib's `Archive`, compfiles).
+- **Recent problems are harder but still solved.** Tier 5 (confidential
+  until July 2026) took 45-123 s of model time per winning attempt instead
+  of 2-42 s.
+- **Geometry is the real gap.** IMO 2026 P2 took 37 minutes, tool use and a
+  coordinate bash; the suite has no geometry yet.
+- **The aux model matters.** A weak formalizer produced a false statement
+  (P1 run 4) or no valid statement at all (P2 run 3).
+
+## Problem sets
+
+### Suite
 
 IMO problems take tens of minutes and dollars per run, so they are bad for
 comparing changes. `bench/problems/` holds 25 problems in five tiers, one
-problem per file:
+plain-text problem per file:
 
 | Tier | Level | Problems |
 |---|---|---|
@@ -31,10 +58,9 @@ problem per file:
 | `t4` | harder olympiad: a key idea, several steps | IMO 1977 P6 (f(n+1) > f(f(n)) ⇒ f = id), IMO 1988 P6 (Vieta jumping), IMO 1995 P2 (inequality with abc = 1), ISL 2002 A1 (find f with f(f(x)+y) = 2x + f(f(y)−x)), IMO 2005 P4 (find n coprime to every 2ⁿ+3ⁿ+6ⁿ−1) |
 | `t5` | recent, not public before July 2026: IMO 2025 Shortlist (released after IMO 2026) | A1 quadratic solitaire (answer (a, b) = (1, −2)), A2 sunshine cost (answer 75), N1 (prove), N4 (answer f(n) = −n), N5 (answer 3·2⁶⁷⁵) |
 
-Tier 5 is the one that should rank strong provers: classic problems (tiers
-1-4) are likely in the models' training data, and most have public Lean
-proofs. Its problems are the ones of the IMO 2025 Shortlist that were not
-IMO 2025 contest problems (those were public from July 2025); the
+Tiers 1-4 are classic problems, likely in the models' training data; most
+have public Lean proofs. Tier 5 takes the IMO 2025 Shortlist problems that
+were not IMO 2025 contest problems (those were public from July 2025); the
 shortlist stayed confidential until IMO 2026. The answers are listed here,
 not in the problem files, to check formalizations against. Source:
 [IMO 2025 Shortlist](https://www.imo-official.org/assets/documents/problems/2025/IMO2025SL.pdf).
@@ -49,14 +75,25 @@ for f in bench/problems/t1-*.md; do scripts/client.sh prove --no-explain - < "$f
 Tier 1 should be solved in the `fast` stage by any capable prover; a change
 that loses one there is a regression.
 
-## 2026-12-03 — Suite, GPT-6.2-sol
+### IMO 2026
+
+[Problem 1](benchmarks/2026-12-01-imo2026p1/problem.txt) (number theory /
+process, two parts) and [Problem 2](benchmarks/2026-12-01-imo2026p2/problem.txt)
+(geometry). Both are newer than the models' training data. Details with the
+results below.
+
+## Results
+
+### Suite, GPT-6.2-sol (2026-12-03)
 
 Prover and aux GPT-6.2-sol (`9router:cx/gpt-6.2-sol`, subscription, counted
-$0), server at 741208a on urmama, default stages, `-v --no-explain`, one
-problem at a time. Logs in
+$0), default stages, `-v --no-explain`, one problem at a time on urmama.
+Server at 741208a for tiers 1-4, 83e988f for tier 5 (adds the rejection of
+unsuitable input; no effect on these problems). Logs, one file per tier:
 [`benchmarks/2026-12-03-suite/`](benchmarks/2026-12-03-suite/).
 
-**Tier 1: 5/5 in 2m49s.**
+**25/25 in 47m08s** (tier 1: 2m49s, tier 2: 3m41s, tier 3:
+3m49s, tier 4: 6m23s, tier 5: 30m26s).
 
 | Problem | Statement as formalized | Proved by | Time | LLM calls |
 |---|---|---|---|---|
@@ -65,82 +102,45 @@ problem at a time. Logs in
 | t1-03 8ⁿ − 1 | `7 ∣ 8^n - 1` (ℕ) | fast, 1st attempt | 36s | 4 |
 | t1-04 squares mod 4 | `n^2 % 4 ≠ 2 ∧ n^2 % 4 ≠ 3` | fast, 1st attempt | 32s | 4 |
 | t1-05 even square | `Even (n^2) → Even n` (ℤ) | fast, 1st attempt | 37s | 4 |
-
-Every formalization was accepted on its first try. The prover itself took
-2-8 s per problem; the rest is formalizing (~4 s), the automation tactics
-before the prover (~7 s) and the final re-check.
-
-**Tier 2: 5/5 in 3m41s.**
-
-| Problem | Statement as formalized | Proved by | Time | LLM calls |
-|---|---|---|---|---|
 | t2-01 three products | `(a+b)(b+c)(c+a) ≥ 8abc` (a, b, c > 0) | fast, 1st attempt | 42s | 5 |
 | t2-02 fifth power | `30 ∣ n^5 - n` (ℤ) | fast, 1st attempt | 42s | 5 |
 | t2-03 n + 1 ∣ n² + 1 | `{n : ℕ \| 0 < n ∧ n+1 ∣ n^2+1} = {1}` | fast, 1st attempt | 43s | 4 |
 | t2-04 √(x+3) = x + 1 | `{x : ℝ \| -3 ≤ x ∧ √(x+3) = x+1} = {1}` | fast, 1st attempt | 39s | 6 |
 | t2-05 Σ 1/k² | `∑ k in Icc 1 n, 1/k^2 ≤ 2 - 1/n` (ℝ, n > 0) | fast, 1st attempt | 55s | 4 |
-
-The answer problems (t2-03, t2-04) were formalized as set equalities with
-the right answer. Every problem was again solved by the first attempt of
-one of the four parallel `fast` sessions (8-14 s of model time, no
-reasoning tokens), so tier 2 does not separate strong provers either.
-
-**Tier 3: 5/5 in 3m49s.**
-
-| Problem | Statement as formalized | Proved by | Time | LLM calls |
-|---|---|---|---|---|
 | t3-01 IMO 1959 P1 | `Nat.Coprime (21n+4) (14n+3)` | fast, 1st attempt | 37s | 4 |
 | t3-02 IMO 1964 P1(b) | `¬ 7 ∣ 2^n + 1` (ℕ, n > 0) | fast, 1st attempt | 38s | 4 |
 | t3-03 Nesbitt | `a/(b+c) + b/(c+a) + c/(a+b) ≥ 3/2` (a, b, c > 0) | fast, 1st attempt | 50s | 4 |
 | t3-04 functional equation | `{f \| ∀ x, f x + 2 f (1-x) = x^2} = {fun x => (x^2 - 4x + 2)/3}` | fast, 1st attempt | 38s | 5 |
 | t3-05 five integers | `∀ a : Fin 5 → ℤ, ∃ distinct i j k, 3 ∣ a i + a j + a k` | fast, 1st attempt | 66s | 4 |
-
-**Tiers 1-3: 15/15 in 10m19s, $0 counted.** All 15 formalizations were
-accepted on the first try and all were faithful; every proof came from the
-first attempt of a `fast` session (no reasoning), the slowest being t3-05
-(33 s of model time). For GPT-6.2-sol the suite is a regression check, not
-a ranking: the gap between it (≤ 1 min each) and IMO 2026 (tens of minutes,
-P2 only in the `tools` stage) is empty. A tier between them (harder
-olympiad problems, e.g. national olympiads or IMO shortlist A1/N1 level)
-would be needed to compare strong provers.
-
-**Tier 4 (added after the first three tiers): 5/5 in 6m23s.**
-
-| Problem | Statement as formalized | Proved by | Time | LLM calls |
-|---|---|---|---|---|
 | t4-01 IMO 1977 P6 | `f : ℕ+ → ℕ+`, `∀ n, f (n+1) > f (f n)` ⇒ `∀ n, f n = n` | fast, 1st attempt | 1m15s | 5 |
 | t4-02 IMO 1988 P6 | `a, b > 0`, `ab+1 ∣ a^2+b^2` ⇒ `∃ k, (a^2+b^2)/(ab+1) = k^2` (ℤ) | fast, 1st attempt | 1m17s | 5 |
 | t4-03 IMO 1995 P2 | `abc = 1` ⇒ `Σ 1/(a^3(b+c)) ≥ 3/2` | fast, 1st attempt | 1m15s | 5 |
 | t4-04 ISL 2002 A1 | `(∀ x y, f (f x + y) = 2x + f (f y - x)) ↔ ∃ c, ∀ x, f x = x + c` | fast, 1st attempt | 1m04s | 4 |
 | t4-05 IMO 2005 P4 | `0 < m` ⇒ `(∀ n > 0, Coprime m (2^n+3^n+6^n-1)) ↔ m = 1` | fast, 2nd attempt | 1m32s | 8 |
-
-All five were again solved in the `fast` stage without reasoning (21-42 s
-of model time), with real proofs (t4-02 is a full Vieta-jumping descent).
-These are famous problems, most with published Lean proofs (Mathlib's
-`Archive`, compfiles), so the model has likely seen them: **classic
-problems measure recall, not search.** To rank provers the suite needs
-problems newer than the models' training data (recent olympiads, like
-IMO 2026 above) or lesser-known ones without public formalizations.
-
-**Tier 5 (IMO 2025 Shortlist; server at 83e988f): 5/5 in 30m26s.**
-
-| Problem | Statement as formalized | Proved by | Time | LLM calls |
-|---|---|---|---|---|
 | t5-01 A1 quadratic solitaire | sequence `p : ℕ → ℤ × ℤ`, `p 0 = (a, b)`, each `p n = (-(x+y), xy)` with `(x, y) = p (n+1)` distinct nonzero ↔ `a = 1 ∧ b = -2` | fast, 3 of 4 first attempts failed | 2m14s | 7 |
 | t5-02 A2 sunshine cost | `IsLeast {max over i, j of \|a₁+…+aᵢ − aⱼ\| : a injective} 75` | **tools**, attempt 6.8 | 16m07s | 46 |
 | t5-03 N1 | `n < k < 2n`, `2^n − 1 ∣ Σ 2^aᵢ` ⇒ three distinct indices with equal `aᵢ % n` | fast, 1st attempt | 2m36s | 7 |
 | t5-04 N4 | `(∀ n, ∀ d ∣ n, ∃ e ∣ n, n ∣ d + f e) ↔ ∀ n, f n = -n` on positive integers | fast, 1st attempt | 3m00s | 7 |
 | t5-05 N5 | `IsLeast {a₂₀₂₅ : …} (3 * 2^675)` | fast, 3rd attempt | 6m29s | 12 |
 
-All formalizations were faithful and stated the official answers; all were
-accepted on their first try. Problems that were confidential until July
-2026 took longer than the classic ones (model time 45-123 s per winning
-attempt instead of 2-42 s, and A2 needed the `tools` stage), but
-GPT-6.2-sol still solved every one without reasoning tokens. Whether these
-problems are in its training data is unknown; the gap to IMO 2026 P2
-(37 min, ~460 lines) is mostly geometry.
+- **Formalization.** All 25 were accepted by Lean on the first try, and all
+  are faithful; every answer problem states the official answer (set
+  equalities, `IsLeast`, `↔`).
+- **Proof search.** 24 of 25 were proved in the `fast` stage, most on a
+  first attempt of one of the four parallel sessions, without reasoning
+  tokens. Model time per winning attempt: 2-14 s (tiers 1-2), up to 42 s
+  (tiers 3-4), 45-123 s (tier 5). Only t5-02 (A2) needed the `tools` stage.
+- **Overhead.** On easy problems the prover takes a few seconds; the rest
+  of the ~30 s is formalizing (~4 s), the automation tactics before the
+  prover (~7 s) and the final re-check. t1-02 was closed by automation
+  alone.
+- **Real proofs.** t4-02 (IMO 1988 P6) is a full Vieta-jumping descent; all
+  25 passed the independent re-check.
+- **Ranking.** The suite is a regression check for GPT-6.2-sol, not a
+  ranking. Ranking strong provers needs geometry and problems it fails;
+  weaker provers (DeepSeek V4 Pro) have not been run on it yet.
 
-## 2026-12-01 — IMO 2026 Problem 1
+### IMO 2026 Problem 1 (2026-12-01)
 
 Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p1/problem.txt)):
 2026 integers > 1 on a board; a move replaces m, n > 1 by gcd(m, n) and
@@ -166,7 +166,7 @@ proof outlines, none of which came into play). All runs: 60 min timeout,
 Logs: [`benchmarks/2026-12-01-imo2026p1/`](benchmarks/2026-12-01-imo2026p1/)
 (`01-…` to `07-…`, numbered as in the table).
 
-### Formalizations
+#### Formalizations
 
 Each run formalized the problem afresh, so the provers did **not** face the
 same theorem. This is the main caveat of these runs.
@@ -201,7 +201,7 @@ same theorem. This is the main caveat of these runs.
   exactly one ∧ no infinite run; (b) = any two reachable terminal multisets
   have the same elements > 1. Faithful.
 
-### Observations
+#### Observations
 
 - **Prover quality.** Claude Opus 5.5 and GPT-6.x solved the problem;
   DeepSeek V4 Pro did not. DeepSeek's failures were Lean-level, not
@@ -230,7 +230,7 @@ same theorem. This is the main caveat of these runs.
 - GPT rows show 0 thinking tokens because reasoning tokens were not
   reported, even when the model thought.
 
-### Earlier runs (PR #1 branch, not `main`)
+#### Earlier runs (PR #1 branch, not `main`)
 
 Three runs on the closed PR #1 branch (proof outlines, disproof,
 faithfulness check), prover and aux DeepSeek Flash: 0/2 each time (30 min
@@ -240,7 +240,7 @@ timeout, $0.31; outline mode 29 min, $0.35; part (b) alone with `-v`,
 claims, `forbidden_syntax` rejections) and are not comparable with the runs
 above.
 
-## 2026-12-01/02 — IMO 2026 Problem 2
+### IMO 2026 Problem 2 (2026-12-01/02)
 
 Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p2/problem.txt)):
 in triangle ABC with midpoints M of AB and N of AC, points K and L inside
@@ -261,7 +261,7 @@ Logs: [`benchmarks/2026-12-01-imo2026p2/`](benchmarks/2026-12-01-imo2026p2/)
 lines; re-checked independently, axioms `propext`, `Classical.choice`,
 `Quot.sound`).
 
-### Formalizations
+#### Formalizations
 
 - **Runs 1, 2, 4** (Claude Opus 5.5, GPT-6.2-sol): points in
   `EuclideanSpace ℝ (Fin 2)`, `EuclideanGeometry.angle` for the angles,
@@ -276,7 +276,7 @@ lines; re-checked independently, axioms `propext`, `Classical.choice`,
   rules, geometry hints, retry feedback with the offending line) luna
   produced the faithful statement on its second attempt in a re-test.
 
-### Observations
+#### Observations
 
 - **First IMO geometry proof.** Run 4 found a complex-coordinates proof:
   the plane is mapped to ℂ, each "strictly inside" hypothesis becomes a
@@ -311,10 +311,10 @@ under test changes.
 
 ### Prerequisites
 
-1. **Problem set.** Besides IMO 2026 P1, a spread of difficulty: a dozen
-   easy Mathlib-style goals (seconds), several competition problems
-   (miniF2F / AMC / AIME level), and a few olympiad problems. Store each as
-   natural language plus a reviewed Lean statement.
+1. **Problem set.** Done in part: the [suite](#suite) spreads difficulty
+   from warm-up to recent shortlist problems. Still missing: reviewed Lean
+   statements next to the natural-language files, geometry problems, and
+   problems hard enough for GPT-6.2-sol to fail.
 2. **Fixed-statement mode.** The CLI currently always formalizes. Add a way
    to start from a given Lean theorem (skip split/formalize/back-translate),
    so prover comparisons do not depend on the aux model's randomness.
