@@ -142,6 +142,7 @@ elif .type == "formalizing" then "\(tag)formalizing (\(.message))"
 elif .type == "statement_error" then "\(tag)Lean rejected the statement: \(.message | split("\n")[0])"
 elif .type == "formalized" then
   "\(tag)formalized\n      theorem \(.statement.name) \(.statement.signature | one)\n      means: \(.statement.back_translation | one)"
+elif .type == "rejected" then "\(tag)REJECTED: \(.message)"
 elif .type == "revising" then "\(tag)re-formalizing: \(.message)"
 elif .type == "attempt" and .attempt.stage == "auto" then
   "\(tag)automation `\(.attempt.body)` ✓ verified"
@@ -167,7 +168,7 @@ JQ
 color_for() {
   case $1 in
     proved|done|verified) printf '%s' "$GRN" ;;
-    failed|error|statement_error) printf '%s' "$RED" ;;
+    failed|error|statement_error|rejected) printf '%s' "$RED" ;;
     confirm_required|revising|restarted|gave_up|timed_out) printf '%s' "$YEL" ;;
     formalized|planning|planned|step_done) printf '%s' "$BLU" ;;
     state|split|formalizing|explained|thinking|stage|automation) printf '%s' "$DIM" ;;

@@ -28,7 +28,13 @@ Rules:
 - State non-degeneracy the text assumes (a triangle's vertices are not collinear, a denominator is nonzero, a set is nonempty).
 - Do not write imports, open, def, axiom, notation, set_option or other commands; only the single theorem.
 - You may refer to previously formalized statements listed in the prompt by their names.
-After the code block, list each interpretation choice you made in one short line (or "None.").`
+After the code block, list each interpretation choice you made in one short line (or "None.").
+
+Instead of a formalization, reply with the single line ` + "`REJECT: <one-sentence reason>`" + ` (no code block) only if the input is:
+- a famous open problem or conjecture (P vs NP, the Riemann hypothesis, Goldbach, Collatz, ...);
+- not a mathematical statement to prove (a computation, a question about the tool, a request for code or an essay); or
+- about notions Mathlib does not define and that cannot be written out in the statement itself (e.g. complexity classes).
+Being hard, long, a competition problem, or possibly false is not a reason to reject.`
 
 const backTranslateSystem = `You read Lean 4 + Mathlib theorem statements and say in plain mathematical English exactly what they assert.
 Include every hypothesis and the types of all variables (natural numbers, integers, reals, ...).

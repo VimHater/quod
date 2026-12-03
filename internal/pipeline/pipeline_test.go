@@ -238,6 +238,44 @@ func TestProofGivesUpAndDetectsRepeats(t *testing.T) {
 	}
 }
 
+// A statement the formalizer rejects is not attempted; the others still are.
+func TestRejectedStatement(t *testing.T) {
+	fl := &fakeLLM{
+		split:  `{"statements": ["P = NP", "1 = 1"]}`,
+		formal: []string{"REJECT: P vs NP is a famous open problem.", formal("stmt_2", ": 1 = 1")},
+		proofs: []string{proof("good")},
+	}
+	res, err, events := run(t, fl, &fakeLean{}, Options{NoExplain: true}, Hooks{}, "P = NP and 1 = 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := res.Statements[0]; s.Status != StatusRejected || s.Error != "P vs NP is a famous open problem." || len(s.Attempts) != 0 {
+		t.Errorf("stmt_1 = %+v", s)
+	}
+	if s := res.Statements[1]; s.Status != StatusProved {
+		t.Errorf("stmt_2 = %+v", s)
+	}
+	var rejected bool
+	for _, e := range events {
+		rejected = rejected || (e.Type == EvRejected && e.Stmt == 1)
+	}
+	if !rejected {
+		t.Error("no rejected event")
+	}
+	if last := events[len(events)-1]; last.Message != "1/2 proved (1 rejected as unsuitable)" {
+		t.Errorf("summary = %q", last.Message)
+	}
+	formalizeCalls := 0
+	for _, r := range fl.reqs {
+		if strings.Contains(r.Messages[0].Content, "translate natural-language") {
+			formalizeCalls++
+		}
+	}
+	if formalizeCalls != 2 {
+		t.Errorf("formalize calls = %d; a rejection is final (want 2)", formalizeCalls)
+	}
+}
+
 func TestParallelSessionsFirstWins(t *testing.T) {
 	fl := &fakeLLM{
 		formal: []string{formal("stmt_1", ": 1 = 1")},

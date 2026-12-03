@@ -22,6 +22,7 @@ const (
 	StatusProved      Status = "proved"
 	StatusFailed      Status = "failed"               // formalized, but no proof found
 	StatusUnformal    Status = "formalization_failed" // no Lean statement accepted
+	StatusRejected    Status = "rejected"             // not suitable (open problem, not a statement to prove, ...): not attempted
 	StatusUnverified  Status = "unverified"           // proof found, but independent verification could not run
 	StatusCanceled    Status = "canceled"
 )
@@ -95,6 +96,7 @@ const (
 	EvStatementError EventType = "statement_error" // Lean rejected the statement
 	EvFormalized     EventType = "formalized"      // signature + back-translation ready
 	EvRevising       EventType = "revising"        // user asked for a different formalization
+	EvRejected       EventType = "rejected"        // the formalizer declined the statement (Message: reason)
 	EvAttempt        EventType = "attempt"         // proof attempt finished (Attempt set)
 	EvProved         EventType = "proved"
 	EvFailed         EventType = "failed"

@@ -188,7 +188,10 @@ type FormalizeRetry struct {
 type Formalization struct {
 	Signature string // "<binders> : <prop>", for lean.Statement
 	Notes     string // the model's interpretation choices
-	Response  *Response
+	// Rejected, if set, is why the model declined to formalize the input
+	// (an open problem, not a statement to prove, ...); Signature is empty.
+	Rejected string
+	Response *Response
 }
 
 // Formalize translates a natural-language statement into a Lean signature.
@@ -214,6 +217,9 @@ func (a *Agent) Formalize(ctx context.Context, in FormalizeInput) (*Formalizatio
 	resp, err := a.call(ctx, spec, false, msgs...)
 	if err != nil {
 		return nil, err
+	}
+	if why, ok := Rejection(resp.Content); ok {
+		return &Formalization{Rejected: why, Response: resp}, nil
 	}
 	sig, ok := ExtractSignature(resp.Content)
 	if !ok || sig == "" {

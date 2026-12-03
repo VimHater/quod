@@ -221,6 +221,7 @@ function describe(ev) {
     case "restarted": case "gave_up": case "timed_out": return ["warn", tag + ev.message];
     case "planning": case "planned": case "step_done": return ["", tag + ev.message];
     case "proved": return ["ok", `${tag}PROVED`];
+    case "rejected": return ["bad", `${tag}REJECTED: ${ev.message || ""}`];
     case "failed": return ["bad", `${tag}FAILED: ${ev.statement?.error || ""}`];
     case "explained": return ["dim", `${tag}explanation ready`];
     case "verifying": return ["dim", `${ev.message}…`];

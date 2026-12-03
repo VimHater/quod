@@ -246,3 +246,23 @@ func isHex(s string) bool {
 	}
 	return true
 }
+
+var reReject = regexp.MustCompile(`(?m)^\s*\**REJECT\**\s*:\s*(.+)$`)
+
+// Rejection reports whether a formalization reply declines the input
+// ("REJECT: reason"). A reply that also holds a lean code block is not a
+// rejection: the model formalized it after all.
+func Rejection(reply string) (reason string, ok bool) {
+	if strings.Contains(reply, "```") {
+		return "", false
+	}
+	m := reReject.FindStringSubmatch(reply)
+	if m == nil {
+		return "", false
+	}
+	reason = strings.TrimSpace(strings.Trim(strings.TrimSpace(m[1]), "*`"))
+	if reason == "" {
+		reason = "the model declined to formalize this input"
+	}
+	return reason, true
+}

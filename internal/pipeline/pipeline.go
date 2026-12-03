@@ -374,6 +374,11 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			}
 			continue
 		}
+		if f.Rejected != "" {
+			j.setStatus(sr, StatusRejected, f.Rejected)
+			j.emit(Event{Type: EvRejected, Stmt: sr.Index, Message: f.Rejected})
+			return lean.Statement{}, false, nil
+		}
 		stmt := lean.Statement{Name: sr.Name, Signature: f.Signature}
 
 		problem := ""
@@ -972,5 +977,9 @@ func (j *job) summary() string {
 	for _, sr := range j.res.Statements {
 		counts[sr.Status]++
 	}
-	return fmt.Sprintf("%d/%d proved", counts[StatusProved], len(j.res.Statements))
+	s := fmt.Sprintf("%d/%d proved", counts[StatusProved], len(j.res.Statements))
+	if n := counts[StatusRejected]; n > 0 {
+		s += fmt.Sprintf(" (%d rejected as unsuitable)", n)
+	}
+	return s
 }

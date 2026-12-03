@@ -314,6 +314,16 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
 
 ## How it works
 
+- **Unsuitable input.** The formalizer may decline a statement instead of
+  formalizing it: a famous open problem (P vs NP, the Riemann hypothesis,
+  Collatz, twin primes), something that is not a statement to prove (a
+  computation, a request for code), or a statement about notions Mathlib
+  does not define and that cannot be written out in the statement (e.g.
+  complexity classes). The statement gets status `rejected` with the reason
+  (event `rejected`) and is not attempted, at the cost of one formalizer
+  call; the other statements of the input go on. Being hard or possibly
+  false is not a reason to reject.
+
 - **Proof search.** First, automation: `omega`, `decide`, `norm_num`,
   `simp`, `positivity`, `linarith`, `nlinarith`, `aesop` and `exact?` are
   tried directly in Lean, with no LLM cost. If `exact?` succeeds, the term it
