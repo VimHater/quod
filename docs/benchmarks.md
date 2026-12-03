@@ -20,14 +20,15 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 ## Suite
 
 IMO problems take tens of minutes and dollars per run, so they are bad for
-comparing changes. `bench/problems/` holds 15 easier problems in three
-tiers, one problem per file:
+comparing changes. `bench/problems/` holds 20 problems in four tiers, one
+problem per file:
 
 | Tier | Level | Problems |
 |---|---|---|
 | `t1` | warm-up, one short proof each | odd sum = n², a² + b² ≥ 2ab, 7 ∣ 8ⁿ − 1, squares mod 4, n² even ⇒ n even |
 | `t2` | AMC / textbook, a few steps or an answer to find | (a+b)(b+c)(c+a) ≥ 8abc, 30 ∣ n⁵ − n, n + 1 ∣ n² + 1 (find n), √(x+3) = x + 1 (find x), Σ 1/k² ≤ 2 − 1/n |
 | `t3` | easy olympiad | IMO 1959 P1, IMO 1964 P1(b), Nesbitt, f(x) + 2f(1 − x) = x² (find f), three of five integers sum to a multiple of 3 |
+| `t4` | harder olympiad: a key idea, several steps | IMO 1977 P6 (f(n+1) > f(f(n)) ⇒ f = id), IMO 1988 P6 (Vieta jumping), IMO 1995 P2 (inequality with abc = 1), ISL 2002 A1 (find f with f(f(x)+y) = 2x + f(f(y)−x)), IMO 2005 P4 (find n coprime to every 2ⁿ+3ⁿ+6ⁿ−1) |
 
 Pass a problem to the client (or `cmd/prove`) directly:
 
