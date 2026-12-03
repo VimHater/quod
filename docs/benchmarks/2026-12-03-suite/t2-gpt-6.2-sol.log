@@ -1,0 +1,374 @@
+=== t2-01-three-products 08:24:28
+job ishivimdtuddwwty submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   4s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[  10s] stmt_1: formalized
+      theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : (a + b) * (b + c) * (c + a) ≥ 8 * a * b * c
+      means: For all positive real numbers \(a\), \(b\), and \(c\), the product \((a+b)(b+c)(c+a)\) is at least \(8abc\).
+[  23s] stmt_1: automation: none of 9 tactics closed the goal (13.22s)
+[  23s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  28s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✓ verified  (llm 5s, 0 thinking tok, lean 213ms, $0)
+[  29s] stmt_1: PROVED
+[  29s] independently re-checking 1 proof(s)…
+[  42s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13.1s)
+[  42s] done: 1/1 proved
+[  42s] state → done
+
+── stmt_1 [proved] ──
+  For all positive real numbers a, b, c: (a + b)(b + c)(c + a) >= 8abc.
+  Lean:  theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : (a + b) * (b + c) * (c + a) ≥ 8 * a * b * c
+  Means: For all positive real numbers \(a\), \(b\), and \(c\), the product \((a+b)(b+c)(c+a)\) is at least \(8abc\).
+  Proof:
+    have h : 0 ≤ c * (a - b)^2 + a * (b - c)^2 + b * (c - a)^2 := by
+      positivity
+    calc
+      (a + b) * (b + c) * (c + a) =
+          8 * a * b * c + (c * (a - b)^2 + a * (b - c)^2 + b * (c - a)^2) := by
+        ring
+      _ ≥ 8 * a * b * c := by linarith only [h]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    (a + b) * (b + c) * (c + a) ≥ 8 * a * b * c := by
+  have h : 0 ≤ c * (a - b)^2 + a * (b - c)^2 + b * (c - a)^2 := by
+    positivity
+  calc
+    (a + b) * (b + c) * (c + a) =
+        8 * a * b * c + (c * (a - b)^2 + a * (b - c)^2 + b * (c - a)^2) := by
+      ring
+    _ ≥ 8 * a * b * c := by linarith only [h]
+
+#harness_axioms stmt_1
+
+
+job ishivimdtuddwwty: done, $0 over 5 LLM calls
+=== end 08:25:10
+=== t2-02-fifth-power 08:25:10
+job zyeto62ec6uyhrd2 submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[   7s] stmt_1: formalized
+      theorem stmt_1 (n : ℤ) : (30 : ℤ) ∣ n ^ 5 - n
+      means: For every integer \(n\), the integer \(n^5-n\) is divisible by \(30\).
+[  15s] stmt_1: automation: none of 9 tactics closed the goal (7.48s)
+[  15s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  25s] stmt_1: session 2 attempt 1 (fast): thinking… 82 tokens after 10s
+[  25s] stmt_1: session 4 attempt 1 (fast): thinking… 75 tokens after 10s
+[  26s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 11s
+[  27s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 13s
+[  29s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 12.9s, 0 thinking tok, lean 735ms, $0)
+[  29s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ unknown_identifier  (llm 12.7s, 0 thinking tok, lean 612ms, $0)
+[  29s] stmt_1: PROVED
+[  29s] independently re-checking 1 proof(s)…
+[  42s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.7s)
+[  42s] done: 1/1 proved
+[  42s] state → done
+
+── stmt_1 [proved] ──
+  For every integer n, n^5 - n is divisible by 30.
+  Lean:  theorem stmt_1 (n : ℤ) : (30 : ℤ) ∣ n ^ 5 - n
+  Means: For every integer \(n\), the integer \(n^5-n\) is divisible by \(30\).
+  Proof:
+    have hsmall : ∀ r : ℤ, 0 ≤ r → r < 30 → (30 : ℤ) ∣ r ^ 5 - r := by
+      intro r hlo hhi
+      interval_cases r <;> decide
+    let r := n % 30
+    have hr : (30 : ℤ) ∣ r ^ 5 - r :=
+      hsmall r (Int.emod_nonneg n (by decide)) (Int.emod_lt_of_pos n (by decide))
+    have hnr : (30 : ℤ) ∣ n - r := by
+      refine ⟨n / 30, ?_⟩
+      dsimp [r]
+      omega
+    have hfactor :
+        n ^ 5 - n - (r ^ 5 - r) =
+          (n - r) * (n ^ 4 + n ^ 3 * r + n ^ 2 * r ^ 2 + n * r ^ 3 + r ^ 4 - 1) := by
+      ring
+    have hdiff : (30 : ℤ) ∣ n ^ 5 - n - (r ^ 5 - r) := by
+      rw [hfactor]
+      exact dvd_mul_of_dvd_left hnr _
+    simpa only [sub_add_cancel] using dvd_add hdiff hr
+  Independently verified (kernel re-check; axioms: propext, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℤ) : (30 : ℤ) ∣ n ^ 5 - n := by
+  have hsmall : ∀ r : ℤ, 0 ≤ r → r < 30 → (30 : ℤ) ∣ r ^ 5 - r := by
+    intro r hlo hhi
+    interval_cases r <;> decide
+  let r := n % 30
+  have hr : (30 : ℤ) ∣ r ^ 5 - r :=
+    hsmall r (Int.emod_nonneg n (by decide)) (Int.emod_lt_of_pos n (by decide))
+  have hnr : (30 : ℤ) ∣ n - r := by
+    refine ⟨n / 30, ?_⟩
+    dsimp [r]
+    omega
+  have hfactor :
+      n ^ 5 - n - (r ^ 5 - r) =
+        (n - r) * (n ^ 4 + n ^ 3 * r + n ^ 2 * r ^ 2 + n * r ^ 3 + r ^ 4 - 1) := by
+    ring
+  have hdiff : (30 : ℤ) ∣ n ^ 5 - n - (r ^ 5 - r) := by
+    rw [hfactor]
+    exact dvd_mul_of_dvd_left hnr _
+  simpa only [sub_add_cancel] using dvd_add hdiff hr
+
+#harness_axioms stmt_1
+
+
+job zyeto62ec6uyhrd2: done, $0 over 5 LLM calls
+=== end 08:25:52
+=== t2-03-divides-square 08:25:52
+job 25j4s5e2jdpxwf74 submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[  11s] stmt_1: formalized
+      theorem stmt_1 : {n : ℕ | 0 < n ∧ (n + 1) ∣ (n ^ 2 + 1)} = ({1} : Set ℕ)
+      means: The set of positive natural numbers \(n\) for which \(n+1\) divides \(n^2+1\) is exactly the singleton set \(\{1\}\).
+[  19s] stmt_1: automation: none of 9 tactics closed the goal (7.62s)
+[  19s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  29s] stmt_1: session 2 attempt 1 (fast): thinking… 205 tokens after 10s
+[  29s] stmt_1: session 4 attempt 1 (fast): thinking… 181 tokens after 10s
+[  29s] stmt_1: session 1 attempt 1 (fast): thinking… 217 tokens after 10s
+[  29s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✓ verified  (llm 10.5s, 0 thinking tok, lean 138ms, $0)
+[  29s] stmt_1: PROVED
+[  29s] independently re-checking 1 proof(s)…
+[  42s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.8s)
+[  42s] done: 1/1 proved
+[  42s] state → done
+
+── stmt_1 [proved] ──
+  Find all positive integers n such that n + 1 divides n^2 + 1.
+  Lean:  theorem stmt_1 : {n : ℕ | 0 < n ∧ (n + 1) ∣ (n ^ 2 + 1)} = ({1} : Set ℕ)
+  Means: The set of positive natural numbers \(n\) for which \(n+1\) divides \(n^2+1\) is exactly the singleton set \(\{1\}\).
+  Proof:
+    ext n
+    simp only [Set.mem_setOf_eq, Set.mem_singleton_iff]
+    constructor
+    · rintro ⟨hn, hd⟩
+      have hsum : n + 1 ∣ (n + 1) * n + 2 := by
+        rw [show (n + 1) * n + 2 = n ^ 2 + 1 + (n + 1) by ring]
+        exact dvd_add hd (dvd_refl _)
+      have hmul : n + 1 ∣ (n + 1) * n := ⟨n, rfl⟩
+      have htwo : n + 1 ∣ 2 := by
+        have hsub := Nat.dvd_sub hsum hmul
+        rwa [show (n + 1) * n + 2 - (n + 1) * n = 2 by omega] at hsub
+      have hle := Nat.le_of_dvd (by decide : 0 < 2) htwo
+      omega
+    · rintro rfl
+      decide
+  Independently verified (kernel re-check; axioms: propext, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 :
+    {n : ℕ | 0 < n ∧ (n + 1) ∣ (n ^ 2 + 1)} = ({1} : Set ℕ) := by
+  ext n
+  simp only [Set.mem_setOf_eq, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨hn, hd⟩
+    have hsum : n + 1 ∣ (n + 1) * n + 2 := by
+      rw [show (n + 1) * n + 2 = n ^ 2 + 1 + (n + 1) by ring]
+      exact dvd_add hd (dvd_refl _)
+    have hmul : n + 1 ∣ (n + 1) * n := ⟨n, rfl⟩
+    have htwo : n + 1 ∣ 2 := by
+      have hsub := Nat.dvd_sub hsum hmul
+      rwa [show (n + 1) * n + 2 - (n + 1) * n = 2 by omega] at hsub
+    have hle := Nat.le_of_dvd (by decide : 0 < 2) htwo
+    omega
+  · rintro rfl
+    decide
+
+#harness_axioms stmt_1
+
+
+job 25j4s5e2jdpxwf74: done, $0 over 4 LLM calls
+=== end 08:26:35
+=== t2-04-sqrt-equation 08:26:35
+job zfjoryrb5hmkdhnc submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 : {x : ℝ | -3 ≤ x ∧ Real.sqrt (x + 3) = x + 1} = ({1} : Set ℝ)
+      means: The set of real numbers \(x\) satisfying both \(x\ge -3\) and \(\sqrt{x+3}=x+1\) is exactly the singleton set \(\{1\}\).
+[  17s] stmt_1: automation: none of 9 tactics closed the goal (7.46s)
+[  17s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  25s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ other  (llm 7.3s, 0 thinking tok, lean 403ms, $0)
+[  26s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✓ verified  (llm 8s, 0 thinking tok, lean 348ms, $0)
+[  26s] stmt_1: PROVED
+[  26s] independently re-checking 1 proof(s)…
+[  38s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.5s)
+[  38s] done: 1/1 proved
+[  38s] state → done
+
+── stmt_1 [proved] ──
+  Find all real numbers x with x >= -3 such that sqrt(x + 3) = x + 1.
+  Lean:  theorem stmt_1 : {x : ℝ | -3 ≤ x ∧ Real.sqrt (x + 3) = x + 1} = ({1} : Set ℝ)
+  Means: The set of real numbers \(x\) satisfying both \(x\ge -3\) and \(\sqrt{x+3}=x+1\) is exactly the singleton set \(\{1\}\).
+  Proof:
+    ext x
+    change (-3 ≤ x ∧ Real.sqrt (x + 3) = x + 1) ↔ x ∈ ({1} : Set ℝ)
+    rw [Set.mem_singleton_iff]
+    constructor
+    · rintro ⟨hx, hs⟩
+      have harg : 0 ≤ x + 3 := by linarith
+      have hsign : 0 ≤ x + 1 := by
+        rw [← hs]
+        exact Real.sqrt_nonneg _
+      have hsq : (x + 1)^2 = x + 3 := by
+        rw [← hs]
+        exact Real.sq_sqrt harg
+      have hprod : (x - 1) * (x + 2) = 0 := by nlinarith [hsq]
+      rcases mul_eq_zero.mp hprod with h | h
+      · linarith
+      · linarith
+    · rintro rfl
+      constructor
+      · norm_num
+      · calc
+          Real.sqrt ((1 : ℝ) + 3) = Real.sqrt ((2 : ℝ)^2) := by norm_num
+          _ = 2 := Real.sqrt_sq (by norm_num)
+          _ = 1 + 1 := by norm_num
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 :
+    {x : ℝ | -3 ≤ x ∧ Real.sqrt (x + 3) = x + 1} = ({1} : Set ℝ) := by
+  ext x
+  change (-3 ≤ x ∧ Real.sqrt (x + 3) = x + 1) ↔ x ∈ ({1} : Set ℝ)
+  rw [Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨hx, hs⟩
+    have harg : 0 ≤ x + 3 := by linarith
+    have hsign : 0 ≤ x + 1 := by
+      rw [← hs]
+      exact Real.sqrt_nonneg _
+    have hsq : (x + 1)^2 = x + 3 := by
+      rw [← hs]
+      exact Real.sq_sqrt harg
+    have hprod : (x - 1) * (x + 2) = 0 := by nlinarith [hsq]
+    rcases mul_eq_zero.mp hprod with h | h
+    · linarith
+    · linarith
+  · rintro rfl
+    constructor
+    · norm_num
+    · calc
+        Real.sqrt ((1 : ℝ) + 3) = Real.sqrt ((2 : ℝ)^2) := by norm_num
+        _ = 2 := Real.sqrt_sq (by norm_num)
+        _ = 1 + 1 := by norm_num
+
+#harness_axioms stmt_1
+
+
+job zfjoryrb5hmkdhnc: done, $0 over 6 LLM calls
+=== end 08:27:14
+=== t2-05-basel-bound 08:27:14
+job jto3mvwl4qwtdel7 submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   4s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[  10s] stmt_1: formalized
+      theorem stmt_1 (n : ℕ) (hn : 0 < n) : Finset.sum (Finset.Icc 1 n) (fun k : ℕ => (1 : ℝ) / (k : ℝ) ^ 2) ≤ 2 - (1 : ℝ) / (n : ℝ)
+      means: For every natural number \(n>0\), the sum of \(1/k^2\) over the natural numbers \(k\) from \(1\) through \(n\), inclusive, is at most \(2-1/n\), with the fractions and the inequality interpreted over the real numbers.
+[  25s] stmt_1: automation: none of 9 tactics closed the goal (14.91s)
+[  25s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  35s] stmt_1: session 4 attempt 1 (fast): thinking… 142 tokens after 10s
+[  35s] stmt_1: session 2 attempt 1 (fast): thinking… 139 tokens after 10s
+[  35s] stmt_1: session 3 attempt 1 (fast): thinking… 30 tokens after 10s
+[  35s] stmt_1: session 1 attempt 1 (fast): thinking… 2 tokens after 10s
+[  40s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✓ verified  (llm 14.3s, 0 thinking tok, lean 762ms, $0)
+[  40s] stmt_1: PROVED
+[  40s] independently re-checking 1 proof(s)…
+[  54s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13.5s)
+[  54s] done: 1/1 proved
+[  54s] state → done
+
+── stmt_1 [proved] ──
+  For every positive integer n, 1/1^2 + 1/2^2 + ... + 1/n^2 <= 2 - 1/n.
+  Lean:  theorem stmt_1 (n : ℕ) (hn : 0 < n) : Finset.sum (Finset.Icc 1 n) (fun k : ℕ => (1 : ℝ) / (k : ℝ) ^ 2) ≤ 2 - (1 : ℝ) / (n : ℝ)
+  Means: For every natural number \(n>0\), the sum of \(1/k^2\) over the natural numbers \(k\) from \(1\) through \(n\), inclusive, is at most \(2-1/n\), with the fractions and the inequality interpreted over the real numbers.
+  Proof:
+    induction n with
+    | zero => omega
+    | succ n ih =>
+        by_cases h : n = 0
+        · subst n
+          norm_num [Finset.Icc_self]
+        · have hpos : 0 < n := by omega
+          have hnot : n.succ ∉ Finset.Icc 1 n := by
+            simp [Finset.mem_Icc]
+          have hsplit : Finset.Icc 1 n.succ = insert n.succ (Finset.Icc 1 n) := by
+            ext k
+            simp only [Finset.mem_Icc, Finset.mem_insert]
+            omega
+          have hx : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hpos
+          have hy : (0 : ℝ) < (n : ℝ) + 1 := by positivity
+          have hterm : (1 : ℝ) / ((n : ℝ) + 1) ^ 2 ≤
+              1 / ((n : ℝ) * ((n : ℝ) + 1)) := by
+            apply (div_le_div_iff₀ (pow_pos hy 2) (mul_pos hx hy)).2
+            nlinarith
+          have hdiff : (1 : ℝ) / ((n : ℝ) * ((n : ℝ) + 1)) =
+              1 / (n : ℝ) - 1 / ((n : ℝ) + 1) := by
+            field_simp [ne_of_gt hx, ne_of_gt hy] <;> ring
+          rw [hsplit, Finset.sum_insert hnot, Nat.cast_succ]
+          rw [hdiff] at hterm
+          linarith [ih hpos]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℕ) (hn : 0 < n) :
+    Finset.sum (Finset.Icc 1 n) (fun k : ℕ => (1 : ℝ) / (k : ℝ) ^ 2) ≤
+      2 - (1 : ℝ) / (n : ℝ) := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+      by_cases h : n = 0
+      · subst n
+        norm_num [Finset.Icc_self]
+      · have hpos : 0 < n := by omega
+        have hnot : n.succ ∉ Finset.Icc 1 n := by
+          simp [Finset.mem_Icc]
+        have hsplit : Finset.Icc 1 n.succ = insert n.succ (Finset.Icc 1 n) := by
+          ext k
+          simp only [Finset.mem_Icc, Finset.mem_insert]
+          omega
+        have hx : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hpos
+        have hy : (0 : ℝ) < (n : ℝ) + 1 := by positivity
+        have hterm : (1 : ℝ) / ((n : ℝ) + 1) ^ 2 ≤
+            1 / ((n : ℝ) * ((n : ℝ) + 1)) := by
+          apply (div_le_div_iff₀ (pow_pos hy 2) (mul_pos hx hy)).2
+          nlinarith
+        have hdiff : (1 : ℝ) / ((n : ℝ) * ((n : ℝ) + 1)) =
+            1 / (n : ℝ) - 1 / ((n : ℝ) + 1) := by
+          field_simp [ne_of_gt hx, ne_of_gt hy] <;> ring
+        rw [hsplit, Finset.sum_insert hnot, Nat.cast_succ]
+        rw [hdiff] at hterm
+        linarith [ih hpos]
+
+#harness_axioms stmt_1
+
+
+job jto3mvwl4qwtdel7: done, $0 over 4 LLM calls
+=== end 08:28:09

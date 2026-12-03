@@ -39,6 +39,61 @@ for f in bench/problems/t1-*.md; do scripts/client.sh prove --no-explain - < "$f
 Tier 1 should be solved in the `fast` stage by any capable prover; a change
 that loses one there is a regression.
 
+## 2026-12-03 — Suite, GPT-6.2-sol
+
+Prover and aux GPT-6.2-sol (`9router:cx/gpt-6.2-sol`, subscription, counted
+$0), server at 741208a on urmama, default stages, `-v --no-explain`, one
+problem at a time. Logs in
+[`benchmarks/2026-12-03-suite/`](benchmarks/2026-12-03-suite/).
+
+**Tier 1: 5/5 in 2m49s.**
+
+| Problem | Statement as formalized | Proved by | Time | LLM calls |
+|---|---|---|---|---|
+| t1-01 odd sum | `∑ k in range n, (2k+1) = n^2` (n > 0) | fast, 1st attempt | 33s | 4 |
+| t1-02 two squares | `a^2 + b^2 ≥ 2ab` | automation (`exact two_mul_le_add_sq a b`) | 27s | 3 |
+| t1-03 8ⁿ − 1 | `7 ∣ 8^n - 1` (ℕ) | fast, 1st attempt | 36s | 4 |
+| t1-04 squares mod 4 | `n^2 % 4 ≠ 2 ∧ n^2 % 4 ≠ 3` | fast, 1st attempt | 32s | 4 |
+| t1-05 even square | `Even (n^2) → Even n` (ℤ) | fast, 1st attempt | 37s | 4 |
+
+Every formalization was accepted on its first try. The prover itself took
+2-8 s per problem; the rest is formalizing (~4 s), the automation tactics
+before the prover (~7 s) and the final re-check.
+
+**Tier 2: 5/5 in 3m41s.**
+
+| Problem | Statement as formalized | Proved by | Time | LLM calls |
+|---|---|---|---|---|
+| t2-01 three products | `(a+b)(b+c)(c+a) ≥ 8abc` (a, b, c > 0) | fast, 1st attempt | 42s | 5 |
+| t2-02 fifth power | `30 ∣ n^5 - n` (ℤ) | fast, 1st attempt | 42s | 5 |
+| t2-03 n + 1 ∣ n² + 1 | `{n : ℕ \| 0 < n ∧ n+1 ∣ n^2+1} = {1}` | fast, 1st attempt | 43s | 4 |
+| t2-04 √(x+3) = x + 1 | `{x : ℝ \| -3 ≤ x ∧ √(x+3) = x+1} = {1}` | fast, 1st attempt | 39s | 6 |
+| t2-05 Σ 1/k² | `∑ k in Icc 1 n, 1/k^2 ≤ 2 - 1/n` (ℝ, n > 0) | fast, 1st attempt | 55s | 4 |
+
+The answer problems (t2-03, t2-04) were formalized as set equalities with
+the right answer. Every problem was again solved by the first attempt of
+one of the four parallel `fast` sessions (8-14 s of model time, no
+reasoning tokens), so tier 2 does not separate strong provers either.
+
+**Tier 3: 5/5 in 3m49s.**
+
+| Problem | Statement as formalized | Proved by | Time | LLM calls |
+|---|---|---|---|---|
+| t3-01 IMO 1959 P1 | `Nat.Coprime (21n+4) (14n+3)` | fast, 1st attempt | 37s | 4 |
+| t3-02 IMO 1964 P1(b) | `¬ 7 ∣ 2^n + 1` (ℕ, n > 0) | fast, 1st attempt | 38s | 4 |
+| t3-03 Nesbitt | `a/(b+c) + b/(c+a) + c/(a+b) ≥ 3/2` (a, b, c > 0) | fast, 1st attempt | 50s | 4 |
+| t3-04 functional equation | `{f \| ∀ x, f x + 2 f (1-x) = x^2} = {fun x => (x^2 - 4x + 2)/3}` | fast, 1st attempt | 38s | 5 |
+| t3-05 five integers | `∀ a : Fin 5 → ℤ, ∃ distinct i j k, 3 ∣ a i + a j + a k` | fast, 1st attempt | 66s | 4 |
+
+**Suite total: 15/15 in 10m19s, $0 counted.** All 15 formalizations were
+accepted on the first try and all were faithful; every proof came from the
+first attempt of a `fast` session (no reasoning), the slowest being t3-05
+(33 s of model time). For GPT-6.2-sol the suite is a regression check, not
+a ranking: the gap between it (≤ 1 min each) and IMO 2026 (tens of minutes,
+P2 only in the `tools` stage) is empty. A tier between them (harder
+olympiad problems, e.g. national olympiads or IMO shortlist A1/N1 level)
+would be needed to compare strong provers.
+
 ## 2026-12-01 — IMO 2026 Problem 1
 
 Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p1/problem.txt)):

@@ -1,0 +1,244 @@
+=== t1-01-odd-sum 08:19:47
+job gnjueul7duq7u6nm submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   4s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (n : ℕ) (hn : 0 < n) : Finset.sum (Finset.range n) (fun k => 2 * k + 1) = n ^ 2
+      means: For every natural number \(n\) with \(0<n\), the sum of \(2k+1\) over all natural numbers \(k\) with \(0\le k<n\) equals \(n^2\).
+[  18s] stmt_1: automation: none of 9 tactics closed the goal (8.57s)
+[  18s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  20s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 2.3s, 0 thinking tok, lean 48ms, $0)
+[  20s] stmt_1: PROVED
+[  20s] independently re-checking 1 proof(s)…
+[  33s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.8s)
+[  33s] done: 1/1 proved
+[  33s] state → done
+
+── stmt_1 [proved] ──
+  For every positive integer n, the sum of the first n odd positive integers 1 + 3 + ... + (2n - 1) equals n^2.
+  Lean:  theorem stmt_1 (n : ℕ) (hn : 0 < n) : Finset.sum (Finset.range n) (fun k => 2 * k + 1) = n ^ 2
+  Means: For every natural number \(n\) with \(0<n\), the sum of \(2k+1\) over all natural numbers \(k\) with \(0\le k<n\) equals \(n^2\).
+  Proof:
+    clear hn
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.sum_range_succ, ih]
+      ring
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℕ) (hn : 0 < n) :
+    Finset.sum (Finset.range n) (fun k => 2 * k + 1) = n ^ 2 := by
+  clear hn
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    ring
+
+#harness_axioms stmt_1
+
+
+job gnjueul7duq7u6nm: done, $0 over 4 LLM calls
+=== end 08:20:21
+=== t1-02-two-squares 08:20:21
+job pczwkoriwitn4wr7 submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[   7s] stmt_1: formalized
+      theorem stmt_1 (a b : ℝ) : a ^ 2 + b ^ 2 ≥ 2 * a * b
+      means: For all real numbers \(a\) and \(b\), the sum of their squares is at least twice their product: \(a^2+b^2\ge 2ab\).
+[  15s] stmt_1: automation `exact two_mul_le_add_sq a b` ✓ verified
+[  15s] stmt_1: closed by automation: exact two_mul_le_add_sq a b
+[  15s] stmt_1: PROVED
+[  15s] independently re-checking 1 proof(s)…
+[  27s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.8s)
+[  27s] done: 1/1 proved
+[  27s] state → done
+
+── stmt_1 [proved] ──
+  For all real numbers a and b, a^2 + b^2 >= 2ab.
+  Lean:  theorem stmt_1 (a b : ℝ) : a ^ 2 + b ^ 2 ≥ 2 * a * b
+  Means: For all real numbers \(a\) and \(b\), the sum of their squares is at least twice their product: \(a^2+b^2\ge 2ab\).
+  Proof:
+    exact two_mul_le_add_sq a b
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (a b : ℝ) : a ^ 2 + b ^ 2 ≥ 2 * a * b := by
+  exact two_mul_le_add_sq a b
+
+#harness_axioms stmt_1
+
+
+job pczwkoriwitn4wr7: done, $0 over 3 LLM calls
+=== end 08:20:49
+=== t1-03-eight-pow 08:20:49
+job bbxkp2nvsr7ckr6z submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   6s] split into 1 statement(s)
+[   6s] stmt_1: formalizing (attempt 1)
+[  11s] stmt_1: formalized
+      theorem stmt_1 (n : ℕ) : (7 : ℕ) ∣ 8 ^ n - 1
+      means: For every natural number \(n\), \(7\) divides \(8^n - 1\) in the natural numbers.
+[  18s] stmt_1: automation: none of 9 tactics closed the goal (7.46s)
+[  18s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  23s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✓ verified  (llm 4.8s, 0 thinking tok, lean 148ms, $0)
+[  23s] stmt_1: PROVED
+[  23s] independently re-checking 1 proof(s)…
+[  36s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.9s)
+[  36s] done: 1/1 proved
+[  36s] state → done
+
+── stmt_1 [proved] ──
+  For every natural number n, 7 divides 8^n - 1.
+  Lean:  theorem stmt_1 (n : ℕ) : (7 : ℕ) ∣ 8 ^ n - 1
+  Means: For every natural number \(n\), \(7\) divides \(8^n - 1\) in the natural numbers.
+  Proof:
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      obtain ⟨k, hk⟩ := ih
+      have hp : 0 < (8 : ℕ) ^ n := by positivity
+      refine ⟨8 * k + 1, ?_⟩
+      rw [pow_succ]
+      omega
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℕ) : (7 : ℕ) ∣ 8 ^ n - 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    obtain ⟨k, hk⟩ := ih
+    have hp : 0 < (8 : ℕ) ^ n := by positivity
+    refine ⟨8 * k + 1, ?_⟩
+    rw [pow_succ]
+    omega
+
+#harness_axioms stmt_1
+
+
+job bbxkp2nvsr7ckr6z: done, $0 over 4 LLM calls
+=== end 08:21:26
+=== t1-04-squares-mod-4 08:21:26
+job sliql5hix525kkoh submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (n : ℕ) : (n ^ 2) % 4 ≠ 2 ∧ (n ^ 2) % 4 ≠ 3
+      means: For every natural number \(n\), the remainder when \(n^2\) is divided by \(4\) is neither \(2\) nor \(3\).
+[  16s] stmt_1: automation: none of 9 tactics closed the goal (6.55s)
+[  16s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  20s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 3.3s, 0 thinking tok, lean 95ms, $0)
+[  20s] stmt_1: PROVED
+[  20s] independently re-checking 1 proof(s)…
+[  32s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.8s)
+[  32s] done: 1/1 proved
+[  32s] state → done
+
+── stmt_1 [proved] ──
+  No perfect square leaves remainder 2 or 3 when divided by 4.
+  Lean:  theorem stmt_1 (n : ℕ) : (n ^ 2) % 4 ≠ 2 ∧ (n ^ 2) % 4 ≠ 3
+  Means: For every natural number \(n\), the remainder when \(n^2\) is divided by \(4\) is neither \(2\) nor \(3\).
+  Proof:
+    have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by
+      omega
+    rw [pow_two, Nat.mul_mod n n 4]
+    rcases h with h | h | h | h <;> rw [h] <;> decide
+  Independently verified (kernel re-check; axioms: propext, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℕ) : (n ^ 2) % 4 ≠ 2 ∧ (n ^ 2) % 4 ≠ 3 := by
+  have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by
+    omega
+  rw [pow_two, Nat.mul_mod n n 4]
+  rcases h with h | h | h | h <;> rw [h] <;> decide
+
+#harness_axioms stmt_1
+
+
+job sliql5hix525kkoh: done, $0 over 4 LLM calls
+=== end 08:21:59
+=== t1-05-even-square 08:21:59
+job gfszuv4zno3dj44j submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   3s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (n : ℤ) (h : Even (n ^ 2)) : Even n
+      means: Let \(n\) be an integer. If \(n^2\) is even, then \(n\) is even.
+[  15s] stmt_1: automation: none of 9 tactics closed the goal (7s)
+[  15s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  24s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✓ verified  (llm 8.3s, 0 thinking tok, lean 213ms, $0)
+[  24s] stmt_1: PROVED
+[  24s] independently re-checking 1 proof(s)…
+[  37s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.7s)
+[  37s] done: 1/1 proved
+[  37s] state → done
+
+── stmt_1 [proved] ──
+  For every integer n, if n^2 is even then n is even.
+  Lean:  theorem stmt_1 (n : ℤ) (h : Even (n ^ 2)) : Even n
+  Means: Let \(n\) be an integer. If \(n^2\) is even, then \(n\) is even.
+  Proof:
+    rcases h with ⟨k, hk⟩
+    by_cases hr : n % 2 = 0
+    · exact ⟨n / 2, by omega⟩
+    · let q : ℤ := n / 2
+      have hn : n = 2 * q + 1 := by
+        dsimp [q]
+        omega
+      have hs : n ^ 2 = 2 * (2 * q ^ 2 + 2 * q) + 1 := by
+        calc
+          n ^ 2 = (2 * q + 1) ^ 2 := congrArg (fun x : ℤ => x ^ 2) hn
+          _ = _ := by ring
+      exfalso
+      omega
+  Independently verified (kernel re-check; axioms: propext, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℤ) (h : Even (n ^ 2)) : Even n := by
+  rcases h with ⟨k, hk⟩
+  by_cases hr : n % 2 = 0
+  · exact ⟨n / 2, by omega⟩
+  · let q : ℤ := n / 2
+    have hn : n = 2 * q + 1 := by
+      dsimp [q]
+      omega
+    have hs : n ^ 2 = 2 * (2 * q ^ 2 + 2 * q) + 1 := by
+      calc
+        n ^ 2 = (2 * q + 1) ^ 2 := congrArg (fun x : ℤ => x ^ 2) hn
+        _ = _ := by ring
+    exfalso
+    omega
+
+#harness_axioms stmt_1
+
+
+job gfszuv4zno3dj44j: done, $0 over 4 LLM calls
+=== end 08:22:36

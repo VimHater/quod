@@ -1,0 +1,358 @@
+=== t3-01-imo1959p1 08:28:59
+job 246klqtjh6r5c2wc submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (n : ℕ) : Nat.Coprime (21 * n + 4) (14 * n + 3)
+      means: For every natural number \(n\), the natural numbers \(21n+4\) and \(14n+3\) are coprime; that is, their greatest common divisor is \(1\).
+[  17s] stmt_1: automation: none of 9 tactics closed the goal (7.82s)
+[  17s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  24s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✓ verified  (llm 6.8s, 0 thinking tok, lean 108ms, $0)
+[  24s] stmt_1: PROVED
+[  24s] independently re-checking 1 proof(s)…
+[  37s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.8s)
+[  37s] done: 1/1 proved
+[  37s] state → done
+
+── stmt_1 [proved] ──
+  For every natural number n, the fraction (21n + 4)/(14n + 3) is irreducible.
+  Lean:  theorem stmt_1 (n : ℕ) : Nat.Coprime (21 * n + 4) (14 * n + 3)
+  Means: For every natural number \(n\), the natural numbers \(21n+4\) and \(14n+3\) are coprime; that is, their greatest common divisor is \(1\).
+  Proof:
+    change Nat.gcd (21 * n + 4) (14 * n + 3) = 1
+    let d := Nat.gcd (21 * n + 4) (14 * n + 3)
+    have ha : d ∣ 2 * (21 * n + 4) :=
+      dvd_mul_of_dvd_right (Nat.gcd_dvd_left _ _) 2
+    have hb : d ∣ 3 * (14 * n + 3) :=
+      dvd_mul_of_dvd_right (Nat.gcd_dvd_right _ _) 3
+    have h : 3 * (14 * n + 3) - 2 * (21 * n + 4) = 1 := by
+      omega
+    have hd := Nat.dvd_sub hb ha
+    rw [h] at hd
+    exact Nat.dvd_one.mp hd
+  Independently verified (kernel re-check; axioms: propext, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℕ) : Nat.Coprime (21 * n + 4) (14 * n + 3) := by
+  change Nat.gcd (21 * n + 4) (14 * n + 3) = 1
+  let d := Nat.gcd (21 * n + 4) (14 * n + 3)
+  have ha : d ∣ 2 * (21 * n + 4) :=
+    dvd_mul_of_dvd_right (Nat.gcd_dvd_left _ _) 2
+  have hb : d ∣ 3 * (14 * n + 3) :=
+    dvd_mul_of_dvd_right (Nat.gcd_dvd_right _ _) 3
+  have h : 3 * (14 * n + 3) - 2 * (21 * n + 4) = 1 := by
+    omega
+  have hd := Nat.dvd_sub hb ha
+  rw [h] at hd
+  exact Nat.dvd_one.mp hd
+
+#harness_axioms stmt_1
+
+
+job 246klqtjh6r5c2wc: done, $0 over 4 LLM calls
+=== end 08:29:36
+=== t3-02-imo1964p1b 08:29:36
+job f2hw6unzatows6pw submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (n : ℕ) (hn : 0 < n) : ¬ (7 ∣ (2 : ℕ) ^ n + 1)
+      means: For every natural number \(n>0\), \(7\) does not divide \(2^n+1\).
+[  17s] stmt_1: automation: none of 9 tactics closed the goal (7.21s)
+[  17s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  25s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 8.1s, 0 thinking tok, lean 118ms, $0)
+[  25s] stmt_1: PROVED
+[  25s] independently re-checking 1 proof(s)…
+[  37s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.6s)
+[  37s] done: 1/1 proved
+[  37s] state → done
+
+── stmt_1 [proved] ──
+  For every positive integer n, 2^n + 1 is not divisible by 7.
+  Lean:  theorem stmt_1 (n : ℕ) (hn : 0 < n) : ¬ (7 ∣ (2 : ℕ) ^ n + 1)
+  Means: For every natural number \(n>0\), \(7\) does not divide \(2^n+1\).
+  Proof:
+    have hres (k : ℕ) :
+        2 ^ k % 7 = 1 ∨ 2 ^ k % 7 = 2 ∨ 2 ^ k % 7 = 4 := by
+      induction k with
+      | zero => decide
+      | succ k ih =>
+        rcases ih with h | h | h <;>
+          rw [pow_succ, Nat.mul_mod, h] <;> decide
+    intro hd
+    have hz := Nat.mod_eq_zero_of_dvd hd
+    rcases hres n with h | h | h <;>
+      rw [Nat.add_mod, h] at hz <;> norm_num at hz
+  Independently verified (kernel re-check; axioms: propext)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (n : ℕ) (hn : 0 < n) : ¬ (7 ∣ (2 : ℕ) ^ n + 1) := by
+  have hres (k : ℕ) :
+      2 ^ k % 7 = 1 ∨ 2 ^ k % 7 = 2 ∨ 2 ^ k % 7 = 4 := by
+    induction k with
+    | zero => decide
+    | succ k ih =>
+      rcases ih with h | h | h <;>
+        rw [pow_succ, Nat.mul_mod, h] <;> decide
+  intro hd
+  have hz := Nat.mod_eq_zero_of_dvd hd
+  rcases hres n with h | h | h <;>
+    rw [Nat.add_mod, h] at hz <;> norm_num at hz
+
+#harness_axioms stmt_1
+
+
+job f2hw6unzatows6pw: done, $0 over 4 LLM calls
+=== end 08:30:14
+=== t3-03-nesbitt 08:30:14
+job ybjvfxtdbr2ddq4c submitted (budget $0.25)
+[   0s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[  11s] stmt_1: formalized
+      theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : a / (b + c) + b / (c + a) + c / (a + b) ≥ (3 : ℝ) / 2
+      means: For all positive real numbers \(a,b,c\), the sum \(\frac{a}{b+c}+\frac{b}{c+a}+\frac{c}{a+b}\) is at least \(\frac32\).
+[  24s] stmt_1: automation: none of 9 tactics closed the goal (13.08s)
+[  24s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  34s] stmt_1: session 1 attempt 1 (fast): thinking… 203 tokens after 10s
+[  36s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✓ verified  (llm 11.8s, 0 thinking tok, lean 408ms, $0)
+[  36s] stmt_1: PROVED
+[  36s] independently re-checking 1 proof(s)…
+[  49s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13.2s)
+[  49s] done: 1/1 proved
+[  49s] state → done
+
+── stmt_1 [proved] ──
+  For all positive real numbers a, b, c: a/(b + c) + b/(c + a) + c/(a + b) >= 3/2.
+  Lean:  theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : a / (b + c) + b / (c + a) + c / (a + b) ≥ (3 : ℝ) / 2
+  Means: For all positive real numbers \(a,b,c\), the sum \(\frac{a}{b+c}+\frac{b}{c+a}+\frac{c}{a+b}\) is at least \(\frac32\).
+  Proof:
+    have hab : 0 < a + b := add_pos ha hb
+    have hbc : 0 < b + c := add_pos hb hc
+    have hca : 0 < c + a := add_pos hc ha
+    have hp : 0 < 2 * (b + c) * (c + a) * (a + b) := by positivity
+    have hidentity :
+        (a / (b + c) + b / (c + a) + c / (a + b) - (3 : ℝ) / 2) *
+            (2 * (b + c) * (c + a) * (a + b)) =
+          (a - b)^2 * (a + b) + (b - c)^2 * (b + c) + (c - a)^2 * (c + a) := by
+      field_simp [ne_of_gt hab, ne_of_gt hbc, ne_of_gt hca] <;> ring
+    have hnonneg : 0 ≤ (a - b)^2 * (a + b) + (b - c)^2 * (b + c) +
+        (c - a)^2 * (c + a) := by positivity
+    rw [← hidentity] at hnonneg
+    exact sub_nonneg.mp (nonneg_of_mul_nonneg_left hnonneg hp)
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    a / (b + c) + b / (c + a) + c / (a + b) ≥ (3 : ℝ) / 2 := by
+  have hab : 0 < a + b := add_pos ha hb
+  have hbc : 0 < b + c := add_pos hb hc
+  have hca : 0 < c + a := add_pos hc ha
+  have hp : 0 < 2 * (b + c) * (c + a) * (a + b) := by positivity
+  have hidentity :
+      (a / (b + c) + b / (c + a) + c / (a + b) - (3 : ℝ) / 2) *
+          (2 * (b + c) * (c + a) * (a + b)) =
+        (a - b)^2 * (a + b) + (b - c)^2 * (b + c) + (c - a)^2 * (c + a) := by
+    field_simp [ne_of_gt hab, ne_of_gt hbc, ne_of_gt hca] <;> ring
+  have hnonneg : 0 ≤ (a - b)^2 * (a + b) + (b - c)^2 * (b + c) +
+      (c - a)^2 * (c + a) := by positivity
+  rw [← hidentity] at hnonneg
+  exact sub_nonneg.mp (nonneg_of_mul_nonneg_left hnonneg hp)
+
+#harness_axioms stmt_1
+
+
+job ybjvfxtdbr2ddq4c: done, $0 over 4 LLM calls
+=== end 08:31:04
+=== t3-04-functional 08:31:04
+job peychagxnjf2qolr submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[  11s] stmt_1: formalized
+      theorem stmt_1 : {f : ℝ → ℝ | ∀ x : ℝ, f x + 2 * f (1 - x) = x ^ 2} = {fun x : ℝ => (x ^ 2 - 4 * x + 2) / 3}
+      means: The set of all functions \(f:\mathbb R\to\mathbb R\) satisfying \(f(x)+2f(1-x)=x^2\) for every real number \(x\) is the singleton containing the function \(x\mapsto (x^2-4x+2)/3\).
+[  19s] stmt_1: automation: none of 9 tactics closed the goal (8.1s)
+[  19s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  24s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✓ verified  (llm 4.7s, 0 thinking tok, lean 233ms, $0)
+[  24s] stmt_1: PROVED
+[  24s] independently re-checking 1 proof(s)…
+[  37s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13.1s)
+[  37s] done: 1/1 proved
+[  37s] state → done
+
+── stmt_1 [proved] ──
+  Find all functions f: ℝ → ℝ such that f(x) + 2f(1 − x) = x² for every x ∈ ℝ.
+  Lean:  theorem stmt_1 : {f : ℝ → ℝ | ∀ x : ℝ, f x + 2 * f (1 - x) = x ^ 2} = {fun x : ℝ => (x ^ 2 - 4 * x + 2) / 3}
+  Means: The set of all functions \(f:\mathbb R\to\mathbb R\) satisfying \(f(x)+2f(1-x)=x^2\) for every real number \(x\) is the singleton containing the function \(x\mapsto (x^2-4x+2)/3\).
+  Proof:
+    ext f
+    simp only [Set.mem_setOf_eq, Set.mem_singleton_iff]
+    constructor
+    · intro h
+      funext x
+      have hx := h x
+      have hy := h (1 - x)
+      have hr : 1 - (1 - x) = x := by ring
+      rw [hr] at hy
+      linarith [show (1 - x) ^ 2 = x ^ 2 - 2 * x + 1 by ring]
+    · intro h
+      subst f
+      intro x
+      dsimp
+      ring
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 :
+    {f : ℝ → ℝ | ∀ x : ℝ, f x + 2 * f (1 - x) = x ^ 2} =
+      {fun x : ℝ => (x ^ 2 - 4 * x + 2) / 3} := by
+  ext f
+  simp only [Set.mem_setOf_eq, Set.mem_singleton_iff]
+  constructor
+  · intro h
+    funext x
+    have hx := h x
+    have hy := h (1 - x)
+    have hr : 1 - (1 - x) = x := by ring
+    rw [hr] at hy
+    linarith [show (1 - x) ^ 2 = x ^ 2 - 2 * x + 1 by ring]
+  · intro h
+    subst f
+    intro x
+    dsimp
+    ring
+
+#harness_axioms stmt_1
+
+
+job peychagxnjf2qolr: done, $0 over 5 LLM calls
+=== end 08:31:42
+=== t3-05-five-integers 08:31:42
+job hhbrnzq5blsfvlq7 submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   2s] split into 1 statement(s)
+[   2s] stmt_1: formalizing (attempt 1)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (a : Fin 5 → ℤ) : ∃ i j k : Fin 5, i ≠ j ∧ i ≠ k ∧ j ≠ k ∧ (3 : ℤ) ∣ (a i + a j + a k)
+      means: For every function \(a\) from \(\{0,1,2,3,4\}\) to the integers, there exist three pairwise distinct indices \(i,j,k\) in \(\{0,1,2,3,4\}\) such that \(3\) divides \(a(i)+a(j)+a(k)\).
+[  18s] stmt_1: automation: none of 9 tactics closed the goal (8.25s)
+[  18s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  37s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 20s
+[  43s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 25s
+[  48s] stmt_1: session 4 attempt 1 (fast): thinking… 632 tokens after 30s
+[  50s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 32s
+[  52s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 33.4s, 0 thinking tok, lean 830ms, $0)
+[  52s] stmt_1: PROVED
+[  52s] independently re-checking 1 proof(s)…
+[  65s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13.2s)
+[  65s] done: 1/1 proved
+[  65s] state → done
+
+── stmt_1 [proved] ──
+  Among any five integers, there are three whose sum is divisible by 3.
+  Lean:  theorem stmt_1 (a : Fin 5 → ℤ) : ∃ i j k : Fin 5, i ≠ j ∧ i ≠ k ∧ j ≠ k ∧ (3 : ℤ) ∣ (a i + a j + a k)
+  Means: For every function \(a\) from \(\{0,1,2,3,4\}\) to the integers, there exist three pairwise distinct indices \(i,j,k\) in \(\{0,1,2,3,4\}\) such that \(3\) divides \(a(i)+a(j)+a(k)\).
+  Proof:
+    have finite_check : ∀ b c d e f : Fin 3,
+        ((b.val : ℤ) + c.val + d.val) % 3 = 0 ∨
+        ((b.val : ℤ) + c.val + e.val) % 3 = 0 ∨
+        ((b.val : ℤ) + c.val + f.val) % 3 = 0 ∨
+        ((b.val : ℤ) + d.val + e.val) % 3 = 0 ∨
+        ((b.val : ℤ) + d.val + f.val) % 3 = 0 ∨
+        ((b.val : ℤ) + e.val + f.val) % 3 = 0 ∨
+        ((c.val : ℤ) + d.val + e.val) % 3 = 0 ∨
+        ((c.val : ℤ) + d.val + f.val) % 3 = 0 ∨
+        ((c.val : ℤ) + e.val + f.val) % 3 = 0 ∨
+        ((d.val : ℤ) + e.val + f.val) % 3 = 0 := by
+      decide
+    let r (i : Fin 5) : Fin 3 := ⟨(a i % 3).toNat, by omega⟩
+    have hr (i : Fin 5) : ((r i).val : ℤ) = a i % 3 := by
+      change ((a i % 3).toNat : ℤ) = a i % 3
+      omega
+    have lift_sum (i j k : Fin 5)
+        (h : (((r i).val : ℤ) + (r j).val + (r k).val) % 3 = 0) :
+        (3 : ℤ) ∣ a i + a j + a k := by
+      rw [hr i, hr j, hr k] at h
+      rw [Int.dvd_iff_emod_eq_zero]
+      omega
+    rcases finite_check (r 0) (r 1) (r 2) (r 3) (r 4) with
+      h | h | h | h | h | h | h | h | h | h
+    · exact ⟨0, 1, 2, by decide, by decide, by decide, lift_sum 0 1 2 h⟩
+    · exact ⟨0, 1, 3, by decide, by decide, by decide, lift_sum 0 1 3 h⟩
+    · exact ⟨0, 1, 4, by decide, by decide, by decide, lift_sum 0 1 4 h⟩
+    · exact ⟨0, 2, 3, by decide, by decide, by decide, lift_sum 0 2 3 h⟩
+    · exact ⟨0, 2, 4, by decide, by decide, by decide, lift_sum 0 2 4 h⟩
+    · exact ⟨0, 3, 4, by decide, by decide, by decide, lift_sum 0 3 4 h⟩
+    · exact ⟨1, 2, 3, by decide, by decide, by decide, lift_sum 1 2 3 h⟩
+    · exact ⟨1, 2, 4, by decide, by decide, by decide, lift_sum 1 2 4 h⟩
+    · exact ⟨1, 3, 4, by decide, by decide, by decide, lift_sum 1 3 4 h⟩
+    · exact ⟨2, 3, 4, by decide, by decide, by decide, lift_sum 2 3 4 h⟩
+  Independently verified (kernel re-check; axioms: propext, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (a : Fin 5 → ℤ) :
+    ∃ i j k : Fin 5, i ≠ j ∧ i ≠ k ∧ j ≠ k ∧
+      (3 : ℤ) ∣ (a i + a j + a k) := by
+  have finite_check : ∀ b c d e f : Fin 3,
+      ((b.val : ℤ) + c.val + d.val) % 3 = 0 ∨
+      ((b.val : ℤ) + c.val + e.val) % 3 = 0 ∨
+      ((b.val : ℤ) + c.val + f.val) % 3 = 0 ∨
+      ((b.val : ℤ) + d.val + e.val) % 3 = 0 ∨
+      ((b.val : ℤ) + d.val + f.val) % 3 = 0 ∨
+      ((b.val : ℤ) + e.val + f.val) % 3 = 0 ∨
+      ((c.val : ℤ) + d.val + e.val) % 3 = 0 ∨
+      ((c.val : ℤ) + d.val + f.val) % 3 = 0 ∨
+      ((c.val : ℤ) + e.val + f.val) % 3 = 0 ∨
+      ((d.val : ℤ) + e.val + f.val) % 3 = 0 := by
+    decide
+  let r (i : Fin 5) : Fin 3 := ⟨(a i % 3).toNat, by omega⟩
+  have hr (i : Fin 5) : ((r i).val : ℤ) = a i % 3 := by
+    change ((a i % 3).toNat : ℤ) = a i % 3
+    omega
+  have lift_sum (i j k : Fin 5)
+      (h : (((r i).val : ℤ) + (r j).val + (r k).val) % 3 = 0) :
+      (3 : ℤ) ∣ a i + a j + a k := by
+    rw [hr i, hr j, hr k] at h
+    rw [Int.dvd_iff_emod_eq_zero]
+    omega
+  rcases finite_check (r 0) (r 1) (r 2) (r 3) (r 4) with
+    h | h | h | h | h | h | h | h | h | h
+  · exact ⟨0, 1, 2, by decide, by decide, by decide, lift_sum 0 1 2 h⟩
+  · exact ⟨0, 1, 3, by decide, by decide, by decide, lift_sum 0 1 3 h⟩
+  · exact ⟨0, 1, 4, by decide, by decide, by decide, lift_sum 0 1 4 h⟩
+  · exact ⟨0, 2, 3, by decide, by decide, by decide, lift_sum 0 2 3 h⟩
+  · exact ⟨0, 2, 4, by decide, by decide, by decide, lift_sum 0 2 4 h⟩
+  · exact ⟨0, 3, 4, by decide, by decide, by decide, lift_sum 0 3 4 h⟩
+  · exact ⟨1, 2, 3, by decide, by decide, by decide, lift_sum 1 2 3 h⟩
+  · exact ⟨1, 2, 4, by decide, by decide, by decide, lift_sum 1 2 4 h⟩
+  · exact ⟨1, 3, 4, by decide, by decide, by decide, lift_sum 1 3 4 h⟩
+  · exact ⟨2, 3, 4, by decide, by decide, by decide, lift_sum 2 3 4 h⟩
+
+#harness_axioms stmt_1
+
+
+job hhbrnzq5blsfvlq7: done, $0 over 4 LLM calls
+=== end 08:32:48
