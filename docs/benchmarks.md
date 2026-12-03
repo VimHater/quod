@@ -17,6 +17,28 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 - **Time** is wall-clock for the whole run, including Lean startup (≈ 5-30 s)
   and the final re-check.
 
+## Suite
+
+IMO problems take tens of minutes and dollars per run, so they are bad for
+comparing changes. `bench/problems/` holds 15 easier problems in three
+tiers, one problem per file:
+
+| Tier | Level | Problems |
+|---|---|---|
+| `t1` | warm-up, one short proof each | odd sum = n², a² + b² ≥ 2ab, 7 ∣ 8ⁿ − 1, squares mod 4, n² even ⇒ n even |
+| `t2` | AMC / textbook, a few steps or an answer to find | (a+b)(b+c)(c+a) ≥ 8abc, 30 ∣ n⁵ − n, n + 1 ∣ n² + 1 (find n), √(x+3) = x + 1 (find x), Σ 1/k² ≤ 2 − 1/n |
+| `t3` | easy olympiad | IMO 1959 P1, IMO 1964 P1(b), Nesbitt, f(x) + 2f(1 − x) = x² (find f), three of five integers sum to a multiple of 3 |
+
+Pass a problem to the client (or `cmd/prove`) directly:
+
+```sh
+scripts/client.sh prove -v --no-explain --prover 9router:cx/gpt-6.2-sol - < bench/problems/t2-03-divides-square.md
+for f in bench/problems/t1-*.md; do scripts/client.sh prove --no-explain - < "$f"; done
+```
+
+Tier 1 should be solved in the `fast` stage by any capable prover; a change
+that loses one there is a regression.
+
 ## 2026-12-01 — IMO 2026 Problem 1
 
 Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p1/problem.txt)):
