@@ -246,7 +246,7 @@ func (j *job) plan(ctx context.Context, sr *StatementResult, tgt statementTarget
 	sess := j.p.agent.NewPlanSession(pin, ost.Spec)
 	*sessionNo++
 	sn := *sessionNo
-	proved := map[string]string{} // step goal → verified proof, reused across outlines
+	proved := newStepCache() // verified step proofs, reused across outlines
 
 	for k := 1; k <= attempts; k++ {
 		if err := ctx.Err(); err != nil {
@@ -377,22 +377,24 @@ func (j *job) outlineErrors(ctx context.Context, o *lean.Outcome, ol *outline) (
 // proveSteps proves the outline's steps in parallel: automation first,
 // then one session each. proofs[i] is set for each proved step; failures
 // maps the others to why they failed.
-func (j *job) proveSteps(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput, ol *outline, proved map[string]string, sessionNo *int) (proofs map[int]string, failures map[int]string, err error) {
+func (j *job) proveSteps(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput, ol *outline, proved *stepCache, sessionNo *int) (proofs map[int]string, failures map[int]string, err error) {
 	proofs, failures = map[int]string{}, map[int]string{}
 	stage := j.p.stepStage()
 	type res struct {
 		i         int
 		body, why string
+		reused    bool
 		err       error
 	}
 	ch := make(chan res, len(ol.Steps))
 	running := 0
 	for i, st := range ol.Steps {
-		if b, ok := proved[st.Goal]; ok {
+		if b, ok := proved.byGoal[st.Goal]; ok {
 			proofs[i] = b
 			j.emit(Event{Type: EvStepDone, Stmt: sr.Index, Message: st.Name + ": unchanged, reusing its proof"})
 			continue
 		}
+		earlier := proved.byProp[st.Prop] // same statement, different context: re-check before reusing
 		running++
 		*sessionNo++
 		sn := *sessionNo
@@ -401,6 +403,15 @@ func (j *job) proveSteps(ctx context.Context, sr *StatementResult, tgt statement
 		sst := stage
 		sst.Name = "step:" + st.Name
 		go func() {
+			for _, b := range earlier {
+				if o, err := stgt.Check(ctx, b); err == nil && o != nil && o.Verdict.Verified {
+					ch <- res{i: i, body: b, reused: true}
+					return
+				} else if err != nil && ctx.Err() != nil {
+					ch <- res{i: i, err: ctx.Err()}
+					return
+				}
+			}
 			if o, err := j.automate(ctx, sr, stgt, stepAutomation, sst.Name); err != nil || o != nil {
 				if o != nil {
 					ch <- res{i: i, body: o.Attempt.Body}
@@ -434,8 +445,12 @@ func (j *job) proveSteps(ctx context.Context, sr *StatementResult, tgt statement
 			}
 		case r.body != "":
 			proofs[r.i] = r.body
-			proved[ol.Steps[r.i].Goal] = r.body
-			j.emit(Event{Type: EvStepDone, Stmt: sr.Index, Message: name + ": proved"})
+			proved.add(ol.Steps[r.i], r.body)
+			msg := name + ": proved"
+			if r.reused {
+				msg = name + ": same statement as in an earlier outline, its proof still checks"
+			}
+			j.emit(Event{Type: EvStepDone, Stmt: sr.Index, Message: msg})
 		default:
 			failures[r.i] = r.why
 			short, _, _ := strings.Cut(firstLine(r.why), ". The last attempt")
@@ -443,6 +458,38 @@ func (j *job) proveSteps(ctx context.Context, sr *StatementResult, tgt statement
 		}
 	}
 	return proofs, failures, err
+}
+
+// stepCache holds verified step proofs across the outlines of a
+// statement. A step whose goal (hypotheses and target, as Lean prints it)
+// is unchanged reuses its proof as is. A step with the same statement but a
+// different context (a revised outline usually adds or renames earlier
+// steps) gets each earlier proof re-checked in its new place first: one
+// Lean check instead of a model session.
+type stepCache struct {
+	byGoal map[string]string
+	byProp map[string][]string
+}
+
+// maxReuseTries bounds the re-checks per step.
+const maxReuseTries = 2
+
+func newStepCache() *stepCache {
+	return &stepCache{byGoal: map[string]string{}, byProp: map[string][]string{}}
+}
+
+func (c *stepCache) add(st outlineStep, body string) {
+	c.byGoal[st.Goal] = body
+	for _, b := range c.byProp[st.Prop] {
+		if b == body {
+			return
+		}
+	}
+	// Newest first; keep a few.
+	c.byProp[st.Prop] = append([]string{body}, c.byProp[st.Prop]...)
+	if len(c.byProp[st.Prop]) > maxReuseTries {
+		c.byProp[st.Prop] = c.byProp[st.Prop][:maxReuseTries]
+	}
 }
 
 // lastFeedback is the feedback of the latest attempt in the named stage.

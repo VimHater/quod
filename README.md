@@ -358,8 +358,10 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
   its sorry, the other steps still open, and re-checking the outline; its
   errors are reported against the step's own lines. Steps that fail go
   back to the outline conversation with their errors, so it can split,
-  correct or replace them; proved steps are reused unchanged when a
-  revised outline keeps them. When every step is proved, the proofs are
+  correct or replace them. A proved step is reused when a revised
+  outline keeps it: as is if its goal is unchanged, and after one Lean
+  re-check in its new place if only its context changed (same statement,
+  but steps were added or renamed before it). When every step is proved, the proofs are
   filled in and the result is checked against the original statement like
   any other proof (and re-checked independently at the end).
 

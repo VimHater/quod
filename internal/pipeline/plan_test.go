@@ -256,6 +256,38 @@ func TestOutlineRevisionReusesProvedSteps(t *testing.T) {
 	}
 }
 
+// A revised outline that keeps a step's statement but changes its context
+// (here: the step is renamed, so Lean's goal differs) re-checks the earlier
+// proof instead of starting a new session.
+func TestOutlineRevisionRechecksSameStatement(t *testing.T) {
+	c := &planChat{
+		outlines: []string{
+			"have s1 : A := by sorry\nhave s2 : B := by sorry\nexact done",
+			"have r1 : A := by sorry\nhave s3 : C := by sorry\nexact done",
+		},
+		stepAnswers: map[string][]string{"s1": {"good1"}, "s2": {"bad1", "bad2", "bad3", "bad4", "bad5", "bad6"}},
+	}
+	fk := &outlineLean{}
+	res, events := runPlan(t, c, fk, Options{PlanFirst: true, StepAttempts: 4})
+	s := res.Statements[0]
+	if s.Status != StatusProved {
+		t.Fatalf("status %s", s.Status)
+	}
+	if c.stepCalls["r1"] != 0 {
+		t.Errorf("r1 got %d model calls; want 0 (earlier proof re-checked)", c.stepCalls["r1"])
+	}
+	if !strings.Contains(s.Proof, "have r1 : A := by\n  good1") {
+		t.Errorf("proof:\n%s", s.Proof)
+	}
+	reused := false
+	for _, e := range events {
+		reused = reused || (e.Type == EvStepDone && strings.Contains(e.Message, "r1: same statement"))
+	}
+	if !reused {
+		t.Error("no re-check reuse event")
+	}
+}
+
 func TestOutlineRejected(t *testing.T) {
 	c := &planChat{outlines: []string{
 		"exact done", // no steps
