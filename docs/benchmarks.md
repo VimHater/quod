@@ -122,6 +122,24 @@ problems measure recall, not search.** To rank provers the suite needs
 problems newer than the models' training data (recent olympiads, like
 IMO 2026 above) or lesser-known ones without public formalizations.
 
+**Tier 5 (IMO 2025 Shortlist; server at 83e988f): 5/5 in 30m26s.**
+
+| Problem | Statement as formalized | Proved by | Time | LLM calls |
+|---|---|---|---|---|
+| t5-01 A1 quadratic solitaire | sequence `p : ℕ → ℤ × ℤ`, `p 0 = (a, b)`, each `p n = (-(x+y), xy)` with `(x, y) = p (n+1)` distinct nonzero ↔ `a = 1 ∧ b = -2` | fast, 3 of 4 first attempts failed | 2m14s | 7 |
+| t5-02 A2 sunshine cost | `IsLeast {max over i, j of \|a₁+…+aᵢ − aⱼ\| : a injective} 75` | **tools**, attempt 6.8 | 16m07s | 46 |
+| t5-03 N1 | `n < k < 2n`, `2^n − 1 ∣ Σ 2^aᵢ` ⇒ three distinct indices with equal `aᵢ % n` | fast, 1st attempt | 2m36s | 7 |
+| t5-04 N4 | `(∀ n, ∀ d ∣ n, ∃ e ∣ n, n ∣ d + f e) ↔ ∀ n, f n = -n` on positive integers | fast, 1st attempt | 3m00s | 7 |
+| t5-05 N5 | `IsLeast {a₂₀₂₅ : …} (3 * 2^675)` | fast, 3rd attempt | 6m29s | 12 |
+
+All formalizations were faithful and stated the official answers; all were
+accepted on their first try. Problems that were confidential until July
+2026 took longer than the classic ones (model time 45-123 s per winning
+attempt instead of 2-42 s, and A2 needed the `tools` stage), but
+GPT-6.2-sol still solved every one without reasoning tokens. Whether these
+problems are in its training data is unknown; the gap to IMO 2026 P2
+(37 min, ~460 lines) is mostly geometry.
+
 ## 2026-12-01 — IMO 2026 Problem 1
 
 Problem ([`problem.txt`](benchmarks/2026-12-01-imo2026p1/problem.txt)):
