@@ -20,7 +20,7 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 ## Suite
 
 IMO problems take tens of minutes and dollars per run, so they are bad for
-comparing changes. `bench/problems/` holds 20 problems in four tiers, one
+comparing changes. `bench/problems/` holds 25 problems in five tiers, one
 problem per file:
 
 | Tier | Level | Problems |
@@ -29,6 +29,15 @@ problem per file:
 | `t2` | AMC / textbook, a few steps or an answer to find | (a+b)(b+c)(c+a) ≥ 8abc, 30 ∣ n⁵ − n, n + 1 ∣ n² + 1 (find n), √(x+3) = x + 1 (find x), Σ 1/k² ≤ 2 − 1/n |
 | `t3` | easy olympiad | IMO 1959 P1, IMO 1964 P1(b), Nesbitt, f(x) + 2f(1 − x) = x² (find f), three of five integers sum to a multiple of 3 |
 | `t4` | harder olympiad: a key idea, several steps | IMO 1977 P6 (f(n+1) > f(f(n)) ⇒ f = id), IMO 1988 P6 (Vieta jumping), IMO 1995 P2 (inequality with abc = 1), ISL 2002 A1 (find f with f(f(x)+y) = 2x + f(f(y)−x)), IMO 2005 P4 (find n coprime to every 2ⁿ+3ⁿ+6ⁿ−1) |
+| `t5` | recent, not public before July 2026: IMO 2025 Shortlist (released after IMO 2026) | A1 quadratic solitaire (answer (a, b) = (1, −2)), A2 sunshine cost (answer 75), N1 (prove), N4 (answer f(n) = −n), N5 (answer 3·2⁶⁷⁵) |
+
+Tier 5 is the one that should rank strong provers: classic problems (tiers
+1-4) are likely in the models' training data, and most have public Lean
+proofs. Its problems are the ones of the IMO 2025 Shortlist that were not
+IMO 2025 contest problems (those were public from July 2025); the
+shortlist stayed confidential until IMO 2026. The answers are listed here,
+not in the problem files, to check formalizations against. Source:
+[IMO 2025 Shortlist](https://www.imo-official.org/assets/documents/problems/2025/IMO2025SL.pdf).
 
 Pass a problem to the client (or `cmd/prove`) directly:
 
@@ -86,7 +95,7 @@ reasoning tokens), so tier 2 does not separate strong provers either.
 | t3-04 functional equation | `{f \| ∀ x, f x + 2 f (1-x) = x^2} = {fun x => (x^2 - 4x + 2)/3}` | fast, 1st attempt | 38s | 5 |
 | t3-05 five integers | `∀ a : Fin 5 → ℤ, ∃ distinct i j k, 3 ∣ a i + a j + a k` | fast, 1st attempt | 66s | 4 |
 
-**Suite total: 15/15 in 10m19s, $0 counted.** All 15 formalizations were
+**Tiers 1-3: 15/15 in 10m19s, $0 counted.** All 15 formalizations were
 accepted on the first try and all were faithful; every proof came from the
 first attempt of a `fast` session (no reasoning), the slowest being t3-05
 (33 s of model time). For GPT-6.2-sol the suite is a regression check, not
@@ -94,6 +103,24 @@ a ranking: the gap between it (≤ 1 min each) and IMO 2026 (tens of minutes,
 P2 only in the `tools` stage) is empty. A tier between them (harder
 olympiad problems, e.g. national olympiads or IMO shortlist A1/N1 level)
 would be needed to compare strong provers.
+
+**Tier 4 (added after the first three tiers): 5/5 in 6m23s.**
+
+| Problem | Statement as formalized | Proved by | Time | LLM calls |
+|---|---|---|---|---|
+| t4-01 IMO 1977 P6 | `f : ℕ+ → ℕ+`, `∀ n, f (n+1) > f (f n)` ⇒ `∀ n, f n = n` | fast, 1st attempt | 1m15s | 5 |
+| t4-02 IMO 1988 P6 | `a, b > 0`, `ab+1 ∣ a^2+b^2` ⇒ `∃ k, (a^2+b^2)/(ab+1) = k^2` (ℤ) | fast, 1st attempt | 1m17s | 5 |
+| t4-03 IMO 1995 P2 | `abc = 1` ⇒ `Σ 1/(a^3(b+c)) ≥ 3/2` | fast, 1st attempt | 1m15s | 5 |
+| t4-04 ISL 2002 A1 | `(∀ x y, f (f x + y) = 2x + f (f y - x)) ↔ ∃ c, ∀ x, f x = x + c` | fast, 1st attempt | 1m04s | 4 |
+| t4-05 IMO 2005 P4 | `0 < m` ⇒ `(∀ n > 0, Coprime m (2^n+3^n+6^n-1)) ↔ m = 1` | fast, 2nd attempt | 1m32s | 8 |
+
+All five were again solved in the `fast` stage without reasoning (21-42 s
+of model time), with real proofs (t4-02 is a full Vieta-jumping descent).
+These are famous problems, most with published Lean proofs (Mathlib's
+`Archive`, compfiles), so the model has likely seen them: **classic
+problems measure recall, not search.** To rank provers the suite needs
+problems newer than the models' training data (recent olympiads, like
+IMO 2026 above) or lesser-known ones without public formalizations.
 
 ## 2026-12-01 — IMO 2026 Problem 1
 

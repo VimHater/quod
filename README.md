@@ -98,7 +98,7 @@ Effort maps per provider: `none` becomes `low` for Claude (thinking cannot
 be turned off) and is left to the model's default on OpenAI-compatible
 endpoints; `max` becomes `high` there.
 
-Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 20 problems in four tiers, from warm-up to olympiad, is in `bench/problems/`.
+Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 25 problems in five tiers, from warm-up to recent olympiad shortlist problems, is in `bench/problems/`.
 
 ## HTTP server
 

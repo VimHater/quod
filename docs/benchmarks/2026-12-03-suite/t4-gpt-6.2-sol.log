@@ -1,0 +1,726 @@
+=== t4-01-imo1977p6 08:43:29
+job ppyemmqgoeauufyg submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   5s] split into 1 statement(s)
+[   5s] stmt_1: formalizing (attempt 1)
+[  13s] stmt_1: formalized
+      theorem stmt_1 (f : PNat → PNat) (hf : ∀ n : PNat, f (n + 1) > f (f n)) : ∀ n : PNat, f n = n
+      means: Let \(f\) be a function from the positive integers to the positive integers. If \(f(n+1)>f(f(n))\) for every positive integer \(n\), then \(f(n)=n\) for every positive integer \(n\).
+[  19s] stmt_1: automation: none of 9 tactics closed the goal (6.24s)
+[  19s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  43s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 24s
+[  48s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 29s
+[  52s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 32s
+[  53s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 33s
+[  53s] stmt_1: session 2 attempt 1 (fast): thinking… 633 tokens after 34s
+[  55s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ tactic_failed  (llm 34.8s, 0 thinking tok, lean 428ms, $0)
+[  58s] stmt_1: session 4 attempt 1 (fast): thinking… 470 tokens after 39s
+[  62s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✓ verified  (llm 41.7s, 0 thinking tok, lean 534ms, $0)
+[  62s] stmt_1: PROVED
+[  62s] independently re-checking 1 proof(s)…
+[  75s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.9s)
+[  75s] done: 1/1 proved
+[  75s] state → done
+
+── stmt_1 [proved] ──
+  Let f be a function from the positive integers to the positive integers such that f(n + 1) > f(f(n)) for every positive integer n. Prove that f(n) = n for every positive integer n.
+  Lean:  theorem stmt_1 (f : PNat → PNat) (hf : ∀ n : PNat, f (n + 1) > f (f n)) : ∀ n : PNat, f n = n
+  Means: Let \(f\) be a function from the positive integers to the positive integers. If \(f(n+1)>f(f(n))\) for every positive integer \(n\), then \(f(n)=n\) for every positive integer \(n\).
+  Proof:
+    let p (n : ℕ) : PNat := ⟨n + 1, Nat.succ_pos n⟩
+    let g (n : ℕ) : ℕ := (f (p n) : ℕ)
+    have hgpos (n : ℕ) : 0 < g n := (f (p n)).2
+    have hp (n : ℕ) : p (n + 1) = p n + 1 := by
+      apply Subtype.ext
+      rfl
+    have hpg (n : ℕ) : p (g n - 1) = f (p n) := by
+      apply Subtype.ext
+      change g n - 1 + 1 = g n
+      have h := hgpos n
+      omega
+    have hstep (n : ℕ) : g (g n - 1) < g (n + 1) := by
+      have h := hf (p n)
+      rw [← hpg n, ← hp n] at h
+      exact h
+    have hlower : ∀ n k : ℕ, n ≤ k → n + 1 ≤ g k := by
+      intro n
+      induction n with
+      | zero =>
+          intro k _
+          exact hgpos k
+      | succ n ih =>
+          intro k hk
+          cases k with
+          | zero => omega
+          | succ k =>
+              have hnk : n ≤ k := by omega
+              have hk' := ih k hnk
+              have hi : n ≤ g k - 1 := by omega
+              have ht := ih (g k - 1) hi
+              have hs := hstep k
+              omega
+    have hdiag (n : ℕ) : n + 1 ≤ g n := hlower n n le_rfl
+    have hginc (n : ℕ) : g n < g (n + 1) := by
+      have h := hdiag (g n - 1)
+      have hpos := hgpos n
+      have hs := hstep n
+      omega
+    have hmono : Monotone g := (strictMono_nat_of_lt_succ hginc).monotone
+    have hgid (n : ℕ) : g n = n + 1 := by
+      have hlo := hdiag n
+      by_contra hne
+      have hi : n + 1 ≤ g n - 1 := by omega
+      have hle := hmono hi
+      have hlt := hstep n
+      omega
+    have hfix (n : ℕ) : f (p n) = p n := by
+      apply Subtype.ext
+      exact hgid n
+    intro n
+    have hn : p ((n : ℕ) - 1) = n := by
+      apply Subtype.ext
+      change (n : ℕ) - 1 + 1 = (n : ℕ)
+      have hpos : 0 < (n : ℕ) := n.2
+      omega
+    simpa only [hn] using hfix ((n : ℕ) - 1)
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (f : PNat → PNat)
+    (hf : ∀ n : PNat, f (n + 1) > f (f n)) :
+    ∀ n : PNat, f n = n := by
+  let p (n : ℕ) : PNat := ⟨n + 1, Nat.succ_pos n⟩
+  let g (n : ℕ) : ℕ := (f (p n) : ℕ)
+  have hgpos (n : ℕ) : 0 < g n := (f (p n)).2
+  have hp (n : ℕ) : p (n + 1) = p n + 1 := by
+    apply Subtype.ext
+    rfl
+  have hpg (n : ℕ) : p (g n - 1) = f (p n) := by
+    apply Subtype.ext
+    change g n - 1 + 1 = g n
+    have h := hgpos n
+    omega
+  have hstep (n : ℕ) : g (g n - 1) < g (n + 1) := by
+    have h := hf (p n)
+    rw [← hpg n, ← hp n] at h
+    exact h
+  have hlower : ∀ n k : ℕ, n ≤ k → n + 1 ≤ g k := by
+    intro n
+    induction n with
+    | zero =>
+        intro k _
+        exact hgpos k
+    | succ n ih =>
+        intro k hk
+        cases k with
+        | zero => omega
+        | succ k =>
+            have hnk : n ≤ k := by omega
+            have hk' := ih k hnk
+            have hi : n ≤ g k - 1 := by omega
+            have ht := ih (g k - 1) hi
+            have hs := hstep k
+            omega
+  have hdiag (n : ℕ) : n + 1 ≤ g n := hlower n n le_rfl
+  have hginc (n : ℕ) : g n < g (n + 1) := by
+    have h := hdiag (g n - 1)
+    have hpos := hgpos n
+    have hs := hstep n
+    omega
+  have hmono : Monotone g := (strictMono_nat_of_lt_succ hginc).monotone
+  have hgid (n : ℕ) : g n = n + 1 := by
+    have hlo := hdiag n
+    by_contra hne
+    have hi : n + 1 ≤ g n - 1 := by omega
+    have hle := hmono hi
+    have hlt := hstep n
+    omega
+  have hfix (n : ℕ) : f (p n) = p n := by
+    apply Subtype.ext
+    exact hgid n
+  intro n
+  have hn : p ((n : ℕ) - 1) = n := by
+    apply Subtype.ext
+    change (n : ℕ) - 1 + 1 = (n : ℕ)
+    have hpos : 0 < (n : ℕ) := n.2
+    omega
+  simpa only [hn] using hfix ((n : ℕ) - 1)
+
+#harness_axioms stmt_1
+
+
+job ppyemmqgoeauufyg: done, $0 over 5 LLM calls
+=== end 08:44:44
+=== t4-02-imo1988p6 08:44:44
+job hfnh2rl7ii77ha74 submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   4s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[  12s] stmt_1: formalized
+      theorem stmt_1 (a b : ℤ) (ha : 0 < a) (hb : 0 < b) (hdiv : (a * b + 1) ∣ (a ^ 2 + b ^ 2)) : ∃ k : ℤ, (a ^ 2 + b ^ 2) / (a * b + 1) = k ^ 2
+      means: Let \(a\) and \(b\) be positive integers. If \(ab+1\) divides \(a^2+b^2\), then there exists an integer \(k\) such that the integer quotient \((a^2+b^2)/(ab+1)\) equals \(k^2\).
+[  20s] stmt_1: automation: none of 9 tactics closed the goal (8.14s)
+[  20s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  47s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 27s
+[  49s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 29s
+[  50s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 29s
+[  52s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 32s
+[  58s] stmt_1: session 2 attempt 1 (fast): thinking… 533 tokens after 37s
+[  59s] stmt_1: session 4 attempt 1 (fast): thinking… 693 tokens after 39s
+[  60s] stmt_1: session 3 attempt 1 (fast): thinking… 726 tokens after 40s
+[  62s] stmt_1: session 1 attempt 1 (fast): thinking… 710 tokens after 42s
+[  62s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 41.3s, 0 thinking tok, lean 1027ms, $0)
+[  63s] stmt_1: PROVED
+[  63s] independently re-checking 1 proof(s)…
+[  76s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (12.8s)
+[  76s] done: 1/1 proved
+[  76s] state → done
+
+── stmt_1 [proved] ──
+  Let a and b be positive integers such that ab + 1 divides a^2 + b^2. Prove that (a^2 + b^2)/(ab + 1) is the square of an integer.
+  Lean:  theorem stmt_1 (a b : ℤ) (ha : 0 < a) (hb : 0 < b) (hdiv : (a * b + 1) ∣ (a ^ 2 + b ^ 2)) : ∃ k : ℤ, (a ^ 2 + b ^ 2) / (a * b + 1) = k ^ 2
+  Means: Let \(a\) and \(b\) be positive integers. If \(ab+1\) divides \(a^2+b^2\), then there exists an integer \(k\) such that the integer quotient \((a^2+b^2)/(ab+1)\) equals \(k^2\).
+  Proof:
+    obtain ⟨q, hq⟩ := hdiv
+    have hd : 0 < a * b + 1 := by positivity
+    have hqpos : 0 < q := by
+      by_contra! hn
+      have hm := mul_nonpos_of_nonneg_of_nonpos hd.le hn
+      have hs : 0 < a ^ 2 + b ^ 2 := by positivity
+      rw [← hq] at hm
+      exact (not_lt_of_ge hm) hs
+    have descend : ∀ (n : ℕ) (x y : ℤ), x.toNat = n → 0 ≤ x → x ≤ y →
+        x ^ 2 + y ^ 2 = q * (x * y + 1) → ∃ k : ℤ, q = k ^ 2 := by
+      intro n
+      induction n using Nat.strongRecOn
+      rename_i n ih
+      intro x y hxn hx hxy he
+      by_cases hxzero : x = 0
+      · refine ⟨y, ?_⟩
+        simpa [hxzero] using he.symm
+      have hxpos : 0 < x := by omega
+      let r : ℤ := q * x - y
+      have hre : x ^ 2 + r ^ 2 = q * (r * x + 1) := by
+        apply sub_eq_zero.mp
+        calc
+          x ^ 2 + r ^ 2 - q * (r * x + 1) =
+              x ^ 2 + y ^ 2 - q * (x * y + 1) := by
+                dsimp [r]
+                ring
+          _ = 0 := sub_eq_zero.mpr he
+      have hr : 0 ≤ r := by
+        by_contra! hn
+        have hn' : r ≤ -1 := by omega
+        have hm : r * x ≤ -x := by
+          simpa using mul_le_mul_of_nonneg_right hn' hx
+        have hz : r * x + 1 ≤ 0 := by omega
+        have hright := mul_nonpos_of_nonneg_of_nonpos hqpos.le hz
+        have hleft : 0 < x ^ 2 + r ^ 2 := by positivity
+        rw [hre] at hleft
+        exact (not_lt_of_ge hright) hleft
+      have hprod : r * y = x ^ 2 - q := by
+        dsimp [r]
+        nlinarith only [he]
+      have hrlt : r < x := by
+        by_contra! hle
+        have hy : 0 ≤ y := hx.trans hxy
+        have hm₁ := mul_le_mul_of_nonneg_right hle hy
+        have hm₂ := mul_le_mul_of_nonneg_left hxy hx
+        nlinarith only [hm₁, hm₂, hprod, hqpos]
+      have hsmall : r.toNat < n := by omega
+      exact ih r.toNat hsmall r x rfl hr hrlt.le (by
+        simpa [add_comm] using hre)
+    have hsq : ∃ k : ℤ, q = k ^ 2 := by
+      rcases le_total a b with hab | hba
+      · exact descend a.toNat a b rfl ha.le hab (by simpa [mul_comm] using hq)
+      · exact descend b.toNat b a rfl hb.le hba (by simpa [add_comm, mul_comm] using hq)
+    obtain ⟨k, hk⟩ := hsq
+    refine ⟨k, ?_⟩
+    rw [← hk, hq]
+    first
+    | exact Int.mul_ediv_cancel_left _ (ne_of_gt hd)
+    | exact Int.mul_ediv_cancel_left _ hd
+    | rw [mul_comm]
+      exact Int.mul_ediv_cancel _ (ne_of_gt hd)
+    | simp [ne_of_gt hd]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (a b : ℤ) (ha : 0 < a) (hb : 0 < b)
+    (hdiv : (a * b + 1) ∣ (a ^ 2 + b ^ 2)) :
+    ∃ k : ℤ, (a ^ 2 + b ^ 2) / (a * b + 1) = k ^ 2 := by
+  obtain ⟨q, hq⟩ := hdiv
+  have hd : 0 < a * b + 1 := by positivity
+  have hqpos : 0 < q := by
+    by_contra! hn
+    have hm := mul_nonpos_of_nonneg_of_nonpos hd.le hn
+    have hs : 0 < a ^ 2 + b ^ 2 := by positivity
+    rw [← hq] at hm
+    exact (not_lt_of_ge hm) hs
+  have descend : ∀ (n : ℕ) (x y : ℤ), x.toNat = n → 0 ≤ x → x ≤ y →
+      x ^ 2 + y ^ 2 = q * (x * y + 1) → ∃ k : ℤ, q = k ^ 2 := by
+    intro n
+    induction n using Nat.strongRecOn
+    rename_i n ih
+    intro x y hxn hx hxy he
+    by_cases hxzero : x = 0
+    · refine ⟨y, ?_⟩
+      simpa [hxzero] using he.symm
+    have hxpos : 0 < x := by omega
+    let r : ℤ := q * x - y
+    have hre : x ^ 2 + r ^ 2 = q * (r * x + 1) := by
+      apply sub_eq_zero.mp
+      calc
+        x ^ 2 + r ^ 2 - q * (r * x + 1) =
+            x ^ 2 + y ^ 2 - q * (x * y + 1) := by
+              dsimp [r]
+              ring
+        _ = 0 := sub_eq_zero.mpr he
+    have hr : 0 ≤ r := by
+      by_contra! hn
+      have hn' : r ≤ -1 := by omega
+      have hm : r * x ≤ -x := by
+        simpa using mul_le_mul_of_nonneg_right hn' hx
+      have hz : r * x + 1 ≤ 0 := by omega
+      have hright := mul_nonpos_of_nonneg_of_nonpos hqpos.le hz
+      have hleft : 0 < x ^ 2 + r ^ 2 := by positivity
+      rw [hre] at hleft
+      exact (not_lt_of_ge hright) hleft
+    have hprod : r * y = x ^ 2 - q := by
+      dsimp [r]
+      nlinarith only [he]
+    have hrlt : r < x := by
+      by_contra! hle
+      have hy : 0 ≤ y := hx.trans hxy
+      have hm₁ := mul_le_mul_of_nonneg_right hle hy
+      have hm₂ := mul_le_mul_of_nonneg_left hxy hx
+      nlinarith only [hm₁, hm₂, hprod, hqpos]
+    have hsmall : r.toNat < n := by omega
+    exact ih r.toNat hsmall r x rfl hr hrlt.le (by
+      simpa [add_comm] using hre)
+  have hsq : ∃ k : ℤ, q = k ^ 2 := by
+    rcases le_total a b with hab | hba
+    · exact descend a.toNat a b rfl ha.le hab (by simpa [mul_comm] using hq)
+    · exact descend b.toNat b a rfl hb.le hba (by simpa [add_comm, mul_comm] using hq)
+  obtain ⟨k, hk⟩ := hsq
+  refine ⟨k, ?_⟩
+  rw [← hk, hq]
+  first
+  | exact Int.mul_ediv_cancel_left _ (ne_of_gt hd)
+  | exact Int.mul_ediv_cancel_left _ hd
+  | rw [mul_comm]
+    exact Int.mul_ediv_cancel _ (ne_of_gt hd)
+  | simp [ne_of_gt hd]
+
+#harness_axioms stmt_1
+
+
+job hfnh2rl7ii77ha74: done, $0 over 5 LLM calls
+=== end 08:46:01
+=== t4-03-imo1995p2 08:46:01
+job cs2yf33lk6f74nsq submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   4s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[  11s] stmt_1: formalized
+      theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) (habc : a * b * c = 1) : 1 / (a ^ 3 * (b + c)) + 1 / (b ^ 3 * (c + a)) + 1 / (c ^ 3 * (a + b)) ≥ (3 : ℝ) / 2
+      means: For positive real numbers \(a,b,c\) satisfying \(abc=1\), the sum \[ \frac{1}{a^3(b+c)}+\frac{1}{b^3(c+a)}+\frac{1}{c^3(a+b)} \] is at least \(\frac32\).
+[  27s] stmt_1: automation: none of 9 tactics closed the goal (15.96s)
+[  27s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  45s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 18s
+[  47s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 20s
+[  50s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 23s
+[  52s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 25s
+[  56s] stmt_1: session 3 attempt 1 (fast): thinking… 651 tokens after 28s
+[  57s] stmt_1: session 1 attempt 1 (fast): thinking… 670 tokens after 30s
+[  60s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✓ verified  (llm 31.7s, 0 thinking tok, lean 1181ms, $0)
+[  60s] stmt_1: PROVED
+[  60s] independently re-checking 1 proof(s)…
+[  74s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (14s)
+[  74s] done: 1/1 proved
+[  74s] state → done
+
+── stmt_1 [proved] ──
+  Let a, b, c be positive real numbers with abc = 1. Prove that 1/(a^3 (b + c)) + 1/(b^3 (c + a)) + 1/(c^3 (a + b)) >= 3/2.
+  Lean:  theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) (habc : a * b * c = 1) : 1 / (a ^ 3 * (b + c)) + 1 / (b ^ 3 * (c + a)) + 1 / (c ^ 3 * (a + b)) ≥ (3 : ℝ) / 2
+  Means: For positive real numbers \(a,b,c\) satisfying \(abc=1\), the sum \[ \frac{1}{a^3(b+c)}+\frac{1}{b^3(c+a)}+\frac{1}{c^3(a+b)} \] is at least \(\frac32\).
+  Proof:
+    have term_bound (x y z : ℝ) (hx : 0 < x) (hy : 0 < y) (hz : 0 < z)
+        (h : x * y * z = 1) :
+        y * z - x * (y + z) / 4 ≤ 1 / (x ^ 3 * (y + z)) := by
+      apply (le_div_iff₀ (show 0 < x ^ 3 * (y + z) by positivity)).2
+      have he : (y * z) * (x ^ 3 * (y + z)) = x ^ 2 * (y + z) := by
+        calc
+          _ = (x * y * z) * (x ^ 2 * (y + z)) := by ring
+          _ = _ := by rw [h, one_mul]
+      nlinarith only [he, sq_nonneg (x ^ 2 * (y + z) - 2)]
+    have amgm (x y z : ℝ) (hx : 0 < x) (hy : 0 < y) (hz : 0 < z)
+        (h : x * y * z = 1) : 3 ≤ x + y + z := by
+      let t := Real.sqrt x * Real.sqrt y
+      have ht : 0 ≤ t := mul_nonneg (Real.sqrt_nonneg x) (Real.sqrt_nonneg y)
+      have hpair : 2 * t ≤ x + y := by
+        dsimp [t]
+        nlinarith only [sq_nonneg (Real.sqrt x - Real.sqrt y),
+          Real.sq_sqrt hx.le, Real.sq_sqrt hy.le]
+      have ht2 : t ^ 2 * z = 1 := by
+        dsimp [t]
+        rw [mul_pow, Real.sq_sqrt hx.le, Real.sq_sqrt hy.le, h]
+      have ht3 : t ^ 3 * z = t := by
+        calc
+          _ = t * (t ^ 2 * z) := by ring
+          _ = t := by rw [ht2, mul_one]
+      have hp : 0 ≤ z * (t - 1) ^ 2 * (2 * t + 1) := by positivity
+      have hlast : 3 ≤ 2 * t + z := by
+        nlinarith only [hp, ht2, ht3]
+      linarith only [hpair, hlast]
+    have hbca : b * c * a = 1 := by
+      calc
+        b * c * a = a * b * c := by ring
+        _ = 1 := habc
+    have hcab : c * a * b = 1 := by
+      calc
+        c * a * b = a * b * c := by ring
+        _ = 1 := habc
+    have hprod : (a * b) * (b * c) * (c * a) = 1 := by
+      calc
+        _ = (a * b * c) ^ 2 := by ring
+        _ = 1 := by rw [habc, one_pow]
+    have hsum := amgm (a * b) (b * c) (c * a)
+      (mul_pos ha hb) (mul_pos hb hc) (mul_pos hc ha) hprod
+    have h₁ := term_bound a b c ha hb hc habc
+    have h₂ := term_bound b c a hb hc ha hbca
+    have h₃ := term_bound c a b hc ha hb hcab
+    nlinarith only [hsum, h₁, h₂, h₃]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c)
+    (habc : a * b * c = 1) :
+    1 / (a ^ 3 * (b + c)) + 1 / (b ^ 3 * (c + a)) + 1 / (c ^ 3 * (a + b)) ≥
+      (3 : ℝ) / 2 := by
+  have term_bound (x y z : ℝ) (hx : 0 < x) (hy : 0 < y) (hz : 0 < z)
+      (h : x * y * z = 1) :
+      y * z - x * (y + z) / 4 ≤ 1 / (x ^ 3 * (y + z)) := by
+    apply (le_div_iff₀ (show 0 < x ^ 3 * (y + z) by positivity)).2
+    have he : (y * z) * (x ^ 3 * (y + z)) = x ^ 2 * (y + z) := by
+      calc
+        _ = (x * y * z) * (x ^ 2 * (y + z)) := by ring
+        _ = _ := by rw [h, one_mul]
+    nlinarith only [he, sq_nonneg (x ^ 2 * (y + z) - 2)]
+  have amgm (x y z : ℝ) (hx : 0 < x) (hy : 0 < y) (hz : 0 < z)
+      (h : x * y * z = 1) : 3 ≤ x + y + z := by
+    let t := Real.sqrt x * Real.sqrt y
+    have ht : 0 ≤ t := mul_nonneg (Real.sqrt_nonneg x) (Real.sqrt_nonneg y)
+    have hpair : 2 * t ≤ x + y := by
+      dsimp [t]
+      nlinarith only [sq_nonneg (Real.sqrt x - Real.sqrt y),
+        Real.sq_sqrt hx.le, Real.sq_sqrt hy.le]
+    have ht2 : t ^ 2 * z = 1 := by
+      dsimp [t]
+      rw [mul_pow, Real.sq_sqrt hx.le, Real.sq_sqrt hy.le, h]
+    have ht3 : t ^ 3 * z = t := by
+      calc
+        _ = t * (t ^ 2 * z) := by ring
+        _ = t := by rw [ht2, mul_one]
+    have hp : 0 ≤ z * (t - 1) ^ 2 * (2 * t + 1) := by positivity
+    have hlast : 3 ≤ 2 * t + z := by
+      nlinarith only [hp, ht2, ht3]
+    linarith only [hpair, hlast]
+  have hbca : b * c * a = 1 := by
+    calc
+      b * c * a = a * b * c := by ring
+      _ = 1 := habc
+  have hcab : c * a * b = 1 := by
+    calc
+      c * a * b = a * b * c := by ring
+      _ = 1 := habc
+  have hprod : (a * b) * (b * c) * (c * a) = 1 := by
+    calc
+      _ = (a * b * c) ^ 2 := by ring
+      _ = 1 := by rw [habc, one_pow]
+  have hsum := amgm (a * b) (b * c) (c * a)
+    (mul_pos ha hb) (mul_pos hb hc) (mul_pos hc ha) hprod
+  have h₁ := term_bound a b c ha hb hc habc
+  have h₂ := term_bound b c a hb hc ha hbca
+  have h₃ := term_bound c a b hc ha hb hcab
+  nlinarith only [hsum, h₁, h₂, h₃]
+
+#harness_axioms stmt_1
+
+
+job cs2yf33lk6f74nsq: done, $0 over 5 LLM calls
+=== end 08:47:16
+=== t4-04-isl2002a1 08:47:16
+job sezsewge2hy33rox submitted (budget $0.25)
+[   1s] state → queued
+[   1s] state → running
+[   3s] split into 1 statement(s)
+[   3s] stmt_1: formalizing (attempt 1)
+[  19s] stmt_1: formalized
+      theorem stmt_1 (f : ℝ → ℝ) : (∀ x y : ℝ, f (f x + y) = 2 * x + f (f y - x)) ↔ ∃ c : ℝ, ∀ x : ℝ, f x = x + c
+      means: For a function \(f:\mathbb R\to\mathbb R\), the identity \(f(f(x)+y)=2x+f(f(y)-x)\) holds for all real numbers \(x\) and \(y\) if and only if there exists a real number \(c\) such that \(f(x)=x+c\) for every real number \(x\).
+[  27s] stmt_1: automation: none of 9 tactics closed the goal (7.43s)
+[  27s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  46s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 20s
+[  51s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✓ verified  (llm 23.8s, 0 thinking tok, lean 307ms, $0)
+[  51s] stmt_1: PROVED
+[  51s] independently re-checking 1 proof(s)…
+[  64s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13s)
+[  64s] done: 1/1 proved
+[  64s] state → done
+
+── stmt_1 [proved] ──
+  Find all functions f from the reals to the reals such that f(f(x) + y) = 2x + f(f(y) - x) for all real numbers x and y.
+  Lean:  theorem stmt_1 (f : ℝ → ℝ) : (∀ x y : ℝ, f (f x + y) = 2 * x + f (f y - x)) ↔ ∃ c : ℝ, ∀ x : ℝ, f x = x + c
+  Means: For a function \(f:\mathbb R\to\mathbb R\), the identity \(f(f(x)+y)=2x+f(f(y)-x)\) holds for all real numbers \(x\) and \(y\) if and only if there exists a real number \(c\) such that \(f(x)=x+c\) for every real number \(x\).
+  Proof:
+    constructor
+    · intro h
+      have hsurj : Function.Surjective f := by
+        intro z
+        let x : ℝ := (f 0 - z) / 2
+        refine ⟨f (-f x) - x, ?_⟩
+        have hx := h x (-f x)
+        rw [add_neg_cancel] at hx
+        dsimp [x] at hx ⊢
+        linarith only [hx]
+      have hinj : Function.Injective f := by
+        intro a b hab
+        obtain ⟨y, hy⟩ := hsurj (a + b)
+        have ha := h a y
+        have hb := h b y
+        rw [hab, hy, show a + b - a = b by ring] at ha
+        rw [hy, show a + b - b = a by ring] at hb
+        linarith only [ha, hb, hab]
+      refine ⟨f 0, ?_⟩
+      intro x
+      have hx : f (f 0 + x) = f (f x) := by
+        simpa using h 0 x
+      rw [← hinj hx, add_comm]
+    · rintro ⟨c, hc⟩ x y
+      simp only [hc]
+      ring
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (f : ℝ → ℝ) :
+    (∀ x y : ℝ, f (f x + y) = 2 * x + f (f y - x)) ↔
+      ∃ c : ℝ, ∀ x : ℝ, f x = x + c := by
+  constructor
+  · intro h
+    have hsurj : Function.Surjective f := by
+      intro z
+      let x : ℝ := (f 0 - z) / 2
+      refine ⟨f (-f x) - x, ?_⟩
+      have hx := h x (-f x)
+      rw [add_neg_cancel] at hx
+      dsimp [x] at hx ⊢
+      linarith only [hx]
+    have hinj : Function.Injective f := by
+      intro a b hab
+      obtain ⟨y, hy⟩ := hsurj (a + b)
+      have ha := h a y
+      have hb := h b y
+      rw [hab, hy, show a + b - a = b by ring] at ha
+      rw [hy, show a + b - b = a by ring] at hb
+      linarith only [ha, hb, hab]
+    refine ⟨f 0, ?_⟩
+    intro x
+    have hx : f (f 0 + x) = f (f x) := by
+      simpa using h 0 x
+    rw [← hinj hx, add_comm]
+  · rintro ⟨c, hc⟩ x y
+    simp only [hc]
+    ring
+
+#harness_axioms stmt_1
+
+
+job sezsewge2hy33rox: done, $0 over 4 LLM calls
+=== end 08:48:20
+=== t4-05-imo2005p4 08:48:20
+job buvxvthm74kccsys submitted (budget $0.25)
+[   2s] state → queued
+[   2s] state → running
+[   4s] split into 1 statement(s)
+[   4s] stmt_1: formalizing (attempt 1)
+[  15s] stmt_1: formalized
+      theorem stmt_1 (m : ℕ) (hm : 0 < m) : (∀ n : ℕ, 0 < n → Nat.Coprime m (2 ^ n + 3 ^ n + 6 ^ n - 1)) ↔ m = 1
+      means: For a positive natural number \(m\), the condition that \(m\) is coprime to \(2^n+3^n+6^n-1\) for every positive natural number \(n\) is equivalent to \(m=1\). The subtraction is in the natural numbers.
+[  23s] stmt_1: automation: none of 9 tactics closed the goal (7.7s)
+[  23s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 4 session(s) × 3 attempt(s)
+[  38s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 15s
+[  45s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 22s
+[  47s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 25s
+[  48s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 25s
+[  49s] stmt_1: session 4 attempt 1 (fast): thinking… 541 tokens after 26s
+[  55s] stmt_1: session 2 attempt 1 (fast): thinking… 585 tokens after 32s
+[  56s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✗ tactic_failed  (llm 32.3s, 0 thinking tok, lean 966ms, $0)
+[  58s] stmt_1: session 1 attempt 1 (fast): thinking… 652 tokens after 35s
+[  58s] stmt_1: session 3 attempt 1 (fast): thinking… 600 tokens after 35s
+[  61s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ tactic_failed  (llm 37.4s, 0 thinking tok, lean 786ms, $0)
+[  62s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✗ tactic_failed, tactic_failed, tactic_failed  (llm 38.4s, 0 thinking tok, lean 764ms, $0)
+[  65s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ tactic_failed  (llm 41.4s, 0 thinking tok, lean 1098ms, $0)
+[  66s] stmt_1: session 4 attempt 2 (fast): thinking… 359 tokens after 10s
+[  71s] stmt_1: session 2 attempt 2 (fast): thinking… 396 tokens after 10s
+[  72s] stmt_1: session 3 attempt 2 (fast): thinking… 223 tokens after 10s
+[  75s] stmt_1: session 1 attempt 2 (fast): thinking… 389 tokens after 10s
+[  76s] stmt_1: session 4 attempt 2 (fast): thinking… 842 tokens after 20s
+[  78s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.2 ✓ verified  (llm 20.9s, 0 thinking tok, lean 911ms, $0)
+[  79s] stmt_1: PROVED
+[  79s] independently re-checking 1 proof(s)…
+[  91s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (13.4s)
+[  91s] done: 1/1 proved
+[  91s] state → done
+
+── stmt_1 [proved] ──
+  Let a_n = 2^n + 3^n + 6^n - 1 for n = 1, 2, 3, .... Determine all positive integers that are relatively prime to every term a_n.
+  Lean:  theorem stmt_1 (m : ℕ) (hm : 0 < m) : (∀ n : ℕ, 0 < n → Nat.Coprime m (2 ^ n + 3 ^ n + 6 ^ n - 1)) ↔ m = 1
+  Means: For a positive natural number \(m\), the condition that \(m\) is coprime to \(2^n+3^n+6^n-1\) for every positive natural number \(n\) is equivalent to \(m=1\). The subtraction is in the natural numbers.
+  Proof:
+    constructor
+    · intro h
+      by_contra hm₁
+      obtain ⟨p, hp, hpm⟩ := Nat.exists_prime_and_dvd hm₁
+      have hd : ∃ n : ℕ, 0 < n ∧ p ∣ 2 ^ n + 3 ^ n + 6 ^ n - 1 := by
+        by_cases hp₂ : p = 2
+        · subst p
+          exact ⟨1, by decide, by decide⟩
+        by_cases hp₃ : p = 3
+        · subst p
+          exact ⟨2, by decide, by decide⟩
+        have hpmin := hp.two_le
+        have hpbig : 3 < p := by omega
+        let n := p - 2
+        have hn : 0 < n := by dsimp [n]; omega
+        have hs : n + 1 = p - 1 := by dsimp [n]; omega
+        letI : Fact p.Prime := ⟨hp⟩
+        have h₂ : (2 : ZMod p) ≠ 0 := by
+          intro hz
+          have hd₂ : p ∣ (2 : ℕ) :=
+            (ZMod.natCast_eq_zero_iff 2 p).mp (by simpa using hz)
+          have := Nat.le_of_dvd (by decide : 0 < (2 : ℕ)) hd₂
+          omega
+        have h₃ : (3 : ZMod p) ≠ 0 := by
+          intro hz
+          have hd₃ : p ∣ (3 : ℕ) :=
+            (ZMod.natCast_eq_zero_iff 3 p).mp (by simpa using hz)
+          have := Nat.le_of_dvd (by decide : 0 < (3 : ℕ)) hd₃
+          omega
+        have h₆ : (6 : ZMod p) ≠ 0 := by
+          have he : (6 : ZMod p) = 2 * 3 := by ring
+          rw [he]
+          exact mul_ne_zero h₂ h₃
+        have hf (a : ZMod p) (ha : a ≠ 0) : a ^ n * a = 1 := by
+          rw [← pow_succ, hs]
+          first
+          | apply ZMod.pow_card_sub_one_eq_one <;> assumption
+          | simpa only [ZMod.card] using FiniteField.pow_card_sub_one_eq_one a ha
+        have hz : (2 : ZMod p) ^ n + 3 ^ n + 6 ^ n - 1 = 0 := by
+          have he : (6 : ZMod p) * (2 ^ n + 3 ^ n + 6 ^ n - 1) = 0 := by
+            calc
+              _ = 3 * ((2 : ZMod p) ^ n * 2) +
+                  2 * ((3 : ZMod p) ^ n * 3) + (6 : ZMod p) ^ n * 6 - 6 := by ring
+              _ = 0 := by rw [hf 2 h₂, hf 3 h₃, hf 6 h₆]; ring
+          exact (mul_eq_zero.mp he).resolve_left h₆
+        refine ⟨n, hn, (ZMod.natCast_eq_zero_iff _ _).mp ?_⟩
+        have hle : 1 ≤ (2 : ℕ) ^ n + 3 ^ n + 6 ^ n := by
+          change 0 < (2 : ℕ) ^ n + 3 ^ n + 6 ^ n
+          positivity
+        rw [Nat.cast_sub hle]
+        push_cast
+        exact hz
+      obtain ⟨n, hn, hpn⟩ := hd
+      have hg : Nat.gcd m (2 ^ n + 3 ^ n + 6 ^ n - 1) = 1 := h n hn
+      have hpone : p ∣ 1 := hg ▸ Nat.dvd_gcd hpm hpn
+      exact hp.ne_one (Nat.dvd_one.mp hpone)
+    · rintro rfl n hn
+      simp
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (m : ℕ) (hm : 0 < m) :
+    (∀ n : ℕ, 0 < n → Nat.Coprime m (2 ^ n + 3 ^ n + 6 ^ n - 1)) ↔
+      m = 1 := by
+  constructor
+  · intro h
+    by_contra hm₁
+    obtain ⟨p, hp, hpm⟩ := Nat.exists_prime_and_dvd hm₁
+    have hd : ∃ n : ℕ, 0 < n ∧ p ∣ 2 ^ n + 3 ^ n + 6 ^ n - 1 := by
+      by_cases hp₂ : p = 2
+      · subst p
+        exact ⟨1, by decide, by decide⟩
+      by_cases hp₃ : p = 3
+      · subst p
+        exact ⟨2, by decide, by decide⟩
+      have hpmin := hp.two_le
+      have hpbig : 3 < p := by omega
+      let n := p - 2
+      have hn : 0 < n := by dsimp [n]; omega
+      have hs : n + 1 = p - 1 := by dsimp [n]; omega
+      letI : Fact p.Prime := ⟨hp⟩
+      have h₂ : (2 : ZMod p) ≠ 0 := by
+        intro hz
+        have hd₂ : p ∣ (2 : ℕ) :=
+          (ZMod.natCast_eq_zero_iff 2 p).mp (by simpa using hz)
+        have := Nat.le_of_dvd (by decide : 0 < (2 : ℕ)) hd₂
+        omega
+      have h₃ : (3 : ZMod p) ≠ 0 := by
+        intro hz
+        have hd₃ : p ∣ (3 : ℕ) :=
+          (ZMod.natCast_eq_zero_iff 3 p).mp (by simpa using hz)
+        have := Nat.le_of_dvd (by decide : 0 < (3 : ℕ)) hd₃
+        omega
+      have h₆ : (6 : ZMod p) ≠ 0 := by
+        have he : (6 : ZMod p) = 2 * 3 := by ring
+        rw [he]
+        exact mul_ne_zero h₂ h₃
+      have hf (a : ZMod p) (ha : a ≠ 0) : a ^ n * a = 1 := by
+        rw [← pow_succ, hs]
+        first
+        | apply ZMod.pow_card_sub_one_eq_one <;> assumption
+        | simpa only [ZMod.card] using FiniteField.pow_card_sub_one_eq_one a ha
+      have hz : (2 : ZMod p) ^ n + 3 ^ n + 6 ^ n - 1 = 0 := by
+        have he : (6 : ZMod p) * (2 ^ n + 3 ^ n + 6 ^ n - 1) = 0 := by
+          calc
+            _ = 3 * ((2 : ZMod p) ^ n * 2) +
+                2 * ((3 : ZMod p) ^ n * 3) + (6 : ZMod p) ^ n * 6 - 6 := by ring
+            _ = 0 := by rw [hf 2 h₂, hf 3 h₃, hf 6 h₆]; ring
+        exact (mul_eq_zero.mp he).resolve_left h₆
+      refine ⟨n, hn, (ZMod.natCast_eq_zero_iff _ _).mp ?_⟩
+      have hle : 1 ≤ (2 : ℕ) ^ n + 3 ^ n + 6 ^ n := by
+        change 0 < (2 : ℕ) ^ n + 3 ^ n + 6 ^ n
+        positivity
+      rw [Nat.cast_sub hle]
+      push_cast
+      exact hz
+    obtain ⟨n, hn, hpn⟩ := hd
+    have hg : Nat.gcd m (2 ^ n + 3 ^ n + 6 ^ n - 1) = 1 := h n hn
+    have hpone : p ∣ 1 := hg ▸ Nat.dvd_gcd hpm hpn
+    exact hp.ne_one (Nat.dvd_one.mp hpone)
+  · rintro rfl n hn
+    simp
+
+#harness_axioms stmt_1
+
+
+job buvxvthm74kccsys: done, $0 over 8 LLM calls
+=== end 08:49:52
