@@ -603,7 +603,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			back = "(back-translation unavailable: " + err.Error() + ")"
 		}
 		j.mu.Lock()
-		sr.Signature, sr.FormalizationNotes, sr.BackTranslation = f.Signature, f.Notes, back
+		sr.Signature, sr.FormalizationNotes, sr.BackTranslation, sr.Answer = f.Signature, f.Notes, back, f.Answer
 		j.mu.Unlock()
 		j.emit(Event{Type: EvFormalized, Stmt: sr.Index, Statement: j.copyOf(sr)})
 

@@ -261,6 +261,7 @@ print_result() { # $1 = job id
       "\($B)── \(.name) [\(if .status == "proved" then $G else $X end)\(.status)\($R)\($B)] ──\($R)",
       "  \(.text | one)",
       (if .signature then "  Lean:  theorem \(.name) \(.signature | one)\n  Means: \(.back_translation // "" | one)" else empty end),
+      (if (.answer // "") != "" then "  Answer: \(.answer | one)" + (if .status == "proved" then " (proved)" else " (not proved)" end) else empty end),
       (if .proof then "  Proof:\n\(.proof | ind)" else empty end),
       (if .verification.ok then "  Independently verified (kernel re-check; axioms: \(.verification.axioms | join(", ")))" else empty end),
       (if .explanation then "  Explanation:\n\(.explanation | ind)" else empty end),

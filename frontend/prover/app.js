@@ -82,7 +82,7 @@ function remember(id, fields) {
 function compactJob(job, splitText) {
   const statements = (job.statements || []).map((s) => ({
     index: s.index, name: s.name, text: s.text, signature: s.signature, back_translation: s.back_translation,
-    formalization_notes: s.formalization_notes, status: s.status, proof: s.proof, explanation: s.explanation,
+    formalization_notes: s.formalization_notes, answer: s.answer, status: s.status, proof: s.proof, explanation: s.explanation,
     error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
     attempts: { length: (s.attempts || []).length },
   }));
@@ -477,11 +477,12 @@ function card(x, idx) {
     text: el("p", { class: "text", hidden: true }),
     sig: el("pre", { class: "wrap", hidden: true }),
     means: el("p", { class: "means math", hidden: true }),
+    answer: el("div", { class: "answer", hidden: true }),
     extra: el("div", { class: "reply-body" }),
   };
   c.root = el("article", { class: "card stmt" },
     el("div", { class: "stmt-head" }, el("strong", {}, `stmt_${idx}`), c.badge, c.activity),
-    c.text, c.sig, c.means, c.extra);
+    c.text, c.answer, c.sig, c.means, c.extra);
   // keep cards in statement order
   const after = [...x.stmts.keys()].filter((k) => k > idx).sort((a, b) => a - b)[0];
   if (after != null) x.cards.insertBefore(c.root, x.stmts.get(after).root); else x.cards.append(c.root);
@@ -501,6 +502,13 @@ function fillStatement(c, s) {
   if (s.text) { c.text.textContent = oneLine(s.text); c.text.hidden = false; }
   if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
   if (s.back_translation) { richText(c.means, "**Means:** " + s.back_translation); c.means.hidden = false; }
+  if (s.answer) {
+    // The theorem states the answer, so it is checked exactly when the proof is.
+    const state = s.status === "proved" ? ["ok", "✓ proved"] : ["failed", "rejected", "canceled", "unverified"].includes(s.status) ? ["bad", "not proved"] : ["", "to be proved"];
+    c.answer.replaceChildren(el("span", { class: "answer-label" }, "Answer"), richText(el("span", { class: "answer-value" }), s.answer),
+      el("span", { class: "answer-state " + state[0] }, state[1]));
+    c.answer.hidden = false;
+  }
 }
 
 async function onEvent(x, ev) {
@@ -528,7 +536,12 @@ async function onEvent(x, ev) {
         } catch {}
       }
       break;
-    case "proved": setBadge(c, "proved"); c.activity.textContent = ""; break;
+    case "proved": {
+      setBadge(c, "proved"); c.activity.textContent = "";
+      const st = c.answer.querySelector(".answer-state");
+      if (st) { st.className = "answer-state ok"; st.textContent = "✓ proved"; }
+      break;
+    }
     case "failed": setBadge(c, "failed"); showError(c, ev.statement?.error); break;
     case "rejected": setBadge(c, "rejected"); showError(c, ev.message); break;
     case "error": if (c) showError(c, ev.message); else { x.status.textContent = ev.message; x.status.className = "reply-status bad"; } break;

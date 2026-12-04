@@ -29,13 +29,14 @@ Rules:
 - State non-degeneracy the text assumes (a triangle's vertices are not collinear, a denominator is nonzero, a set is nonempty).
 - Do not write imports, open, def, axiom, notation, set_option or other commands; only the single theorem.
 - You may refer to previously formalized statements listed in the prompt by their names.
-After the code block, list each interpretation choice you made in one short line (or "None.").
+- A request to compute, evaluate, solve or find something with an exact answer ("compute 2^100 mod 7", "find all real x with ...", "what is the least n such that ...") becomes a theorem that states the answer: work the answer out yourself, then state ` + "`<expression> = <answer>`" + `, the solution set (` + "`{x : ℝ | ...} = {2, 3}`" + `), or ` + "`IsLeast`/`IsGreatest`" + ` for an extreme value. Give the answer in closed form (an integer, a fraction, a radical, a finite set), not a decimal approximation. A wrong answer simply fails to prove, so do not hedge.
+After the code block, list each interpretation choice you made in one short line (or "None."). If you worked out an answer, add a last line ` + "`Answer: <the answer, with any math in LaTeX \\( ... \\)>`" + `.
 
 Instead of a formalization, reply with the single line ` + "`REJECT: <one-sentence reason>`" + ` (no code block) only if the input is:
 - a famous open problem or conjecture (P vs NP, the Riemann hypothesis, Goldbach, Collatz, ...);
-- not a mathematical statement to prove (a computation, a question about the tool, a request for code or an essay); or
+- not mathematics with an exact statement or answer: a numerical approximation ("π to 10 digits", "evaluate this integral numerically"), a simulation or data task, a question about the tool, a request for code or an essay; or
 - about notions Mathlib does not define and that cannot be written out in the statement itself (e.g. complexity classes).
-Being hard, long, a competition problem, or possibly false is not a reason to reject.`
+Being hard, long, a competition problem, a large computation, or possibly false is not a reason to reject.`
 
 const backTranslateSystem = `You read Lean 4 + Mathlib theorem statements and say in plain mathematical English exactly what they assert.
 Include every hypothesis and the types of all variables (natural numbers, integers, reals, ...).

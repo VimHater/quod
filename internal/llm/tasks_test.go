@@ -172,3 +172,29 @@ func TestTranscribe(t *testing.T) {
 		t.Errorf("no problem: %v", err)
 	}
 }
+
+func TestFormalizeAnswer(t *testing.T) {
+	f := &fakeChat{replies: []string{"```lean\ntheorem stmt_1 : 2 ^ 100 % 7 = 2 := by sorry\n```\nNatural numbers.\nAnswer: \\(2\\)"}}
+	out, err := NewAgent(f, Options{}).Formalize(context.Background(), FormalizeInput{Name: "stmt_1", Statement: "compute 2^100 mod 7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Answer != `\(2\)` || out.Notes != "Natural numbers." {
+		t.Errorf("answer %q, notes %q", out.Answer, out.Notes)
+	}
+	if !strings.Contains(f.reqs[0].Messages[0].Content, "Answer: <the answer") || !strings.Contains(f.reqs[0].Messages[0].Content, "numerical approximation") {
+		t.Error("formalize prompt lacks the computation rules")
+	}
+}
+
+func TestNotesAndAnswer(t *testing.T) {
+	for _, c := range []struct{ in, notes, answer string }{
+		{"```lean\nx\n```\nNone.", "None.", ""},
+		{"```lean\nx\n```\nReals assumed.\n**Answer:** {2, 3}", "Reals assumed.", "{2, 3}"},
+		{"```lean\nx\n```\nanswer: 338350\nn ≥ 1 assumed.", "n ≥ 1 assumed.", "338350"},
+	} {
+		if n, a := NotesAndAnswer(c.in); n != c.notes || a != c.answer {
+			t.Errorf("%q: notes %q answer %q", c.in, n, a)
+		}
+	}
+}

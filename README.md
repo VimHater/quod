@@ -378,12 +378,19 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   With `-parallel-statements 1`, or a split without dependency
   information, statements run in order and each sees every earlier one.
 
+- **Computations.** A request to compute, solve or find something exact
+  ("compute 2^100 mod 7", "find all real x with ...", "the least n such
+  that ...") is formalized as a theorem stating the answer the formalizer
+  worked out (`2 ^ 100 % 7 = 2`, a solution set, `IsLeast`), so the answer
+  is verified exactly when the proof is; a wrong answer fails to prove. The
+  answer is reported separately (`answer` in the statement, "Answer:" in the
+  clients). Decimal approximations are not accepted.
 - **Unsuitable input.** The formalizer may decline a statement instead of
   formalizing it: a famous open problem (P vs NP, the Riemann hypothesis,
-  Collatz, twin primes), something that is not a statement to prove (a
-  computation, a request for code), or a statement about notions Mathlib
-  does not define and that cannot be written out in the statement (e.g.
-  complexity classes). The statement gets status `rejected` with the reason
+  Collatz, twin primes), something without an exact statement or answer (a
+  numerical approximation, a simulation, a request for code), or a
+  statement about notions Mathlib does not define and that cannot be
+  written out in the statement (e.g. complexity classes). The statement gets status `rejected` with the reason
   (event `rejected`) and is not attempted, at the cost of one formalizer
   call; the other statements of the input go on. Being hard or possibly
   false is not a reason to reject.

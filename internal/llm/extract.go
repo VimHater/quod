@@ -80,7 +80,21 @@ func ExtractSignature(reply string) (sig string, ok bool) {
 
 // Notes returns the reply text outside code blocks.
 func Notes(reply string) string {
-	return strings.TrimSpace(reFence.ReplaceAllString(reply, ""))
+	notes, _ := NotesAndAnswer(reply)
+	return notes
+}
+
+var reAnswer = regexp.MustCompile(`(?mi)^\s*\**answer\**\s*:\s*\**\s*(.+?)\s*$`)
+
+// NotesAndAnswer splits a formalization reply's text after the code block
+// into the interpretation notes and the "Answer: ..." line, if any.
+func NotesAndAnswer(reply string) (notes, answer string) {
+	text := reFence.ReplaceAllString(reply, "")
+	if m := reAnswer.FindStringSubmatchIndex(text); m != nil {
+		answer = strings.TrimSpace(text[m[2]:m[3]])
+		text = text[:m[0]] + text[m[1]:]
+	}
+	return strings.TrimSpace(text), answer
 }
 
 func firstCodeLine(code string) string {

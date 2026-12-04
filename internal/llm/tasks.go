@@ -263,6 +263,9 @@ type FormalizeRetry struct {
 type Formalization struct {
 	Signature string // "<binders> : <prop>", for lean.Statement
 	Notes     string // the model's interpretation choices
+	// Answer is the value the formalizer worked out for a "compute / find"
+	// request, as stated in the theorem ("" for a statement to prove).
+	Answer string
 	// Rejected, if set, is why the model declined to formalize the input
 	// (an open problem, not a statement to prove, ...); Signature is empty.
 	Rejected string
@@ -300,7 +303,8 @@ func (a *Agent) Formalize(ctx context.Context, in FormalizeInput) (*Formalizatio
 	if !ok || sig == "" {
 		return nil, fmt.Errorf("llm: formalize: no theorem found in reply %q", truncate(resp.Content, 300))
 	}
-	return &Formalization{Signature: sig, Notes: Notes(resp.Content), Response: resp}, nil
+	notes, answer := NotesAndAnswer(resp.Content)
+	return &Formalization{Signature: sig, Notes: notes, Answer: answer, Response: resp}, nil
 }
 
 // BackTranslate states in plain language what a Lean statement asserts,

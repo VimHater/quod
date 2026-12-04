@@ -37,12 +37,15 @@ type StatementResult struct {
 	Uses               []int  `json:"uses,omitempty"`
 	Signature          string `json:"signature,omitempty"`
 	FormalizationNotes string `json:"formalization_notes,omitempty"`
-	BackTranslation    string `json:"back_translation,omitempty"`
-	Status             Status `json:"status"`
-	Proof              string `json:"proof,omitempty"`     // verified tactic script
-	LeanCode           string `json:"lean_code,omitempty"` // verified theorem + axiom check
-	Axioms             string `json:"axioms,omitempty"`
-	Explanation        string `json:"explanation,omitempty"`
+	// Answer is the formalizer's answer to a "compute / find" request; the
+	// statement asserts it, so it is verified exactly when the proof is.
+	Answer          string `json:"answer,omitempty"`
+	BackTranslation string `json:"back_translation,omitempty"`
+	Status          Status `json:"status"`
+	Proof           string `json:"proof,omitempty"`     // verified tactic script
+	LeanCode        string `json:"lean_code,omitempty"` // verified theorem + axiom check
+	Axioms          string `json:"axioms,omitempty"`
+	Explanation     string `json:"explanation,omitempty"`
 	// Verification is the independent re-check verdict (see lean.Verifier).
 	Verification *lean.VerifiedItem `json:"verification,omitempty"`
 	Attempts     []AttemptRecord    `json:"attempts,omitempty"`

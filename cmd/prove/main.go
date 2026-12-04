@@ -385,6 +385,13 @@ func printResult(res *pipeline.Result) {
 		fmt.Printf("── %s [%s] ──\n%s\n", s.Name, s.Status, s.Text)
 		if s.Signature != "" {
 			fmt.Printf("\nLean:  theorem %s %s\nMeans: %s\n", s.Name, oneLine(s.Signature), oneLine(s.BackTranslation))
+			if s.Answer != "" {
+				state := "not proved"
+				if s.Status == pipeline.StatusProved {
+					state = "proved"
+				}
+				fmt.Printf("Answer: %s (%s)\n", oneLine(s.Answer), state)
+			}
 		}
 		if s.Proof != "" {
 			fmt.Printf("\nProof:\n%s\n", indent(s.Proof, "  "))
