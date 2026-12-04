@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script defer src="config.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -39,7 +40,7 @@
         <button type="button" class="ghost small" id="refresh-jobs" aria-label="Refresh jobs">Refresh</button>
       </div>
       <ul id="job-list" class="job-list"></ul>
-      <p id="jobs-note" class="muted jobs-note">Set the server and access key in Settings.</p>
+      <p id="jobs-note" class="muted jobs-note">No jobs yet.</p>
     </aside>
 
     <main class="chat">
@@ -76,23 +77,6 @@
       <h2>Settings</h2>
 
       <fieldset>
-        <legend>Connection</legend>
-        <label>Server URL
-          <input name="server" type="url" placeholder="https://your-server.example" required autocomplete="url">
-        </label>
-        <label>Access key
-          <span class="row">
-            <input name="key" type="password" placeholder="qk_…" autocomplete="off" spellcheck="false">
-            <button type="button" class="ghost" id="toggle-key">Show</button>
-          </span>
-        </label>
-        <label class="check"><input name="rememberKey" type="checkbox"> Remember the key on this device</label>
-        <p class="note">Without “remember”, the key is kept only for this tab. A remembered key sits in this
-          browser’s storage for this site, which every page under the same <code>*.github.io</code> origin can read;
-          only remember it on your own device.</p>
-      </fieldset>
-
-      <fieldset>
         <legend>Proving</legend>
         <label class="check"><input name="split" type="checkbox"> Split input into separate statements</label>
         <label class="check"><input name="explain" type="checkbox"> Write plain-language explanations</label>
@@ -118,12 +102,10 @@
         <label class="check"><input name="feedback" type="checkbox"> Show Lean feedback for failed attempts in the event log</label>
       </fieldset>
 
-      <p class="error" id="settings-error" hidden></p>
       <div class="row">
-        <button type="button" class="ghost danger" id="forget-key">Forget key</button>
         <span class="spacer"></span>
         <button type="button" class="ghost" id="close-settings">Close</button>
-        <button type="submit" class="primary" id="save-settings">Save &amp; test</button>
+        <button type="submit" class="primary" id="save-settings">Save</button>
       </div>
     </form>
   </dialog>

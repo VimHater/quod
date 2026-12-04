@@ -38,6 +38,15 @@ type Key struct {
 	Created        time.Time  `json:"created"`
 	Revoked        *time.Time `json:"revoked,omitempty"`
 	DailyBudgetUSD float64    `json:"daily_budget_usd,omitempty"`
+	AllowedModels  []string   `json:"allowed_models,omitempty"` // see Principal.AllowedModels
+	DailyJobs      int        `json:"daily_jobs,omitempty"`
+}
+
+// KeyOptions are a new key's limits.
+type KeyOptions struct {
+	DailyBudgetUSD float64
+	AllowedModels  []string // name patterns; empty = all models
+	DailyJobs      int      // 0 = no cap
 }
 
 // Active reports whether the key may be used.
@@ -45,7 +54,8 @@ func (k Key) Active() bool { return k.Revoked == nil }
 
 // Principal is the identity a key authenticates as.
 func (k Key) Principal() *Principal {
-	return &Principal{ID: "key:" + k.ID, Name: k.Name, DailyBudgetUSD: k.DailyBudgetUSD}
+	return &Principal{ID: "key:" + k.ID, Name: k.Name, DailyBudgetUSD: k.DailyBudgetUSD,
+		AllowedModels: k.AllowedModels, DailyJobs: k.DailyJobs}
 }
 
 // migrations[i] upgrades the schema from version i to i+1 (PRAGMA user_version).
@@ -59,7 +69,11 @@ var migrations = []string{
 		daily_budget_usd REAL NOT NULL DEFAULT 0
 	);
 	CREATE UNIQUE INDEX api_keys_active_name ON api_keys(name) WHERE revoked_at IS NULL;`,
+	`ALTER TABLE api_keys ADD COLUMN allowed_models TEXT NOT NULL DEFAULT ''; -- comma-separated patterns
+	ALTER TABLE api_keys ADD COLUMN daily_jobs INTEGER NOT NULL DEFAULT 0;`,
 }
+
+const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs`
 
 // KeyStore manages and authenticates access keys. Safe for concurrent use.
 type KeyStore struct {
@@ -143,21 +157,31 @@ func randomBytes(n int) []byte {
 
 // Create issues a new key and returns its secret, which is not stored
 // anywhere and cannot be recovered.
-func (s *KeyStore) Create(name string, dailyBudgetUSD float64) (secret string, k Key, err error) {
+func (s *KeyStore) Create(name string, o KeyOptions) (secret string, k Key, err error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", Key{}, errors.New("auth: key name is required")
 	}
-	if dailyBudgetUSD < 0 {
-		return "", Key{}, errors.New("auth: budget must be >= 0")
+	if o.DailyBudgetUSD < 0 || o.DailyJobs < 0 {
+		return "", Key{}, errors.New("auth: budget and job cap must be >= 0")
+	}
+	var models []string
+	for _, m := range o.AllowedModels {
+		if m = strings.TrimSpace(m); m != "" {
+			if strings.Contains(m, ",") {
+				return "", Key{}, errors.New("auth: a model pattern may not contain a comma")
+			}
+			models = append(models, m)
+		}
 	}
 	secret = keyPrefix + keyEnc.EncodeToString(randomBytes(32))
 	k = Key{
 		ID: "k_" + hex.EncodeToString(randomBytes(4)), Name: name,
-		Created: time.Now().UTC().Truncate(time.Second), DailyBudgetUSD: dailyBudgetUSD,
+		Created: time.Now().UTC().Truncate(time.Second), DailyBudgetUSD: o.DailyBudgetUSD,
+		AllowedModels: models, DailyJobs: o.DailyJobs,
 	}
-	_, err = s.db.Exec(`INSERT INTO api_keys (id, name, hash, created_at, daily_budget_usd) VALUES (?, ?, ?, ?, ?)`,
-		k.ID, k.Name, hashSecret(secret), k.Created.Unix(), k.DailyBudgetUSD)
+	_, err = s.db.Exec(`INSERT INTO api_keys (id, name, hash, created_at, daily_budget_usd, allowed_models, daily_jobs) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		k.ID, k.Name, hashSecret(secret), k.Created.Unix(), k.DailyBudgetUSD, strings.Join(models, ","), k.DailyJobs)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") && strings.Contains(err.Error(), "name") {
 			return "", Key{}, fmt.Errorf("auth: an active key named %q already exists", name)
@@ -169,7 +193,7 @@ func (s *KeyStore) Create(name string, dailyBudgetUSD float64) (secret string, k
 
 // List returns all keys, including revoked ones, oldest first.
 func (s *KeyStore) List() ([]Key, error) {
-	rows, err := s.db.Query(`SELECT id, name, created_at, revoked_at, daily_budget_usd FROM api_keys ORDER BY created_at, id`)
+	rows, err := s.db.Query(`SELECT ` + keyColumns + ` FROM api_keys ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +214,7 @@ func (s *KeyStore) Revoke(idOrName string) (Key, error) {
 	now := time.Now().UTC().Truncate(time.Second)
 	row := s.db.QueryRow(`UPDATE api_keys SET revoked_at = ?
 		WHERE revoked_at IS NULL AND (id = ? OR name = ?)
-		RETURNING id, name, created_at, revoked_at, daily_budget_usd`, now.Unix(), idOrName, idOrName)
+		RETURNING `+keyColumns, now.Unix(), idOrName, idOrName)
 	k, err := scanKey(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Key{}, fmt.Errorf("auth: no active key %q", idOrName)
@@ -214,7 +238,7 @@ func (s *KeyStore) Authenticate(r *http.Request) (*Principal, error) {
 	if !strings.HasPrefix(tok, keyPrefix) {
 		return nil, ErrInvalid
 	}
-	row := s.db.QueryRowContext(r.Context(), `SELECT id, name, created_at, revoked_at, daily_budget_usd
+	row := s.db.QueryRowContext(r.Context(), `SELECT `+keyColumns+`
 		FROM api_keys WHERE hash = ? AND revoked_at IS NULL`, hashSecret(tok))
 	k, err := scanKey(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -232,8 +256,12 @@ func scanKey(sc scanner) (Key, error) {
 	var k Key
 	var created int64
 	var revoked sql.NullInt64
-	if err := sc.Scan(&k.ID, &k.Name, &created, &revoked, &k.DailyBudgetUSD); err != nil {
+	var models string
+	if err := sc.Scan(&k.ID, &k.Name, &created, &revoked, &k.DailyBudgetUSD, &models, &k.DailyJobs); err != nil {
 		return Key{}, err
+	}
+	if models != "" {
+		k.AllowedModels = strings.Split(models, ",")
 	}
 	k.Created = time.Unix(created, 0).UTC()
 	if revoked.Valid {

@@ -365,11 +365,11 @@ func TestAccessKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	alice, _, err := store.Create("alice", 0)
+	alice, _, err := store.Create("alice", auth.KeyOptions{DailyBudgetUSD: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	bob, _, err := store.Create("bob", 0)
+	bob, _, err := store.Create("bob", auth.KeyOptions{DailyBudgetUSD: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +440,7 @@ func TestPerKeyDailyBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	k, _, err := store.Create("small", 0.015) // one job costs >= $0.01
+	k, _, err := store.Create("small", auth.KeyOptions{DailyBudgetUSD: 0.015}) // one job costs >= $0.01
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -498,7 +498,7 @@ func TestStatusShowsOwnUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	k, _, _ := store.Create("alice", 3)
+	k, _, _ := store.Create("alice", auth.KeyOptions{DailyBudgetUSD: 3})
 	h := newHarness(t, jobs.Config{}, store)
 	h.tok = k
 	v := h.submit(`{"input": "x", "options": {"no_explain": true}}`)
@@ -556,7 +556,7 @@ func limitedHarness(t *testing.T, a auth.Authenticator, l Limits, cfg jobs.Confi
 func TestUnauthenticatedFloodIsThrottled(t *testing.T) {
 	store, _ := auth.OpenKeyStore(filepath.Join(t.TempDir(), "quod.db"))
 	defer store.Close()
-	good, _, _ := store.Create("alice", 0)
+	good, _, _ := store.Create("alice", auth.KeyOptions{DailyBudgetUSD: 0})
 	h := limitedHarness(t, store, Limits{UnauthPerMin: 1, UnauthBurst: 3}, jobs.Config{})
 	h.tok = "qk_wrong"
 	for i := range 3 {
@@ -583,8 +583,8 @@ func TestUnauthenticatedFloodIsThrottled(t *testing.T) {
 func TestPerKeyRateAndCaps(t *testing.T) {
 	store, _ := auth.OpenKeyStore(filepath.Join(t.TempDir(), "quod.db"))
 	defer store.Close()
-	k, _, _ := store.Create("alice", 0)
-	other, _, _ := store.Create("bob", 0)
+	k, _, _ := store.Create("alice", auth.KeyOptions{DailyBudgetUSD: 0})
+	other, _, _ := store.Create("bob", auth.KeyOptions{DailyBudgetUSD: 0})
 
 	// request rate per key
 	h := limitedHarness(t, store, Limits{KeyPerMin: 1, KeyBurst: 2}, jobs.Config{})
@@ -632,7 +632,7 @@ func TestPerKeyRateAndCaps(t *testing.T) {
 func TestCORSHeaders(t *testing.T) {
 	store, _ := auth.OpenKeyStore(filepath.Join(t.TempDir(), "quod.db"))
 	defer store.Close()
-	k, _, _ := store.Create("web", 0)
+	k, _, _ := store.Create("web", auth.KeyOptions{DailyBudgetUSD: 0})
 	cors, err := ParseCORSOrigins("https://me.github.io")
 	if err != nil {
 		t.Fatal(err)
@@ -812,5 +812,49 @@ func TestPlanOptions(t *testing.T) {
 	h.waitState(v.ID, jobs.StateDone)
 	if n := outlines(); n != 5 {
 		t.Errorf("plan off still asked for an outline (%d)", n)
+	}
+}
+
+func TestRestrictedKeyEndpoints(t *testing.T) {
+	store, _ := auth.OpenKeyStore(filepath.Join(t.TempDir(), "quod.db"))
+	defer store.Close()
+	web, _, _ := store.Create("web", auth.KeyOptions{AllowedModels: []string{"gpt"}, DailyJobs: 1})
+	models := llm.DefaultModels()
+	models.Prove.Model = "deepseek-v4-flash,x:gpt-6.2-sol"
+	mgr := jobs.NewManager(jobs.Deps{Chatter: &fakeLLM{}, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: models},
+		jobs.Config{AllowedAux: []string{"x:gpt-6.2-sol"}})
+	srv := &Server{Auth: store, Log: discardLogger()}
+	srv.SetManager(mgr)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	defer mgr.Shutdown(context.Background())
+
+	call := func(method, path, body string, out any) int {
+		req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+web)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if out != nil {
+			json.NewDecoder(resp.Body).Decode(out)
+		}
+		return resp.StatusCode
+	}
+	var mc jobs.ModelChoices
+	if code := call("GET", "/v1/models", "", &mc); code != 200 || mc.DefaultProver != "x:gpt-6.2-sol" ||
+		len(mc.Provers) != 1 || mc.DefaultAux != "x:gpt-6.2-sol" {
+		t.Fatalf("models: %d %+v", code, mc)
+	}
+	var e errorBody
+	if code := call("POST", "/v1/jobs", `{"input":"x","options":{"prover_model":"deepseek-v4-flash"}}`, &e); code != 403 || e.Error.Code != "model_not_allowed" {
+		t.Errorf("disallowed model: %d %+v", code, e)
+	}
+	if code := call("POST", "/v1/jobs", `{"input":"x"}`, nil); code != 202 {
+		t.Fatalf("first job: %d", code)
+	}
+	if code := call("POST", "/v1/jobs", `{"input":"x"}`, &e); code != 429 || e.Error.Code != "daily_job_limit" {
+		t.Errorf("second job: %d %+v", code, e)
 	}
 }

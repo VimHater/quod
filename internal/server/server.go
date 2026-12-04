@@ -156,7 +156,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 
 // models lists the prover and aux models clients may choose.
 func (s *Server) models(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
-	writeJSON(w, http.StatusOK, m.Models())
+	writeJSON(w, http.StatusOK, m.ModelsFor(auth.FromContext(r.Context())))
 }
 
 type createRequest struct {
@@ -486,6 +486,10 @@ func writeManagerError(w http.ResponseWriter, err error) {
 	case errors.Is(err, jobs.ErrOwnerBusy):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too_many_jobs", err.Error())
+	case errors.Is(err, jobs.ErrModelNotAllowed):
+		writeError(w, http.StatusForbidden, "model_not_allowed", err.Error())
+	case errors.Is(err, jobs.ErrDailyJobs):
+		writeError(w, http.StatusTooManyRequests, "daily_job_limit", err.Error())
 	case errors.Is(err, jobs.ErrDailyBudget):
 		writeError(w, http.StatusTooManyRequests, "daily_budget_exhausted", err.Error())
 	case errors.Is(err, jobs.ErrClosed):

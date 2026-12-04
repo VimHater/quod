@@ -195,7 +195,12 @@ Pick the server with `-s URL` before the command (for example
   `Authorization: Bearer qk_...`, a key issued by the server's admin.
   - Clients never handle the DeepSeek key; the service pays for LLM calls.
   - Each key sees and controls only its own jobs; other jobs look like 404.
-  - A key can have its own daily budget.
+  - A key can have its own daily budget, a daily job cap (429
+    `daily_job_limit`) and a model allowlist: name patterns such as
+    `gpt,deepseek`. A restricted key's `/v1/models` lists only its models,
+    a job without models gets the server defaults narrowed to them, and a
+    job naming another model gets 403 `model_not_allowed`. Spending and job
+    counts are kept in memory, so a restart resets them.
   - Keys live in a SQLite database (`-db`, default `quod.db`, mode 0600) as
     SHA-256 hashes only. Every request is checked against the database, so
     a created or revoked key takes effect on the next request, without a
@@ -208,6 +213,7 @@ Pick the server with `-s URL` before the command (for example
   ```sh
   go build -o bin/quod-admin ./cmd/quod-admin
   bin/quod-admin keys create --name alice --daily-budget 2   # prints the key once
+  bin/quod-admin keys create --name web --models gpt,deepseek --daily-budget 10 --daily-jobs 30
   bin/quod-admin keys list
   bin/quod-admin keys revoke alice
   bin/quod-admin db backup quod-backup.db    # consistent copy while the server runs (mode 0600)
@@ -222,12 +228,15 @@ Pick the server with `-s URL` before the command (for example
 HTML/CSS/JS, no build, shared look in `frontend/site.css`); the site root
 redirects to the prover.
 
-- `frontend/prover/`: the prover as a chat. Your jobs are listed on the left;
+- `frontend/prover/`: the prover as a chat, with no connection settings: the
+  server and a public access key are in `frontend/prover/config.js`. That key
+  is meant to be read by anyone, so the server limits it (the `web` key above:
+  GPT and DeepSeek only, $10 and 30 jobs per day); revoke and replace it if
+  abused. Visitors share the key, so the sidebar lists only the jobs started
+  from this browser (the API would show all of them). Jobs are listed on the left;
   each job is a message and a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
-  demand, confirmation in place, and the Lean file to download. It only
-  offers GPT and DeepSeek models: the server's default is narrowed to those,
-  and other models are not listed.
+  demand, confirmation in place, and the Lean file to download.
 - `frontend/benchmarks/`: the summary and suite results from
   `docs/benchmarks.md` (static; update both together).
 - `frontend/testing/`: a temporary testing page that does what `client.sh`
@@ -236,8 +245,8 @@ redirects to the prover.
   explanations, attempts, parallel, budget, Lean feedback (`-v`) and raw
   output (`--raw`).
 
-The prover and the testing page share settings: the server URL and access
-key (kept for the tab only, unless you choose to remember it on the device).
+The testing page asks for the server URL and your own access key (kept for
+the tab only, unless you choose to remember it on the device).
 
 - **Publish:** `.github/workflows/pages.yml` deploys `frontend/` to GitHub Pages
   on every push that touches it. One-time setup: repository Settings → Pages

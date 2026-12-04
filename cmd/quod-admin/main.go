@@ -1,6 +1,6 @@
 // Command quod-admin manages server-issued access keys.
 //
-//	quod-admin keys create --name alice [--daily-budget 2.00]   # prints the key once
+//	quod-admin keys create --name alice [--daily-budget 2.00] [--models gpt,deepseek] [--daily-jobs 30]  # prints the key once
 //	quod-admin keys list
 //	quod-admin keys revoke alice|k_3f9a1c2b
 //	quod-admin db backup FILE                                   # consistent copy, safe while the server runs
@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
-  quod-admin keys create --name NAME [--daily-budget USD] [--db quod.db]
+  quod-admin keys create --name NAME [--daily-budget USD] [--models PATTERNS] [--daily-jobs N] [--db quod.db]
   quod-admin keys list   [--db quod.db]
   quod-admin keys revoke ID|NAME [--db quod.db]
   quod-admin db backup FILE [--db quod.db]`)
@@ -48,10 +49,16 @@ func main() {
 	case "create":
 		name := fs.String("name", "", "who the key is for (required)")
 		budget := fs.Float64("daily-budget", 0, "USD per UTC day for this key; 0 = only server-wide caps")
+		models := fs.String("models", "", "comma-separated name patterns of the models this key may use (e.g. gpt,deepseek); empty = all")
+		jobs := fs.Int("daily-jobs", 0, "jobs per UTC day for this key; 0 = no cap")
 		_ = fs.Parse(args)
 		s := store()
 		defer s.Close()
-		secret, k, err := s.Create(*name, *budget)
+		var patterns []string
+		if *models != "" {
+			patterns = strings.Split(*models, ",")
+		}
+		secret, k, err := s.Create(*name, auth.KeyOptions{DailyBudgetUSD: *budget, AllowedModels: patterns, DailyJobs: *jobs})
 		if err != nil {
 			fail(err)
 		}
@@ -67,16 +74,22 @@ func main() {
 			fail(err)
 		}
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tNAME\tCREATED\tDAILY BUDGET\tSTATUS")
+		fmt.Fprintln(tw, "ID\tNAME\tCREATED\tDAILY BUDGET\tDAILY JOBS\tMODELS\tSTATUS")
 		for _, k := range ks {
-			status, budget := "active", "-"
+			status, budget, jobs, models := "active", "-", "-", "all"
+			if k.DailyJobs > 0 {
+				jobs = fmt.Sprint(k.DailyJobs)
+			}
+			if len(k.AllowedModels) > 0 {
+				models = strings.Join(k.AllowedModels, ",")
+			}
 			if k.Revoked != nil {
 				status = "revoked " + k.Revoked.Format(time.DateOnly)
 			}
 			if k.DailyBudgetUSD > 0 {
 				budget = fmt.Sprintf("$%.2f", k.DailyBudgetUSD)
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", k.ID, k.Name, k.Created.Format(time.DateOnly), budget, status)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", k.ID, k.Name, k.Created.Format(time.DateOnly), budget, jobs, models, status)
 		}
 		tw.Flush()
 	case "revoke":

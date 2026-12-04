@@ -20,6 +20,27 @@ type Principal struct {
 	// DailyBudgetUSD caps this caller's LLM spending per UTC day; 0 means
 	// only the server-wide caps apply.
 	DailyBudgetUSD float64 `json:"daily_budget_usd,omitempty"`
+	// AllowedModels, if set, limits the models this caller may use to those
+	// whose name contains one of these patterns (case-insensitive), e.g.
+	// ["gpt", "deepseek"]. Empty means every model the server offers.
+	AllowedModels []string `json:"allowed_models,omitempty"`
+	// DailyJobs caps the jobs this caller may submit per UTC day; 0 means
+	// no cap.
+	DailyJobs int `json:"daily_jobs,omitempty"`
+}
+
+// ModelAllowed reports whether p may use model.
+func (p *Principal) ModelAllowed(model string) bool {
+	if p == nil || len(p.AllowedModels) == 0 {
+		return true
+	}
+	m := strings.ToLower(model)
+	for _, pat := range p.AllowedModels {
+		if pat = strings.ToLower(strings.TrimSpace(pat)); pat != "" && strings.Contains(m, pat) {
+			return true
+		}
+	}
+	return false
 }
 
 // Anonymous is the principal used when authentication is disabled.

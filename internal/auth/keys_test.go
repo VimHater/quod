@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"database/sql"
 	"errors"
 	"net/http/httptest"
 	"os"
@@ -37,7 +38,7 @@ func TestKeyLifecycle(t *testing.T) {
 		t.Errorf("db mode: %v %v", fi, err)
 	}
 
-	secret, k, err := s.Create("alice", 2.5)
+	secret, k, err := s.Create("alice", KeyOptions{DailyBudgetUSD: 2.5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestKeyLifecycle(t *testing.T) {
 	if b, _ := os.ReadFile(path); strings.Contains(string(b), secret) {
 		t.Fatal("secret stored in database")
 	}
-	if _, _, err := s.Create("alice", 0); err == nil || !strings.Contains(err.Error(), "already exists") {
+	if _, _, err := s.Create("alice", KeyOptions{DailyBudgetUSD: 0}); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Errorf("duplicate active name: %v", err)
 	}
 
@@ -86,7 +87,7 @@ func TestKeyLifecycle(t *testing.T) {
 		t.Errorf("keys=%+v err=%v", keys, err)
 	}
 	// the name can be reused after revocation; revoke by ID works too
-	_, k2, err := s.Create("alice", 0)
+	_, k2, err := s.Create("alice", KeyOptions{DailyBudgetUSD: 0})
 	if err != nil {
 		t.Fatalf("reuse after revoke: %v", err)
 	}
@@ -101,7 +102,7 @@ func TestReopenKeepsKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret, _, err := s.Create("bob", 0)
+	secret, _, err := s.Create("bob", KeyOptions{DailyBudgetUSD: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestNewerSchemaRejected(t *testing.T) {
 func TestBackup(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, filepath.Join(dir, "quod.db"))
-	secret, _, err := s.Create("carol", 1)
+	secret, _, err := s.Create("carol", KeyOptions{DailyBudgetUSD: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,5 +150,52 @@ func TestBackup(t *testing.T) {
 		if strings.HasPrefix(e.Name(), ".quod-backup-") {
 			t.Errorf("temp dir left behind: %s", e.Name())
 		}
+	}
+}
+
+func TestKeyLimits(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "quod.db"))
+	secret, k, err := s.Create("web", KeyOptions{DailyBudgetUSD: 10, AllowedModels: []string{" gpt", "deepseek ", ""}, DailyJobs: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(k.AllowedModels) != 2 || k.DailyJobs != 30 {
+		t.Fatalf("key = %+v", k)
+	}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Authorization", "Bearer "+secret)
+	p, err := s.Authenticate(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.DailyJobs != 30 || p.DailyBudgetUSD != 10 || !p.ModelAllowed("9router:cx/GPT-6.2-sol") ||
+		!p.ModelAllowed("deepseek-v4-pro") || p.ModelAllowed("claude-cli:opus") {
+		t.Errorf("principal = %+v", p)
+	}
+	if (&Principal{}).ModelAllowed("claude-cli:opus") != true {
+		t.Error("no allowlist must allow every model")
+	}
+	if _, _, err := s.Create("bad", KeyOptions{AllowedModels: []string{"a,b"}}); err == nil {
+		t.Error("comma in a pattern accepted")
+	}
+}
+
+func TestMigrateFromV1(t *testing.T) {
+	// A database from before key limits keeps its keys, with no limits.
+	path := filepath.Join(t.TempDir(), "quod.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{migrations[0], `PRAGMA user_version = 1`,
+		`INSERT INTO api_keys (id, name, hash, created_at, daily_budget_usd) VALUES ('k_1', 'old', 'h', 1, 2)`} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	ks, err := open(t, path).List()
+	if err != nil || len(ks) != 1 || ks[0].Name != "old" || ks[0].DailyBudgetUSD != 2 || ks[0].AllowedModels != nil || ks[0].DailyJobs != 0 {
+		t.Fatalf("keys = %+v, %v", ks, err)
 	}
 }

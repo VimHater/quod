@@ -10,17 +10,20 @@ const allowed = (m) => ALLOWED_MODEL.test(m);
 
 // ------------------------------------------------------------------ settings
 
-// Shared with the testing page (same keys), so the server URL and a
-// remembered key carry over.
+// The server and the page's access key come from config.js. That key is
+// public; the server limits it (models, daily budget and jobs), so the
+// model filter above is only a convenience.
+const CONFIG = window.QUOD_CONFIG || {};
+const accessKey = CONFIG.key || "";
+
 const DEFAULTS = {
-  server: "", rememberKey: false,
   confirm: false, split: true, explain: true,
   attempts: 0, parallel: 0, parallelStatements: 0, budget: 0,
   plan: "", planAttempts: 0, feedback: false,
   chatProver: "", chatAux: "", // "" = the server default, limited to allowed models
 };
-const SETTINGS_KEY = "quod.settings";
-const KEY_KEY = "quod.key";
+const SETTINGS_KEY = "quod.prover.settings";
+const MY_JOBS_KEY = "quod.prover.jobs"; // jobs started from this browser
 
 function loadSettings() {
   const s = { ...DEFAULTS };
@@ -28,25 +31,18 @@ function loadSettings() {
   return s;
 }
 function saveSettings(s) {
-  try {
-    // Keep keys only the testing page uses.
-    const prev = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...prev, ...s }));
-  } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
-function loadKey() {
-  try { return sessionStorage.getItem(KEY_KEY) || localStorage.getItem(KEY_KEY) || ""; } catch { return ""; }
+// Everyone using this page shares one key, so the job list would show
+// every visitor's jobs; the sidebar keeps to the ones started here.
+function myJobs() {
+  try { const l = JSON.parse(localStorage.getItem(MY_JOBS_KEY) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; }
 }
-function storeKey(key, remember) {
-  try {
-    sessionStorage.removeItem(KEY_KEY);
-    localStorage.removeItem(KEY_KEY);
-    if (key) (remember ? localStorage : sessionStorage).setItem(KEY_KEY, key);
-  } catch {}
+function rememberJob(id) {
+  try { localStorage.setItem(MY_JOBS_KEY, JSON.stringify([id, ...myJobs().filter((x) => x !== id)].slice(0, 50))); } catch {}
 }
 
 let settings = loadSettings();
-let accessKey = loadKey();
 let models = null; // GET /v1/models, or null if unavailable
 
 // ------------------------------------------------------------------ DOM helpers
@@ -102,7 +98,7 @@ class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
 
-const base = () => (settings.server || "").replace(/\/+$/, "");
+const base = () => (CONFIG.server || "").replace(/\/+$/, "");
 
 function headers(extra = {}) {
   const h = { ...extra };
@@ -111,7 +107,7 @@ function headers(extra = {}) {
 }
 
 async function api(method, path, body) {
-  if (!base()) throw new ApiError(0, "not_configured", "Set the server URL in Settings.");
+  if (!base() || !accessKey) throw new ApiError(0, "not_configured", "This page has no server configured.");
   let res;
   try {
     res = await fetch(base() + path, {
@@ -513,7 +509,6 @@ async function submit(e) {
   e?.preventDefault();
   const input = $("#input").value.trim();
   if (!input) { $("#input").focus(); return; }
-  if (!base() || !accessKey) { openSettings(); return; }
   if (!models) { await refreshModels(); }
   if (!models) { alertInThread(input, "The server does not list its models, so this page cannot limit the job to GPT and DeepSeek models. Use the testing page instead."); return; }
   const prover = chosen($("#prover-model").value, models.default_prover, models.provers || []);
@@ -538,6 +533,7 @@ async function submit(e) {
   try {
     const job = await api("POST", "/v1/jobs", { input, options });
     x.id = job.id;
+    rememberJob(job.id);
     x.status.textContent = "Queued…";
     refreshJobs();
     follow(x);
@@ -583,9 +579,10 @@ function markCurrentJob() {
 
 async function refreshJobs() {
   const list = $("#job-list"), note = $("#jobs-note");
-  if (!base() || !accessKey) { list.replaceChildren(); note.hidden = false; note.textContent = "Set the server and access key in Settings."; return; }
+  if (!base() || !accessKey) { list.replaceChildren(); note.hidden = false; note.textContent = "This page has no server configured."; return; }
   try {
-    const { jobs } = await api("GET", "/v1/jobs?limit=30");
+    const mine = new Set(myJobs());
+    const jobs = (await api("GET", "/v1/jobs?limit=100")).jobs.filter((j) => mine.has(j.id)).slice(0, 30);
     jobItems = jobs;
     note.hidden = jobs.length > 0;
     note.textContent = "No jobs yet.";
@@ -614,10 +611,10 @@ async function refreshStatus() {
   try {
     const st = await api("GET", "/v1/status");
     const u = st.usage || {};
-    s.textContent = `${st.principal?.name || "connected"} · today ${money(u.spent_today_usd)}`;
+    s.textContent = u.daily_jobs ? `ready · ${Math.max(0, u.daily_jobs - (u.jobs_today || 0))} of ${u.daily_jobs} jobs left today` : "ready";
     s.classList.add("ok");
   } catch (e) {
-    s.textContent = e.code === "unauthorized" ? "access key rejected" : e.message;
+    s.textContent = e.code === "unauthorized" ? "access key rejected" : e.code === "network" ? "server unreachable" : e.message;
     s.classList.add("bad");
   }
 }
@@ -654,65 +651,21 @@ function openSettings() {
     if (!f || f instanceof RadioNodeList) continue;
     if (f.type === "checkbox") f.checked = !!v; else f.value = v;
   }
-  form.elements.key.value = accessKey;
-  form.elements.key.type = "password";
-  $("#toggle-key").textContent = "Show";
-  $("#settings-error").hidden = true;
   $("#settings").showModal();
 }
 
-function readForm() {
-  const s = { ...settings };
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
   for (const k of Object.keys(DEFAULTS)) {
     const f = form.elements[k];
     if (!f || f instanceof RadioNodeList) continue;
-    s[k] = f.type === "checkbox" ? f.checked : f.type === "number" ? Number(f.value || 0) : f.value.trim();
+    settings[k] = f.type === "checkbox" ? f.checked : f.type === "number" ? Number(f.value || 0) : f.value.trim();
   }
-  s.server = s.server.replace(/\/+$/, "");
-  return s;
-}
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const next = readForm();
-  const key = form.elements.key.value.trim();
-  const err = $("#settings-error");
-  err.hidden = true;
-  if (!/^https?:\/\/[^/]+$/.test(next.server)) {
-    err.textContent = "Server URL must look like https://host[:port] (no path).";
-    err.hidden = false; return;
-  }
-  if (key && !key.startsWith("qk_")) {
-    err.textContent = "Access keys start with qk_.";
-    err.hidden = false; return;
-  }
-  settings = next;
-  accessKey = key;
   saveSettings(settings);
-  storeKey(key, settings.rememberKey);
-  $("#save-settings").disabled = true;
-  try {
-    await api("GET", "/readyz");
-    if (key) await api("GET", "/v1/status");
-    $("#settings").close();
-    refreshStatus(); refreshJobs(); refreshModels();
-  } catch (e2) {
-    err.textContent = e2.message;
-    err.hidden = false;
-  } finally {
-    $("#save-settings").disabled = false;
-  }
+  $("#confirm-toggle").checked = !!settings.confirm;
+  $("#settings").close();
 });
 
-$("#toggle-key").addEventListener("click", () => {
-  const f = form.elements.key;
-  f.type = f.type === "password" ? "text" : "password";
-  $("#toggle-key").textContent = f.type === "password" ? "Show" : "Hide";
-});
-$("#forget-key").addEventListener("click", () => {
-  accessKey = ""; storeKey("", false); form.elements.key.value = "";
-  refreshStatus(); refreshJobs(); refreshModels();
-});
 $("#close-settings").addEventListener("click", () => $("#settings").close());
 $("#open-settings").addEventListener("click", openSettings);
 
@@ -748,5 +701,4 @@ document.addEventListener("keydown", (e) => {
 });
 
 fillModelSelects();
-if (!base() || !accessKey) openSettings();
-else { refreshStatus(); refreshJobs(); refreshModels(); }
+refreshStatus(); refreshJobs(); refreshModels();

@@ -24,6 +24,9 @@ var (
 	ErrInvalid     = errors.New("invalid request")
 	ErrDailyBudget = errors.New("daily LLM budget exhausted")
 	ErrOwnerBusy   = errors.New("too many active jobs for this key")
+	ErrDailyJobs   = errors.New("daily job limit reached for this key")
+	// ErrModelNotAllowed: the caller's key may not use a requested model.
+	ErrModelNotAllowed = errors.New("model not allowed for this key")
 )
 
 // Deps are the shared resources every job uses.
@@ -81,6 +84,37 @@ type ModelChoices struct {
 	DefaultPlan     string `json:"default_plan"`
 	MaxPlanAttempts int    `json:"max_plan_attempts"`
 	MaxAttempts     int    `json:"max_attempts"`
+}
+
+// ModelsFor returns the models p may choose: Models narrowed to p's
+// allowed models. A default that loses entries keeps the allowed ones; one
+// that loses all becomes the first allowed model ("" if there is none).
+func (m *Manager) ModelsFor(p *auth.Principal) ModelChoices {
+	c := m.Models()
+	if p == nil || len(p.AllowedModels) == 0 {
+		return c
+	}
+	keep := func(l []string) []string {
+		var out []string
+		for _, x := range l {
+			if p.ModelAllowed(x) {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	narrow := func(def string, offered []string) string {
+		if d := keep(llm.ModelList(def)); len(d) > 0 {
+			return strings.Join(d, ",")
+		}
+		if len(offered) > 0 {
+			return offered[0]
+		}
+		return ""
+	}
+	c.Provers, c.Aux = keep(c.Provers), keep(c.Aux)
+	c.DefaultProver, c.DefaultAux = narrow(c.DefaultProver, c.Provers), narrow(c.DefaultAux, c.Aux)
+	return c
 }
 
 // Models returns the models clients may choose.
@@ -175,6 +209,8 @@ type Manager struct {
 	ownerSpent map[string]float64
 	// ownerActive counts queued + running jobs per principal ID.
 	ownerActive map[string]int
+	// ownerJobs counts today's submitted jobs per principal ID.
+	ownerJobs map[string]int
 }
 
 // NewManager starts a manager (and its janitor goroutine).
@@ -190,6 +226,7 @@ func NewManager(deps Deps, cfg Config) *Manager {
 
 		ownerSpent:  map[string]float64{},
 		ownerActive: map[string]int{},
+		ownerJobs:   map[string]int{},
 	}
 	go m.janitor()
 	return m
@@ -228,6 +265,27 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	if opts.StepModel, err = normalizeChoice("step", opts.StepModel, choices.Provers); err != nil {
 		return nil, err
 	}
+	if len(owner.AllowedModels) > 0 {
+		// A restricted key never falls back to a default it may not use:
+		// pin the narrowed defaults, then check every model the job names.
+		mine := m.ModelsFor(owner)
+		if opts.ProverModel == "" {
+			opts.ProverModel = mine.DefaultProver
+		}
+		if opts.AuxModel == "" {
+			opts.AuxModel = mine.DefaultAux
+		}
+		if opts.ProverModel == "" || opts.AuxModel == "" {
+			return nil, fmt.Errorf("%w: no offered model is allowed for %s", ErrModelNotAllowed, owner.Name)
+		}
+		for _, l := range []string{opts.ProverModel, opts.AuxModel, opts.StepModel} {
+			for _, x := range llm.ModelList(l) {
+				if !owner.ModelAllowed(x) {
+					return nil, fmt.Errorf("%w: %q (allowed: %s)", ErrModelNotAllowed, x, strings.Join(owner.AllowedModels, ", "))
+				}
+			}
+		}
+	}
 	opts.PlanAttempts = min(opts.PlanAttempts, m.cfg.MaxPlanAttempts)
 	opts.StepAttempts = min(opts.StepAttempts, m.cfg.MaxAttempts)
 	// 0 keeps the pipeline's stage ladder; > 0 overrides every stage.
@@ -252,10 +310,13 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	if m.ownerActive[owner.ID] >= m.cfg.MaxActivePerKey {
 		return nil, fmt.Errorf("%w (limit %d); wait for one to finish or cancel it", ErrOwnerBusy, m.cfg.MaxActivePerKey)
 	}
+	m.rollDayLocked()
+	if owner.DailyJobs > 0 && m.ownerJobs[owner.ID] >= owner.DailyJobs {
+		return nil, fmt.Errorf("%w (%d per UTC day)", ErrDailyJobs, owner.DailyJobs)
+	}
 	// Approximate caps: concurrent jobs may together overshoot by about
 	// one job's budget.
 	budget := opts.BudgetUSD
-	m.rollDayLocked()
 	if m.cfg.DailyBudgetUSD > 0 {
 		left := m.cfg.DailyBudgetUSD - m.daySpent
 		if left <= 0 {
@@ -278,6 +339,7 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	m.jobs[j.ID] = j
 	m.active++
 	m.ownerActive[owner.ID]++
+	m.ownerJobs[owner.ID]++
 	m.wg.Add(1)
 	go m.run(ctx, cancel, j)
 	return j, nil
@@ -419,6 +481,8 @@ type Usage struct {
 	RemainingUSD   *float64 `json:"remaining_usd,omitempty"`
 	ActiveJobs     int      `json:"active_jobs"`
 	MaxActiveJobs  int      `json:"max_active_jobs"`
+	JobsToday      int      `json:"jobs_today"`
+	DailyJobs      int      `json:"daily_jobs,omitempty"` // 0 = no cap
 }
 
 // OwnerUsage reports p's spending today and active jobs.
@@ -429,6 +493,7 @@ func (m *Manager) OwnerUsage(p *auth.Principal) Usage {
 	u := Usage{
 		SpentTodayUSD: m.ownerSpent[p.ID], DailyBudgetUSD: p.DailyBudgetUSD,
 		ActiveJobs: m.ownerActive[p.ID], MaxActiveJobs: m.cfg.MaxActivePerKey,
+		JobsToday: m.ownerJobs[p.ID], DailyJobs: p.DailyJobs,
 	}
 	if p.DailyBudgetUSD > 0 {
 		left := max(p.DailyBudgetUSD-u.SpentTodayUSD, 0)
@@ -477,7 +542,7 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 
 func (m *Manager) rollDayLocked() {
 	if d := time.Now().UTC().Format("2006-01-02"); d != m.day {
-		m.day, m.daySpent, m.ownerSpent = d, 0, map[string]float64{}
+		m.day, m.daySpent, m.ownerSpent, m.ownerJobs = d, 0, map[string]float64{}, map[string]int{}
 	}
 }
 

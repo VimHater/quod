@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"mathprover/internal/auth"
 	"mathprover/internal/llm"
 	"mathprover/internal/pipeline"
 )
@@ -86,5 +87,60 @@ func TestShutdownRejectsNewJobs(t *testing.T) {
 	}
 	if _, err := m.Submit("x", Options{}, nil); !errors.Is(err, ErrClosed) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRestrictedKeyModels(t *testing.T) {
+	models := llm.DefaultModels()
+	models.Prove.Model = "deepseek-v4-pro,claude-cli:opus,9router:cx/gpt-6.2-sol"
+	models.Split.Model, models.Formalize.Model, models.Back.Model, models.Explain.Model =
+		"claude-cli:opus", "claude-cli:opus", "claude-cli:opus", "claude-cli:opus"
+	m := NewManager(Deps{Chatter: failingChat{}, Checkers: noLean, Models: models},
+		Config{AllowedAux: []string{"deepseek-v4-pro", "9router:cx/gpt-6.2-sol"}})
+	web := &auth.Principal{ID: "key:web", Name: "web", AllowedModels: []string{"gpt", "deepseek"}}
+
+	c := m.ModelsFor(web)
+	if c.DefaultProver != "deepseek-v4-pro,9router:cx/gpt-6.2-sol" || c.DefaultAux != "deepseek-v4-pro" ||
+		len(c.Provers) != 2 || len(c.Aux) != 2 {
+		t.Fatalf("choices = %+v", c)
+	}
+	// Defaults are pinned to the allowed ones.
+	j, err := m.Submit("x", Options{}, web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Options.ProverModel != c.DefaultProver || j.Options.AuxModel != "deepseek-v4-pro" {
+		t.Errorf("options = %+v", j.Options)
+	}
+	waitTerminal(t, j)
+	for _, o := range []Options{{ProverModel: "claude-cli:opus"}, {AuxModel: "claude-cli:opus"}, {StepModel: "deepseek-v4-pro,claude-cli:opus"}} {
+		if _, err := m.Submit("x", o, web); !errors.Is(err, ErrModelNotAllowed) {
+			t.Errorf("%+v: err = %v", o, err)
+		}
+	}
+	// An unrestricted key keeps every model and the plain defaults.
+	if c := m.ModelsFor(&auth.Principal{ID: "key:me"}); len(c.Provers) != 3 || c.DefaultAux != "claude-cli:opus" {
+		t.Errorf("unrestricted choices = %+v", c)
+	}
+}
+
+func TestDailyJobs(t *testing.T) {
+	m := NewManager(Deps{Chatter: failingChat{}, Checkers: noLean, Models: llm.DefaultModels()}, Config{MaxActivePerKey: 5})
+	p := &auth.Principal{ID: "key:web", Name: "web", DailyJobs: 2}
+	for i := range 2 {
+		j, err := m.Submit("x", Options{}, p)
+		if err != nil {
+			t.Fatalf("job %d: %v", i+1, err)
+		}
+		waitTerminal(t, j)
+	}
+	if _, err := m.Submit("x", Options{}, p); !errors.Is(err, ErrDailyJobs) {
+		t.Fatalf("third job: err = %v", err)
+	}
+	if u := m.OwnerUsage(p); u.JobsToday != 2 || u.DailyJobs != 2 {
+		t.Errorf("usage = %+v", u)
+	}
+	if _, err := m.Submit("x", Options{}, &auth.Principal{ID: "key:other", Name: "other"}); err != nil {
+		t.Errorf("another key is not capped: %v", err)
 	}
 }
