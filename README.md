@@ -379,6 +379,19 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   With `-parallel-statements 1`, or a split without dependency
   information, statements run in order and each sees every earlier one.
 
+- **Disproof.** A false statement can never be proved, so alongside the
+  first stage the pipeline also tries to prove its negation, `theorem
+  stmt_k_false : ¬ (∀ <binders>, <prop>)`: Mathlib's `plausible` tests the
+  statement on random small values (a counterexample it finds becomes a hint
+  and adds a session), a few tactics (`decide`, `norm_num`, `push_neg;
+  norm_num`, ...) try the negation, then one session of the first stage's
+  model (3 attempts) asks for an explicit counterexample. It stops when the
+  first stage ends. If it succeeds the statement is `disproved` (event
+  `disproved`): the proof search stops, `negation` holds the negated
+  signature and `proof` its proof, which is re-checked independently and
+  included in the Lean file; the explanation says why the statement is false,
+  and a disproved answer shows as wrong. A disproved statement is never a
+  lemma for later ones. Off with `-no-disprove` / job option `no_disprove`.
 - **Language.** Statements keep the language they were written in. The
   formalizer names it (`language` in the statement), and the notes, answer,
   rejection reason, back-translation and explanation are written in it; the

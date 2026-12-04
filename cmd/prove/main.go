@@ -44,6 +44,7 @@ func main() {
 		parStmts   = flag.Int("parallel-statements", 0, "independent statements proved at once (default 3; 1 = in order, each seeing every earlier one)")
 		sequential = flag.Bool("sequential-stages", false, "start each stage only after the previous one ended (default: once all its sessions failed a first attempt)")
 		noAuto     = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
+		noDisprove = flag.Bool("no-disprove", false, "do not also look for a disproof (a proof of the negation) alongside the first stage")
 		noHints    = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
 		budget     = flag.Float64("budget", 0.50, "max USD to spend (0 = unlimited)")
 		timeout    = flag.Duration("timeout", 30*time.Minute, "overall time limit")
@@ -172,6 +173,7 @@ func main() {
 		SequentialStages:     *sequential,
 		ParallelStatements:   *parStmts,
 		NoAutomation:         *noAuto,
+		NoDisprove:           *noDisprove,
 		SkipSplit:            *noSplit,
 		NoExplain:            *noExplain,
 		StatementTimeout:     *stmtLimit,
@@ -387,10 +389,16 @@ func printResult(res *pipeline.Result) {
 			fmt.Printf("\nLean:  theorem %s %s\nMeans: %s\n", s.Name, oneLine(s.Signature), oneLine(s.BackTranslation))
 			if s.Answer != "" {
 				state := "not proved"
-				if s.Status == pipeline.StatusProved {
+				switch s.Status {
+				case pipeline.StatusProved:
 					state = "proved"
+				case pipeline.StatusDisproved:
+					state = "wrong: disproved"
 				}
 				fmt.Printf("Answer: %s (%s)\n", oneLine(s.Answer), state)
+			}
+			if s.Status == pipeline.StatusDisproved {
+				fmt.Printf("\nDISPROVED: the statement is false. Lean proved its negation:\n  theorem %s_false %s\n", s.Name, oneLine(s.Negation))
 			}
 		}
 		if s.Proof != "" {

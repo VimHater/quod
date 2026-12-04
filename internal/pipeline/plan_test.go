@@ -126,7 +126,7 @@ func (c *planChat) Chat(_ context.Context, r llm.Request) (*llm.Response, error)
 
 func runPlan(t *testing.T, c *planChat, fk *outlineLean, opts Options) (*Result, []Event) {
 	t.Helper()
-	opts.SkipSplit, opts.NoExplain, opts.NoAutomation = true, true, true
+	opts.SkipSplit, opts.NoExplain, opts.NoAutomation, opts.NoDisprove = true, true, true, true
 	if opts.Stages == nil {
 		opts.Stages = []Stage{{Name: "fast", Sessions: 1, Attempts: 1}}
 	}

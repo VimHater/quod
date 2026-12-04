@@ -67,8 +67,10 @@ type Options struct {
 	BudgetUSD float64 `json:"budget_usd,omitempty"` // LLM spending cap for this job
 	NoSplit   bool    `json:"no_split,omitempty"`
 	NoExplain bool    `json:"no_explain,omitempty"`
-	Attempts  int     `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
-	Parallel  int     `json:"parallel,omitempty"` // if > 0: sessions in every stage
+	// NoDisprove skips the disproof search alongside the first stage.
+	NoDisprove bool `json:"no_disprove,omitempty"`
+	Attempts   int  `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
+	Parallel   int  `json:"parallel,omitempty"` // if > 0: sessions in every stage
 	// ParallelStatements, if > 0, is how many independent statements run at
 	// once (1 = in order, each seeing every earlier one).
 	ParallelStatements int `json:"parallel_statements,omitempty"`

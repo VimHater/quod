@@ -39,7 +39,10 @@ type Options struct {
 	// nil means DefaultAutomation. NoAutomation skips this step.
 	Automation   []string
 	NoAutomation bool
-	SkipSplit    bool // treat the whole input as one statement
+	// NoDisprove turns off the disproof search that runs alongside the
+	// first stage (see disprove.go).
+	NoDisprove bool
+	SkipSplit  bool // treat the whole input as one statement
 	// ParallelStatements is how many statements are formalized and proved
 	// at once (default DefaultParallelStatements). A statement waits for
 	// the earlier ones the splitter says it uses and sees only those; 1
@@ -462,7 +465,7 @@ func (j *job) assemble(ctx context.Context, need [][]int) *lean.Snapshot {
 	var chain *lean.Snapshot
 	for k, sr := range j.res.Statements {
 		j.mu.Lock()
-		proved, code := sr.Status == StatusProved, sr.LeanCode
+		proved, code := sr.Status == StatusProved || sr.Status == StatusDisproved, sr.LeanCode
 		j.mu.Unlock()
 		if !proved {
 			continue
@@ -505,9 +508,12 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	}
 
 	j.setStatus(sr, StatusProving, "")
-	o, err := j.prove(ctx, sr, stmt, base, lemmas)
+	o, disproved, err := j.prove(ctx, sr, stmt, base, lemmas)
 	if err != nil {
 		return nil, err
+	}
+	if disproved {
+		return nil, j.disproved(ctx, sr, o)
 	}
 	if o == nil {
 		j.setStatus(sr, StatusFailed, fmt.Sprintf("no proof found in %d attempt(s)", len(sr.Attempts)))
@@ -687,30 +693,68 @@ func (j *job) statementProblem(ctx context.Context, sc *lean.StatementCheck, sig
 // stage ladder: each stage races its sessions, the first verified outcome
 // wins and cancels the rest, and the next (more expensive) stage only runs
 // if the current one found nothing. Returns (nil, nil) if all failed.
-func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, error) {
+// prove searches for a proof of the statement and, alongside, for a proof
+// of its negation. disproved reports that o proves the negation.
+func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (o *lean.Outcome, disproved bool, err error) {
 	limit := j.p.opts.StatementTimeout
 	if limit <= 0 {
 		return j.search(ctx, sr, stmt, base, lemmas)
 	}
 	sctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	o, err := j.search(sctx, sr, stmt, base, lemmas)
+	o, disproved, err = j.search(sctx, sr, stmt, base, lemmas)
 	if err != nil && ctx.Err() == nil && errors.Is(sctx.Err(), context.DeadlineExceeded) {
 		j.emit(Event{Type: EvTimedOut, Stmt: sr.Index, Message: fmt.Sprintf("statement time limit (%s) reached; moving on", limit)})
-		return nil, nil
+		return nil, false, nil
 	}
-	return o, err
+	return o, disproved, err
 }
 
-// search is prove without the per-statement time limit.
-func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, error) {
+// search is prove without the per-statement time limit. The disproof
+// search starts after the automation tactics and stops with the first
+// stage; whichever side succeeds first cancels the other.
+func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, bool, error) {
 	tgt := statementTarget{c: j.p.check, base: base, stmt: stmt}
 	if !j.p.opts.NoAutomation {
 		o, err := j.automate(ctx, sr, tgt, j.p.opts.Automation, "auto")
 		if err != nil || o != nil {
-			return o, err
+			return o, false, err
 		}
 	}
+	pctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	dis := j.startDisproof(ctx, sr, tgt, base, lemmas)
+	if dis != nil {
+		go func() {
+			select {
+			case <-dis.won:
+				cancel() // false: stop looking for a proof
+			case <-pctx.Done():
+			}
+		}()
+	}
+	o, err := j.proofSearch(pctx, sr, tgt, lemmas, dis.firstStageDone)
+	if o != nil || err != nil && !errors.Is(err, context.Canceled) {
+		dis.stop() // proved, or a fatal error: the disproof can stop too
+	}
+	if o != nil {
+		dis.result()
+		return o, false, nil
+	}
+	if d, derr := dis.result(); d != nil {
+		return d, true, nil
+	} else if err == nil || errors.Is(err, context.Canceled) && ctx.Err() == nil {
+		err = derr // the disproof's fatal error, if any
+	}
+	return nil, false, err
+}
+
+// proofSearch is the proof side of search: outlines first (if asked), the
+// stage ladder, then outlines. firstStageDone is called when the first
+// stage has ended.
+func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statementTarget, lemmas []llm.Lemma, firstStageDone func()) (*lean.Outcome, error) {
+	defer firstStageDone() // also when the ladder never runs
+	stmt := tgt.stmt
 	in := llm.ProveInput{Name: stmt.Name, Signature: stmt.Signature, Text: sr.Text, Context: lemmas}
 	failed := &failedSet{m: map[string]string{}}
 	sessionNo := 0
@@ -720,7 +764,7 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 			return o, err
 		}
 	}
-	o, err := j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
+	o, err := j.ladder(ctx, sr, tgt, in, &sessionNo, failed, firstStageDone)
 	if err != nil || o != nil {
 		return o, err
 	}
@@ -736,8 +780,11 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 // instead of waiting for the remaining rounds (unless SequentialStages).
 // The first proof from any stage wins and cancels the rest.
 func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
-	in llm.ProveInput, sessionNo *int, failed *failedSet) (*lean.Outcome, error) {
+	in llm.ProveInput, sessionNo *int, failed *failedSet, firstStageDone func()) (*lean.Outcome, error) {
 	stages := j.p.stages()
+	if firstStageDone == nil {
+		firstStageDone = func() {}
+	}
 	announce := func(i int) {
 		st := stages[i]
 		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
@@ -747,6 +794,9 @@ func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
 		for i, st := range stages {
 			announce(i)
 			o, err := j.runStage(ctx, sr, tgt, in, st, sessionNo, failed, nil)
+			if i == 0 {
+				firstStageDone()
+			}
 			if err != nil || o != nil {
 				return o, err
 			}
@@ -778,6 +828,9 @@ func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
 		// never written concurrently.
 		go func() {
 			o, err := j.runStage(ctx, sr, tgt, in, stages[i], sessionNo, failed, func() { start(i + 1) })
+			if i == 0 {
+				firstStageDone()
+			}
 			results <- res{o, err}
 		}()
 	}
@@ -1209,9 +1262,13 @@ func (j *job) verify(ctx context.Context, base *lean.Snapshot) error {
 	var proved []*StatementResult
 	var items []lean.VerifyItem
 	for _, sr := range j.res.Statements {
-		if sr.Status == StatusProved {
+		switch sr.Status {
+		case StatusProved:
 			proved = append(proved, sr)
 			items = append(items, lean.VerifyItem{Name: sr.Name, Signature: sr.Signature})
+		case StatusDisproved: // its negation is what was proved
+			proved = append(proved, sr)
+			items = append(items, lean.VerifyItem{Name: sr.Name + negSuffix, Signature: sr.Negation})
 		}
 	}
 	if len(items) == 0 {
@@ -1234,9 +1291,13 @@ func (j *job) verify(ctx context.Context, base *lean.Snapshot) error {
 	j.res.Verification = rep
 	rejected := 0
 	for _, sr := range proved {
-		it, ok := rep.Item(sr.Name)
+		name := sr.Name
+		if sr.Status == StatusDisproved {
+			name += negSuffix
+		}
+		it, ok := rep.Item(name)
 		if !ok {
-			it = lean.VerifiedItem{Name: sr.Name, Error: "missing from verification report"}
+			it = lean.VerifiedItem{Name: name, Error: "missing from verification report"}
 		}
 		sr.Verification = &it
 		if !it.OK {
@@ -1262,7 +1323,7 @@ func (j *job) leanFile(base *lean.Snapshot) string {
 		b.WriteString(code + "\n")
 	}
 	for _, sr := range j.res.Statements {
-		if sr.Status == StatusProved || sr.Signature == "" {
+		if sr.Status == StatusProved || sr.Status == StatusDisproved || sr.Signature == "" {
 			continue
 		}
 		fmt.Fprintf(&b, "\n/- Not proved (%s):\ntheorem %s %s := by\n  sorry\n-/\n", sr.Status, sr.Name, sr.Signature)
@@ -1276,6 +1337,9 @@ func (j *job) summary() string {
 		counts[sr.Status]++
 	}
 	s := fmt.Sprintf("%d/%d proved", counts[StatusProved], len(j.res.Statements))
+	if n := counts[StatusDisproved]; n > 0 {
+		s += fmt.Sprintf(", %d disproved", n)
+	}
 	if n := counts[StatusRejected]; n > 0 {
 		s += fmt.Sprintf(" (%d rejected as unsuitable)", n)
 	}

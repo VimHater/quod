@@ -540,8 +540,18 @@ func (s *ProofSession) Restart(summary string) {
 func (s *ProofSession) Rounds() int { return s.dropped + len(s.rounds) }
 
 // Explain describes a verified proof in plain language.
+// ExplainFalse explains why a statement is false, given a verified proof of
+// its negation (name, signature are the negation's).
+func (a *Agent) ExplainFalse(ctx context.Context, text, name, signature, proof, language string) (string, error) {
+	return a.explain(ctx, "The statement is FALSE: Lean verified the proof of its negation below. Explain why it is false, centred on the counterexample.\n\nStatement: "+text, name, signature, proof, language)
+}
+
 func (a *Agent) Explain(ctx context.Context, text, name, signature, proof, language string) (string, error) {
-	u := fmt.Sprintf("Statement: %s\n\nVerified Lean proof:\n```lean\ntheorem %s %s := by\n%s\n```", text, name, signature, indentLines(proof, "  "))
+	return a.explain(ctx, "Statement: "+text, name, signature, proof, language)
+}
+
+func (a *Agent) explain(ctx context.Context, head, name, signature, proof, language string) (string, error) {
+	u := fmt.Sprintf("%s\n\nVerified Lean proof:\n```lean\ntheorem %s %s := by\n%s\n```", head, name, signature, indentLines(proof, "  "))
 	if language != "" {
 		u += fmt.Sprintf("\n\nWrite the explanation in %s.", oneLine(language))
 	}

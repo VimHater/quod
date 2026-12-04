@@ -82,7 +82,7 @@ function remember(id, fields) {
 function compactJob(job, splitText) {
   const statements = (job.statements || []).map((s) => ({
     index: s.index, name: s.name, text: s.text, signature: s.signature, back_translation: s.back_translation,
-    formalization_notes: s.formalization_notes, answer: s.answer, status: s.status, proof: s.proof, explanation: s.explanation,
+    formalization_notes: s.formalization_notes, answer: s.answer, negation: s.negation, status: s.status, proof: s.proof, explanation: s.explanation,
     error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
     attempts: { length: (s.attempts || []).length },
   }));
@@ -405,6 +405,7 @@ function describe(ev) {
     case "restarted": case "gave_up": case "timed_out": return ["warn", tag + ev.message];
     case "planning": case "planned": case "step_done": return ["", tag + ev.message];
     case "proved": return ["ok", `${tag}PROVED`];
+    case "disproved": return ["warn", `${tag}DISPROVED: the statement is false (Lean proved its negation)`];
     case "rejected": return ["bad", `${tag}REJECTED: ${ev.message || ""}`];
     case "failed": return ["bad", `${tag}FAILED: ${ev.statement?.error || ""}`];
     case "explained": return ["dim", `${tag}explanation ready`];
@@ -440,6 +441,7 @@ function activity(ev) {
 const BADGE = {
   pending: ["", "waiting"], formalizing: ["run", "formalizing"], proving: ["run", "proving"],
   confirm: ["warn", "check the statement"], proved: ["ok", "proved"], failed: ["bad", "failed"],
+  disproved: ["dis", "disproved"],
   rejected: ["bad", "rejected"], canceled: ["bad", "canceled"], unverified: ["warn", "unverified"],
 };
 
@@ -513,12 +515,13 @@ function card(x, idx) {
     text: el("p", { class: "text", hidden: true }),
     sig: el("pre", { class: "wrap", hidden: true }),
     means: el("p", { class: "means math", hidden: true }),
+    negation: el("div", { class: "negation", hidden: true }),
     answer: el("div", { class: "answer", hidden: true }),
     extra: el("div", { class: "reply-body" }),
   };
   c.root = el("article", { class: "card stmt" },
     el("div", { class: "stmt-head" }, el("strong", {}, `stmt_${idx}`), c.badge, c.activity),
-    c.text, c.answer, c.sig, c.means, c.extra);
+    c.text, c.answer, c.negation, c.sig, c.means, c.extra);
   // keep cards in statement order
   const after = [...x.stmts.keys()].filter((k) => k > idx).sort((a, b) => a - b)[0];
   if (after != null) x.cards.insertBefore(c.root, x.stmts.get(after).root); else x.cards.append(c.root);
@@ -535,12 +538,20 @@ function setBadge(c, status) {
 }
 
 function fillStatement(c, s) {
+  if (s.negation) {
+    // False: Lean proved the negation, shown above the original statement.
+    c.negation.replaceChildren(
+      el("p", { class: "negation-head" }, el("strong", {}, "False."), " Lean proved its negation:"),
+      el("pre", { class: "wrap" }, `theorem ${s.name}_false ${s.negation.trim()}`));
+    c.negation.hidden = false;
+  }
   if (s.text) { c.text.textContent = oneLine(s.text); c.text.hidden = false; }
   if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
   if (s.back_translation) { richText(c.means, "**Means:** " + s.back_translation); c.means.hidden = false; }
   if (s.answer) {
     // The theorem states the answer, so it is checked exactly when the proof is.
-    const state = s.status === "proved" ? ["ok", "✓ proved"] : ["failed", "rejected", "canceled", "unverified"].includes(s.status) ? ["bad", "not proved"] : ["", "to be proved"];
+    const state = s.status === "proved" ? ["ok", "✓ proved"] : s.status === "disproved" ? ["bad", "✗ wrong (disproved)"]
+      : ["failed", "rejected", "canceled", "unverified"].includes(s.status) ? ["bad", "not proved"] : ["", "to be proved"];
     c.answer.replaceChildren(el("span", { class: "answer-label" }, "Answer"), richText(el("span", { class: "answer-value" }), s.answer),
       el("span", { class: "answer-state " + state[0] }, state[1]));
     c.answer.hidden = false;
@@ -571,6 +582,10 @@ async function onEvent(x, ev) {
           if (job.pending_confirmation?.index === ev.proposal.index) showConfirm(x, c, ev.proposal);
         } catch {}
       }
+      break;
+    case "disproved":
+      setBadge(c, "disproved"); c.activity.textContent = "";
+      if (ev.statement) fillStatement(c, ev.statement);
       break;
     case "proved": {
       setBadge(c, "proved"); c.activity.textContent = "";
@@ -651,6 +666,7 @@ function renderFinal(x, job) {
   if (job.id && ["done", "failed", "canceled"].includes(job.state)) {
     const ss = job.statements || [];
     remember(job.id, { input: job.input, title: job.title || history.find((e) => e.id === job.id)?.title, state: job.state, proved: ss.filter((s) => s.status === "proved").length,
+      disproved: ss.filter((s) => s.status === "disproved").length,
       total: ss.length, job: compactJob(job, x.status.textContent) });
   }
   for (const s of job.statements || []) {
@@ -663,13 +679,14 @@ function renderFinal(x, job) {
     if (s.formalization_notes) c.extra.append(el("p", { class: "notes" }, "Notes: " + s.formalization_notes));
     const actions = el("div", { class: "actions" });
     if (s.proof) {
+      const what = s.status === "disproved" ? "disproof" : "proof";
       const pre = el("pre", { hidden: true }, s.proof);
       const btn = el("button", { type: "button", class: "small", "aria-expanded": "false", onclick: () => {
         pre.hidden = !pre.hidden;
-        btn.textContent = pre.hidden ? "Show proof" : "Hide proof";
+        btn.textContent = (pre.hidden ? "Show " : "Hide ") + what;
         btn.setAttribute("aria-expanded", String(!pre.hidden));
-      } }, "Show proof");
-      actions.append(btn, copyButton(() => s.proof, "Copy proof"));
+      } }, "Show " + what);
+      actions.append(btn, copyButton(() => s.proof, "Copy " + what));
       c.extra.append(actions, pre);
     }
     if (s.explanation) showExplanation(c, s.explanation);
@@ -679,11 +696,13 @@ function renderFinal(x, job) {
   }
   const total = (job.statements || []).length;
   const proved = (job.statements || []).filter((s) => s.status === "proved").length;
+  const disproved = (job.statements || []).filter((s) => s.status === "disproved").length;
   const took = job.started && job.finished ? " · " + duration(job.started, job.finished) : "";
   if (job.state === "done") {
-    const checked = proved && (job.statements || []).every((s) => s.status !== "proved" || s.verification?.ok);
-    x.summary.textContent = `${proved}/${total} proved${checked ? " · kernel re-check ✓" : ""}${took}`;
-    x.summary.className = "summary " + (proved === total && total ? "ok" : "bad");
+    const settled = (job.statements || []).filter((s) => s.status === "proved" || s.status === "disproved");
+    const checked = settled.length && settled.every((s) => s.verification?.ok);
+    x.summary.textContent = `${proved}/${total} proved${disproved ? ` · ${disproved} disproved` : ""}${checked ? " · kernel re-check ✓" : ""}${took}`;
+    x.summary.className = "summary " + (proved + disproved === total && total ? "ok" : "bad");
   } else {
     x.summary.textContent = `${job.state}${job.error ? ": " + job.error : ""}${took}`;
     x.summary.className = "summary bad";
@@ -839,7 +858,7 @@ async function refreshJobs() {
       const j = byId.get(e.id);
       if (!j) { e.state = "expired"; continue; }
       Object.assign(e, { input: e.input || j.input, title: e.title || j.title, state: j.awaiting_confirmation ? "awaiting_confirmation" : j.state,
-        proved: j.proved, total: j.total, created: e.created || j.created });
+        proved: j.proved, disproved: j.disproved, total: j.total, created: e.created || j.created });
     }
     saveHistory();
     renderHistory();
@@ -878,7 +897,10 @@ function renderHistory() {
     let sub, cls = "";
     if (j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
     else if (j.state === "queued" || j.state === "running") sub = j.state + "…";
-    else if (j.state === "done") { sub = `${j.proved ?? "?"}/${j.total ?? "?"} proved`; cls = j.total && j.proved === j.total ? "ok" : "bad"; }
+    else if (j.state === "done") {
+      sub = `${j.proved ?? "?"}/${j.total ?? "?"} proved` + (j.disproved ? `, ${j.disproved} disproved` : "");
+      cls = j.total && (j.proved || 0) + (j.disproved || 0) === j.total ? "ok" : "bad";
+    }
     else if (j.state === "expired") { sub = "no longer on the server"; }
     else if (j.state === "unknown" || !j.state) sub = "…";
     else { sub = j.state; cls = "bad"; }

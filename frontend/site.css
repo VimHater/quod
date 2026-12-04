@@ -12,6 +12,7 @@
   --ok: #18794e;
   --bad: #c4321e;
   --warn: #a15c00;
+  --dis: #b4471b;
   --code-bg: #f1f0ec;
   --radius: 10px;
   --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
@@ -30,6 +31,7 @@
     --ok: #4cc38a;
     --bad: #ff7a66;
     --warn: #f0b35a;
+    --dis: #ff9466;
     --code-bg: #232321;
     color-scheme: dark;
   }

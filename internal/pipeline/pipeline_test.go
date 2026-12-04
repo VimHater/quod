@@ -73,6 +73,8 @@ type fakeLean struct {
 	bases   []string // base Code() seen per CheckProof
 	queries []string // tool queries
 	clash   string   // Query reports an error for code containing this
+	// plausible, if set, is the error a `plausible` check reports.
+	plausible string
 }
 
 func (f *fakeLean) CheckStatement(_ context.Context, base *lean.Snapshot, s lean.Statement) (*lean.StatementCheck, error) {
@@ -103,6 +105,18 @@ func (f *fakeLean) CheckProof(_ context.Context, base *lean.Snapshot, s lean.Sta
 	f.bases = append(f.bases, base.Code())
 	f.mu.Unlock()
 	a := lean.NewAttempt(s, body)
+	if a.Body == "plausible" && f.plausible != "" {
+		d := lean.Diagnostic{Message: lean.Message{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: f.plausible}, Kind: lean.KindOther}
+		return &lean.Outcome{Attempt: a, Verdict: lean.Verdict{Errors: []lean.Diagnostic{d}}}, nil
+	}
+	if strings.HasSuffix(s.Name, "_false") { // a negation: only "counter" proves it
+		if a.Body == "counter" {
+			res := &lean.Result{Snapshot: base.Extend(a.Code), Messages: []lean.Message{{Severity: "info", Pos: lean.Pos{Line: a.AxiomsLine}, Data: "HARNESS_AXIOMS_OK " + s.Name + ": []"}}}
+			return &lean.Outcome{Attempt: a, Result: res, Verdict: lean.Judge(a, res)}, nil
+		}
+		body = "bad"
+		a = lean.NewAttempt(s, body)
+	}
 	if err := lean.CheckForbidden(a.Body); err != nil {
 		d := lean.Diagnostic{Message: lean.Message{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: err.Error()}, Kind: lean.KindForbidden}
 		return &lean.Outcome{Attempt: a, Verdict: lean.Verdict{Errors: []lean.Diagnostic{d}}}, nil
@@ -140,6 +154,7 @@ func run(t *testing.T, fl *fakeLLM, fk *fakeLean, opts Options, hooks Hooks, inp
 // legacy makes older tests deterministic: one stage, 6 attempts, no
 // automation, unless the test configures those itself.
 func legacy(o Options) Options {
+	o.NoDisprove = true // disproof has its own tests (disprove_test.go)
 	if o.Stages == nil {
 		o.Stages = []Stage{{Name: "test", Sessions: 1, Attempts: 6}}
 	}
@@ -508,7 +523,7 @@ func (f *tryThisLean) CheckProof(ctx context.Context, base *lean.Snapshot, s lea
 
 func TestAutomationKeepsExactSuggestion(t *testing.T) {
 	fl := &fakeLLM{formal: []string{formal("stmt_1", ": 1 ≤ 1")}}
-	p := New(llm.NewAgent(fl, llm.Options{}), &tryThisLean{}, Options{SkipSplit: true, NoExplain: true, Automation: []string{"omega", "exact?"}})
+	p := New(llm.NewAgent(fl, llm.Options{}), &tryThisLean{}, Options{SkipSplit: true, NoExplain: true, NoDisprove: true, Automation: []string{"omega", "exact?"}})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)
@@ -589,7 +604,7 @@ func TestStagesOverlap(t *testing.T) {
 		{Name: "cheap", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 3},
 		{Name: "deep", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortHigh}, Sessions: 1, Attempts: 1},
 	}
-	p := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, Stages: stages})
+	p := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: stages})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res, err := p.Run(ctx, "x", Hooks{})
@@ -682,7 +697,7 @@ func TestToolStage(t *testing.T) {
 	}
 	fk := &fakeLean{}
 	stages := []Stage{{Name: "tools", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 2, Tools: true}}
-	p := New(llm.NewAgent(tc, llm.Options{}), fk, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, Stages: stages})
+	p := New(llm.NewAgent(tc, llm.Options{}), fk, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: stages})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)
@@ -725,7 +740,7 @@ func TestToolStageBudget(t *testing.T) {
 		turns:   []llm.Response{loop, loop, loop},
 	}
 	stages := []Stage{{Name: "tools", Sessions: 1, Attempts: 1, Tools: true, MaxToolCalls: 2}}
-	p := New(llm.NewAgent(tc, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, Stages: stages})
+	p := New(llm.NewAgent(tc, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: stages})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)

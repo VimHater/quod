@@ -214,3 +214,10 @@ fieldset input[type="number"], fieldset select {
 .answer-state { font-size: 12px; color: var(--muted); }
 .answer-state.ok { color: var(--ok); font-weight: 600; }
 .answer-state.bad { color: var(--bad); }
+
+/* disproved */
+.badge.dis { color: var(--dis, #b4471b); }
+.negation { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--dis, #b4471b); }
+.negation-head { margin: 0; font-size: 14px; color: var(--dis, #b4471b); }
+.negation pre { background: var(--code-bg); }
+.events .warn { color: var(--warn); }

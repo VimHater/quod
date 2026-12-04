@@ -73,7 +73,7 @@ func (c *byName) Chat(ctx context.Context, r llm.Request) (*llm.Response, error)
 
 func runParallel(t *testing.T, c *byName, fk *fakeLean, opts Options, hooks Hooks) *Result {
 	t.Helper()
-	opts.NoExplain, opts.NoAutomation, opts.NoPlan = true, true, true
+	opts.NoExplain, opts.NoAutomation, opts.NoPlan, opts.NoDisprove = true, true, true, true
 	if opts.Stages == nil {
 		opts.Stages = []Stage{{Name: "test", Sessions: 1, Attempts: 2}}
 	}
@@ -262,7 +262,7 @@ func TestFatalErrorCancelsParallelStatements(t *testing.T) {
 			},
 		},
 	}
-	opts := Options{NoExplain: true, NoAutomation: true, NoPlan: true, Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 2}}}
+	opts := Options{NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 2}}}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res, err := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, opts).Run(ctx, "x", Hooks{})

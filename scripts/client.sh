@@ -155,6 +155,7 @@ elif .type == "attempt" then .attempt as $a |
   + "  (llm \($a.llm_time | secs)s, \($a.reasoning_tokens // 0) thinking tok\(if ($a.tool_calls // 0) > 0 then ", \($a.tool_calls) tool calls" else "" end), lean \($a.lean_time | ms)ms, $\((($a.cost_usd // 0) * 10000 | round) / 10000))"
   + (if $verbose and ($a.feedback // "") != "" then "\n" + ($a.feedback | split("\n") | map("      │ " + .) | join("\n")) else "" end)
 elif .type == "proved" then "\(tag)PROVED"
+elif .type == "disproved" then "\(tag)DISPROVED: the statement is false (Lean proved its negation)"
 elif .type == "failed" then "\(tag)FAILED: \(.statement.error // "")"
 elif .type == "explained" then "\(tag)explanation ready"
 elif .type == "stage" or .type == "automation" or .type == "thinking" then "\(tag)\(.message)"
@@ -261,7 +262,8 @@ print_result() { # $1 = job id
       "\($B)── \(.name) [\(if .status == "proved" then $G else $X end)\(.status)\($R)\($B)] ──\($R)",
       "  \(.text | one)",
       (if .signature then "  Lean:  theorem \(.name) \(.signature | one)\n  Means: \(.back_translation // "" | one)" else empty end),
-      (if (.answer // "") != "" then "  Answer: \(.answer | one)" + (if .status == "proved" then " (proved)" else " (not proved)" end) else empty end),
+      (if (.answer // "") != "" then "  Answer: \(.answer | one)" + (if .status == "proved" then " (proved)" elif .status == "disproved" then " (wrong: disproved)" else " (not proved)" end) else empty end),
+      (if .status == "disproved" then "  DISPROVED: the statement is false. Lean proved its negation:\n    theorem \(.name)_false \(.negation | one)" else empty end),
       (if .proof then "  Proof:\n\(.proof | ind)" else empty end),
       (if .verification.ok then "  Independently verified (kernel re-check; axioms: \(.verification.axioms | join(", ")))" else empty end),
       (if .explanation then "  Explanation:\n\(.explanation | ind)" else empty end),

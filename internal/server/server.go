@@ -290,15 +290,16 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request, m *jobs.Manag
 }
 
 type jobSummary struct {
-	ID       string     `json:"id"`
-	State    jobs.State `json:"state"`
-	Input    string     `json:"input"`
-	Title    string     `json:"title,omitempty"`
-	Created  time.Time  `json:"created"`
-	Proved   int        `json:"proved"`
-	Total    int        `json:"total"`
-	CostUSD  float64    `json:"cost_usd"`
-	Awaiting bool       `json:"awaiting_confirmation,omitempty"`
+	ID        string     `json:"id"`
+	State     jobs.State `json:"state"`
+	Input     string     `json:"input"`
+	Title     string     `json:"title,omitempty"`
+	Created   time.Time  `json:"created"`
+	Proved    int        `json:"proved"`
+	Disproved int        `json:"disproved,omitempty"`
+	Total     int        `json:"total"`
+	CostUSD   float64    `json:"cost_usd"`
+	Awaiting  bool       `json:"awaiting_confirmation,omitempty"`
 }
 
 func (s *Server) listJobs(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
@@ -315,8 +316,11 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request, m *jobs.Manage
 		sum := jobSummary{ID: v.ID, State: v.State, Input: truncate(v.Input, 200), Title: v.Title, Created: v.Created,
 			Total: len(v.Statements), CostUSD: v.CostUSD, Awaiting: v.Pending != nil}
 		for _, st := range v.Statements {
-			if st.Status == pipeline.StatusProved {
+			switch st.Status {
+			case pipeline.StatusProved:
 				sum.Proved++
+			case pipeline.StatusDisproved:
+				sum.Disproved++
 			}
 		}
 		out = append(out, sum)

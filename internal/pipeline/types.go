@@ -21,6 +21,7 @@ const (
 	StatusProving     Status = "proving"
 	StatusProved      Status = "proved"
 	StatusFailed      Status = "failed"               // formalized, but no proof found
+	StatusDisproved   Status = "disproved"            // Lean proved the negation: the statement is false
 	StatusUnformal    Status = "formalization_failed" // no Lean statement accepted
 	StatusRejected    Status = "rejected"             // not suitable (open problem, not a statement to prove, ...): not attempted
 	StatusUnverified  Status = "unverified"           // proof found, but independent verification could not run
@@ -42,7 +43,11 @@ type StatementResult struct {
 	Answer string `json:"answer,omitempty"`
 	// Language is the statement's language (from the formalizer); the
 	// back-translation and explanation are written in it.
-	Language        string `json:"language,omitempty"`
+	Language string `json:"language,omitempty"`
+	// Negation is the signature of the statement's negation when it was
+	// disproved (Status disproved): Proof and LeanCode then prove
+	// "theorem <Name>_false <Negation>".
+	Negation        string `json:"negation,omitempty"`
 	BackTranslation string `json:"back_translation,omitempty"`
 	Status          Status `json:"status"`
 	Proof           string `json:"proof,omitempty"`     // verified tactic script
@@ -111,6 +116,7 @@ const (
 	EvAttempt        EventType = "attempt"         // proof attempt finished (Attempt set)
 	EvProved         EventType = "proved"
 	EvFailed         EventType = "failed"
+	EvDisproved      EventType = "disproved" // Statement set (Negation, Proof)
 	EvExplained      EventType = "explained"
 	EvAutomation     EventType = "automation" // automation tactics tried (Message: outcome)
 	EvStage          EventType = "stage"      // proof search moved to a ladder stage

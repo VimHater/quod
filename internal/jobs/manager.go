@@ -415,6 +415,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		ParallelStatements:   j.Options.ParallelStatements,
 		SkipSplit:            j.Options.NoSplit,
 		NoExplain:            j.Options.NoExplain,
+		NoDisprove:           j.Options.NoDisprove,
 		MaxStatements:        m.cfg.MaxStatements,
 		StatementTimeout:     m.cfg.StatementTimeout,
 		NoPlan:               j.Options.Plan == PlanOff || (m.cfg.NoPlan && j.Options.Plan == PlanDefault),
