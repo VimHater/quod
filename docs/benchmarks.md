@@ -62,8 +62,9 @@ plain-text problem per file:
 | `g1` | geometry, one or two steps | midline MN = BC/2, Thales (angle in a semicircle) |
 | `g2` | geometry, a computation or a classic fact | median length (Apollonius), reflection of the orthocenter in a side lies on the circumcircle |
 | `g3` | geometry, hard | nine-point circle, IMO 2026 Problem 2 |
+| `g4` | olympiad geometry (IMO P1/P2/P4/P5 level) | IMO 2008 P1 (six points concyclic), IMO 2009 P2 (OP = OQ from a tangency), IMO 2012 P5 (MK = ML), IMO 2013 P4 (X, Y, H collinear), IMO 2014 P4 (BM and CN meet on the circumcircle) |
 
-Tiers 1-4 are classic problems, likely in the models' training data; most
+Tiers 1-4 and `g4` are classic problems, likely in the models' training data; most
 have public Lean proofs. Tier 5 takes the IMO 2025 Shortlist problems that
 were not IMO 2025 contest problems (those were public from July 2025); the
 shortlist stayed confidential until IMO 2026. The answers are listed here,
@@ -83,8 +84,8 @@ that loses one there is a regression.
 **Fixed Lean statements.** `bench/problems_in_lean/` holds every problem as a Lean
 theorem (`:= by sorry`): the 25 non-geometry ones are the formalizations of
 the 2026-12-03 suite run, reviewed as faithful; the geometry ones were
-written for the tier (IMO 2026 P2 is the formalization of the run that
-proved it). All 31 elaborate in Lean. Giving a file as input skips
+written for their tiers (IMO 2026 P2 is the formalization of the run that
+proved it). All 36 elaborate in Lean. Giving a file as input skips
 formalization, so runs measure proof search only and compare exactly the
 same statements:
 
