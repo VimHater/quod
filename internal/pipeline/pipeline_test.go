@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -523,7 +524,7 @@ func TestStageLadder(t *testing.T) {
 		{Name: "cheap", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 2},
 		{Name: "deep", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortHigh}, Sessions: 1, Attempts: 2},
 	}
-	res, err, events := run(t, fl, &fakeLean{}, Options{SkipSplit: true, NoExplain: true, Stages: stages}, Hooks{}, "x")
+	res, err, events := run(t, fl, &fakeLean{}, Options{SkipSplit: true, NoExplain: true, Stages: stages, SequentialStages: true}, Hooks{}, "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -555,6 +556,70 @@ func TestStageLadder(t *testing.T) {
 	}
 }
 
+// slowSecond answers proof requests by effort: effort none fails at once
+// on its first attempt and then hangs until canceled; other efforts prove.
+type slowSecond struct {
+	fakeLLM
+	cheap atomic.Int32
+}
+
+func (c *slowSecond) Chat(ctx context.Context, r llm.Request) (*llm.Response, error) {
+	if !strings.Contains(r.Messages[0].Content, "write tactic proofs") {
+		return c.fakeLLM.Chat(ctx, r)
+	}
+	if r.Effort != llm.EffortNone {
+		return &llm.Response{Content: proof("good")}, nil
+	}
+	if c.cheap.Add(1) == 1 {
+		return &llm.Response{Content: proof("bad")}, nil
+	}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestStagesOverlap(t *testing.T) {
+	// The cheap stage's second attempt never returns: the deep stage must
+	// start once the first attempt failed, prove it, and cancel the rest.
+	c := &slowSecond{fakeLLM: fakeLLM{formal: []string{formal("stmt_1", ": 1 = 1")}}}
+	stages := []Stage{
+		{Name: "cheap", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 3},
+		{Name: "deep", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortHigh}, Sessions: 1, Attempts: 1},
+	}
+	p := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, Stages: stages})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := p.Run(ctx, "x", Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Statements[0]
+	if s.Status != StatusProved || len(s.Attempts) != 2 || s.Attempts[1].Stage != "deep" {
+		t.Fatalf("stmt = %+v", s)
+	}
+}
+
+func TestStagesOverlapWaitsForEverySession(t *testing.T) {
+	// Two cheap sessions; one fails its first attempt, the other is still
+	// thinking: the deep stage must not start yet.
+	fl := &fakeLLM{formal: []string{formal("stmt_1", ": 1 = 1")}, proofs: []string{proof("bad"), proof("good")}}
+	stages := []Stage{
+		{Name: "cheap", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 2, Attempts: 1},
+		{Name: "deep", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortHigh}, Sessions: 1, Attempts: 1},
+	}
+	res, err, events := run(t, fl, &fakeLean{}, Options{SkipSplit: true, NoExplain: true, Stages: stages}, Hooks{}, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := res.Statements[0]; s.Status != StatusProved || s.Attempts[len(s.Attempts)-1].Stage != "cheap" {
+		t.Fatalf("stmt = %+v", s)
+	}
+	for _, e := range events {
+		if e.Type == EvStage && strings.Contains(e.Message, `"deep"`) {
+			t.Error("deep stage started although a cheap session found the proof")
+		}
+	}
+}
+
 func TestRepeatsSharedAcrossSessions(t *testing.T) {
 	// Two stages; the second stage repeats a body that failed in the first.
 	fl := &fakeLLM{
@@ -563,7 +628,7 @@ func TestRepeatsSharedAcrossSessions(t *testing.T) {
 	}
 	fk := &fakeLean{}
 	stages := []Stage{{Name: "a", Sessions: 1, Attempts: 1}, {Name: "b", Sessions: 1, Attempts: 2}}
-	res, _, _ := run(t, fl, fk, Options{SkipSplit: true, NoExplain: true, Stages: stages}, Hooks{}, "x")
+	res, _, _ := run(t, fl, fk, Options{SkipSplit: true, NoExplain: true, Stages: stages, SequentialStages: true}, Hooks{}, "x")
 	s := res.Statements[0]
 	if s.Status != StatusProved || s.Attempts[1].ErrorKinds[0] != "repeated" || !strings.Contains(s.Attempts[1].Feedback, "linarith failed") {
 		t.Fatalf("stmt = %+v", s)

@@ -50,6 +50,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-model`, `-aux-model` | `PROVER_MODEL`, `AUX_MODEL` | prover and formalizing models (see below) |
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
+| `-sequential-stages` | off | start each stage only after the previous one ended, instead of once all its sessions failed their first attempt |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
 | `-formalize-attempts` | 3 | Lean-rejected formalizations before giving up (server: same flag) |
 | `-no-plan`, `-plan-first` | off | no outline stage / start with outlines (see How it works; server: `-no-plan`) |
@@ -328,9 +329,12 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
   `simp`, `positivity`, `linarith`, `nlinarith`, `aesop` and `exact?` are
   tried directly in Lean, with no LLM cost. If `exact?` succeeds, the term it
   found becomes the proof. Then the model works up a ladder of stages, each
-  racing parallel sessions (propose → Lean check → feedback). A stage runs
-  only if the previous one failed, and failed proofs are shared across
-  sessions:
+  racing parallel sessions (propose → Lean check → feedback). Most proofs
+  are a session's first attempt, so once every session of a stage has
+  failed its first attempt the next stage starts alongside it
+  (`-sequential-stages` waits for the stage to end instead). The first
+  proof from any stage wins and stops the rest; failed proofs are shared
+  across sessions:
 
   | stage | effort | tools | sessions × attempts |
   |---|---|---|---|

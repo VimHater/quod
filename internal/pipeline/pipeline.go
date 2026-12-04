@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mathprover/internal/lean"
@@ -29,6 +30,11 @@ type Options struct {
 	// stage's Attempts and Sessions.
 	MaxProofAttempts int
 	ParallelSessions int
+	// SequentialStages runs each stage only after the previous one has
+	// ended. By default the next stage starts as soon as every session of
+	// the current one has failed its first attempt; the current stage
+	// keeps going, and the first proof from either wins.
+	SequentialStages bool
 	// Automation tactics are tried directly in Lean before any LLM call;
 	// nil means DefaultAutomation. NoAutomation skips this step.
 	Automation    []string
@@ -525,19 +531,97 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 			return o, err
 		}
 	}
-	stages := j.p.stages()
-	for i, st := range stages {
-		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
-			i+1, len(stages), st.Name, st.Spec.Model, effortName(st.Spec.Effort), st.Sessions, st.Attempts)})
-		o, err := j.runStage(ctx, sr, tgt, in, st, &sessionNo, failed)
-		if err != nil || o != nil {
-			return o, err
-		}
+	o, err := j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
+	if err != nil || o != nil {
+		return o, err
 	}
 	if !j.p.opts.NoPlan && !j.p.opts.PlanFirst {
 		return j.plan(ctx, sr, tgt, in, &sessionNo, "no direct proof found")
 	}
 	return nil, nil
+}
+
+// ladder runs the stages. Most proofs come from a session's first attempt
+// (21 of 24 fast-stage proofs in the suite), so once every session of a
+// stage has failed its first attempt the next stage starts alongside it
+// instead of waiting for the remaining rounds (unless SequentialStages).
+// The first proof from any stage wins and cancels the rest.
+func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
+	in llm.ProveInput, sessionNo *int, failed *failedSet) (*lean.Outcome, error) {
+	stages := j.p.stages()
+	announce := func(i int) {
+		st := stages[i]
+		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
+			i+1, len(stages), st.Name, st.Spec.Model, effortName(st.Spec.Effort), st.Sessions, st.Attempts)})
+	}
+	if j.p.opts.SequentialStages {
+		for i, st := range stages {
+			announce(i)
+			o, err := j.runStage(ctx, sr, tgt, in, st, sessionNo, failed, nil)
+			if err != nil || o != nil {
+				return o, err
+			}
+		}
+		return nil, nil
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type res struct {
+		o   *lean.Outcome
+		err error
+	}
+	results := make(chan res, len(stages))
+	var mu sync.Mutex
+	started := 0
+	var start func(i int)
+	start = func(i int) {
+		mu.Lock()
+		if i >= len(stages) || i < started || ctx.Err() != nil {
+			mu.Unlock()
+			return
+		}
+		started = i + 1
+		mu.Unlock()
+		announce(i)
+		// runStage numbers its sessions before it starts them, and the next
+		// stage can only start from one of those sessions, so sessionNo is
+		// never written concurrently.
+		go func() {
+			o, err := j.runStage(ctx, sr, tgt, in, stages[i], sessionNo, failed, func() { start(i + 1) })
+			results <- res{o, err}
+		}()
+	}
+	start(0)
+
+	var win *lean.Outcome
+	var firstErr error
+	// A stage starts its successor before it returns, so once every
+	// started stage has returned none is left running or about to start.
+	// (None starts at all if ctx is already done.)
+	running := func(done int) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return done < started
+	}
+	for done := 0; running(done); done++ {
+		r := <-results
+		switch {
+		case r.o != nil && win == nil:
+			win = r.o
+			cancel()
+		case r.err != nil && firstErr == nil && !errors.Is(r.err, context.Canceled):
+			firstErr = r.err
+			cancel()
+		}
+	}
+	if win != nil {
+		return win, nil
+	}
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return nil, ctx.Err()
 }
 
 // DefaultAutomation is tried, in order, before any LLM call. Each runs as
@@ -609,20 +693,36 @@ func (f *failedSet) add(body, feedback string) {
 }
 
 // runStage races st.Sessions sessions; the first verified outcome wins.
+// runStage races the stage's sessions. If firstRound is set, it is called
+// once every session has failed its first attempt (or ended without a
+// proof), unless the stage was canceled or found a proof.
 func (j *job) runStage(ctx context.Context, sr *StatementResult, tgt proofTarget,
-	in llm.ProveInput, st Stage, sessionNo *int, failed *failedSet) (*lean.Outcome, error) {
+	in llm.ProveInput, st Stage, sessionNo *int, failed *failedSet, firstRound func()) (*lean.Outcome, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	type res struct {
 		o   *lean.Outcome
 		err error
 	}
+	var pending atomic.Int32
+	pending.Store(int32(st.Sessions))
 	ch := make(chan res, st.Sessions)
 	for range st.Sessions {
 		*sessionNo++
 		sn := *sessionNo
+		var once sync.Once
+		failedFirst := func() {
+			once.Do(func() {
+				if pending.Add(-1) == 0 && firstRound != nil && ctx.Err() == nil {
+					firstRound()
+				}
+			})
+		}
 		go func() {
-			o, err := j.session(ctx, sn, st, sr, tgt, in, failed)
+			o, err := j.session(ctx, sn, st, sr, tgt, in, failed, failedFirst)
+			if o == nil {
+				failedFirst()
+			}
 			ch <- res{o, err}
 		}()
 	}
@@ -659,7 +759,7 @@ const thinkingEvery = 10 * time.Second
 // model may also look things up and test proofs (check_proof) inside an
 // attempt; every check_proof is recorded as an attempt of its own.
 func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult, tgt proofTarget,
-	in llm.ProveInput, failed *failedSet) (*lean.Outcome, error) {
+	in llm.ProveInput, failed *failedSet, firstFailed func()) (*lean.Outcome, error) {
 	// A model list rotates across sessions; each session keeps one model.
 	st.Spec.Model = llm.PickModel(st.Spec.Model, sn-1)
 	sess := j.p.agent.NewProofSessionWith(in, st.Spec)
@@ -716,6 +816,9 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 	for round := 1; round <= st.Attempts; round++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if round > 1 && firstFailed != nil {
+			firstFailed()
 		}
 		t0 := time.Now()
 		lastEmit := t0

@@ -420,7 +420,7 @@ func (j *job) proveSteps(ctx context.Context, sr *StatementResult, tgt statement
 				ch <- res{i: i, err: err}
 				return
 			}
-			o, err := j.session(ctx, sn, sst, sr, stgt, sin, &failedSet{m: map[string]string{}})
+			o, err := j.session(ctx, sn, sst, sr, stgt, sin, &failedSet{m: map[string]string{}}, nil)
 			switch {
 			case err != nil:
 				ch <- res{i: i, err: err}
