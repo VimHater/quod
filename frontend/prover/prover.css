@@ -65,6 +65,8 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .stmt .error { margin: 0; font-size: 13px; color: var(--bad); white-space: pre-wrap; }
 .stmt .verified { margin: 0; font-size: 12px; color: var(--ok); }
 .stmt .explanation { font-size: 14px; color: var(--fg-2); white-space: pre-wrap; }
+.explanation-block { display: grid; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.explanation-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .confirm-box { display: flex; flex-direction: column; gap: 8px; }
 .confirm-box textarea, .composer textarea {

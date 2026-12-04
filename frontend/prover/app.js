@@ -322,6 +322,10 @@ const BADGE = {
 };
 
 let exchanges = []; // exchanges shown in the thread
+// Proposals already answered here ("job:stmt:signature"): a replayed
+// history or a reopened job never asks about them again.
+const answered = new Set();
+const proposalKey = (jobId, p) => `${jobId}:${p.index}:${p.signature}`;
 let shownJob = null; // job opened from the list (thread shows only it)
 
 const emptyState = $("#empty");
@@ -438,9 +442,22 @@ async function onEvent(x, ev) {
     case "failed": setBadge(c, "failed"); showError(c, ev.statement?.error); break;
     case "rejected": setBadge(c, "rejected"); showError(c, ev.message); break;
     case "error": if (c) showError(c, ev.message); else { x.status.textContent = ev.message; x.status.className = "reply-status bad"; } break;
+    case "explained": if (ev.message) showExplanation(c, ev.message); break;
     case "verifying": x.summary.textContent = "Re-checking proofs independently…"; break;
   }
   keepBottom(wasNear);
+}
+
+function showExplanation(c, text) {
+  c.extra.querySelector(".explanation-block")?.remove();
+  const exp = el("div", { class: "explanation math" }, text);
+  const btn = el("button", { type: "button", class: "ghost small", "aria-expanded": "true", onclick: () => {
+    exp.hidden = !exp.hidden;
+    btn.textContent = exp.hidden ? "Show explanation" : "Hide explanation";
+    btn.setAttribute("aria-expanded", String(!exp.hidden));
+  } }, "Hide explanation");
+  c.extra.append(el("div", { class: "explanation-block" }, el("div", { class: "explanation-head" }, el("strong", {}, "Explanation"), btn), exp));
+  renderMath(exp);
 }
 
 function showError(c, msg) {
@@ -450,6 +467,8 @@ function showError(c, msg) {
 }
 
 function showConfirm(x, c, p) {
+  if (c.extra.querySelector(".confirm-box")) return;
+  if (answered.has(proposalKey(x.id, p))) { setBadge(c, "proving"); return; }
   setBadge(c, "confirm");
   c.activity.textContent = "";
   const correction = el("textarea", { rows: 2, placeholder: "Correction, e.g. x is a real number, not a natural number" });
@@ -458,9 +477,17 @@ function showConfirm(x, c, p) {
     box.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
       await api("POST", `/v1/jobs/${encodeURIComponent(x.id)}/confirm`, { stmt: p.index, ...decision });
+      answered.add(proposalKey(x.id, p));
       box.remove();
       setBadge(c, decision.accept ? "proving" : decision.correction ? "formalizing" : "canceled");
+      refreshJobs();
     } catch (e) {
+      if (e.code === "no_pending_confirmation") { // answered already (another tab, or a timeout)
+        answered.add(proposalKey(x.id, p));
+        box.remove();
+        setBadge(c, "proving");
+        return;
+      }
       box.querySelectorAll("button").forEach((b) => (b.disabled = false));
       showError(c, e.message);
     }
@@ -502,18 +529,7 @@ function renderFinal(x, job) {
       actions.append(btn, copyButton(() => s.proof, "Copy proof"));
       c.extra.append(actions, pre);
     }
-    if (s.explanation) {
-      const exp = el("div", { class: "explanation math", hidden: true }, s.explanation);
-      const btn = el("button", { type: "button", class: "small", "aria-expanded": "false", onclick: () => {
-        exp.hidden = !exp.hidden;
-        btn.textContent = exp.hidden ? "Explanation" : "Hide explanation";
-        btn.setAttribute("aria-expanded", String(!exp.hidden));
-      } }, "Explanation");
-      actions.append(btn);
-      if (!s.proof) c.extra.append(actions);
-      c.extra.append(exp);
-      renderMath(exp);
-    }
+    if (s.explanation) showExplanation(c, s.explanation);
     if (s.verification?.ok) {
       c.extra.append(el("p", { class: "verified" }, `✓ Kernel re-check · axioms: ${(s.verification.axioms || []).join(", ")}`));
     }
@@ -622,6 +638,9 @@ function alertInThread(input, msg) {
 }
 
 async function openJob(id) {
+  document.body.classList.remove("show-jobs");
+  const onScreen = exchanges.find((x) => x.id === id);
+  if (onScreen) { onScreen.root.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   clearThread();
   shownJob = id;
   markCurrentJob();
