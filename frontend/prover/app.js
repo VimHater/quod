@@ -146,18 +146,52 @@ function richText(node, text) {
     return node;
   }
   const math = [];
-  const stashed = src.replace(/(```[\s\S]*?```|`[^`\n]*`)|(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^\s$](?:[^$\n]*?[^\s$])?\$)/g,
+  const stashed = src.replace(/(```[\s\S]*?```|`[^`\n]*`)|(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\begin\{(array|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|cases|aligned|gathered|align\*?|gather\*?|equation\*?)\}[\s\S]*?\\end\{\3\}|\$[^\s$](?:[^$\n]*?[^\s$])?\$)/g,
     (m, code, tex) => (code ? code : `@@MATH${math.push(tex) - 1}@@`));
   let html = window.marked.parse(stashed, { gfm: true, breaks: true });
   // No images or embeds: model output must not make the browser fetch anything.
   html = window.DOMPurify.sanitize(html, { USE_PROFILES: { html: true },
     FORBID_TAGS: ["img", "picture", "video", "audio", "source", "iframe", "style", "form", "input", "button", "textarea", "select"] });
   const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  node.innerHTML = html.replace(/@@MATH(\d+)@@/g, (_, i) => esc(math[Number(i)] ?? ""));
+  node.innerHTML = html.replace(/@@MATH(\d+)@@/g, (_, i) => esc(katexFriendly(math[Number(i)] ?? "")));
   for (const a of node.querySelectorAll("a")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
   renderMath(node);
   return node;
 }
+
+// katexFriendly rewrites table commands KaTeX lacks, so a table still shows
+// (without partial lines or merged cells) instead of turning red:
+// \multicolumn{n}{spec}{x} and \multirow{n}{w}{x} become x, and \cline{a-b}
+// becomes a full \hline at the start of a row (elsewhere it is dropped).
+function katexFriendly(tex) {
+  // group returns the end index of the {...} group starting at i (or -1).
+  const group = (t, i) => {
+    while (t[i] === " ") i++;
+    if (t[i] !== "{") return -1;
+    for (let depth = 0; i < t.length; i++) {
+      if (t[i] === "\\") { i++; continue; }
+      if (t[i] === "{") depth++;
+      else if (t[i] === "}" && --depth === 0) return i + 1;
+    }
+    return -1;
+  };
+  for (const cmd of ["\\multicolumn", "\\multirow"]) {
+    for (let at = tex.indexOf(cmd); at >= 0; at = tex.indexOf(cmd, at)) {
+      let i = at + cmd.length;
+      const a = group(tex, i), b = a > 0 ? group(tex, a) : -1, c = b > 0 ? group(tex, b) : -1;
+      if (c < 0) { at += cmd.length; continue; }
+      const open = tex.indexOf("{", b);
+      tex = tex.slice(0, at) + tex.slice(open + 1, c - 1) + tex.slice(c);
+    }
+  }
+  // @{...} column separators are not supported either
+  tex = tex.replace(/\\begin\{array\}\{((?:[^{}]|\{[^{}]*\})*)\}/g, (m, spec) => `\\begin{array}{${spec.replace(/@\{[^{}]*\}/g, "")}}`);
+  return tex.replace(/(^|\\\\|\\begin\{array\}\{[^{}]*\})(\s*)((?:\\cline\s*\{[^{}]*\}\s*)+)/g, "$1$2\\hline ")
+    .replace(/\\cline\s*\{[^{}]*\}/g, "");
+}
+
+const MATH_ENVS = ["array", "matrix", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "cases", "aligned", "gathered",
+  "align", "align*", "gather", "gather*", "equation", "equation*"];
 
 function renderMath(node) {
   if (!window.renderMathInElement) return;
@@ -166,6 +200,8 @@ function renderMath(node) {
       delimiters: [
         { left: "$$", right: "$$", display: true }, { left: "\\[", right: "\\]", display: true },
         { left: "\\(", right: "\\)", display: false }, { left: "$", right: "$", display: false },
+        // environments written without $$ around them
+        ...MATH_ENVS.map((e) => ({ left: `\\begin{${e}}`, right: `\\end{${e}}`, display: true })),
       ],
       throwOnError: false,
     });

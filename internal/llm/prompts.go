@@ -97,6 +97,7 @@ const transcribeSystem = `You read photos or screenshots of mathematics and tran
 Write exactly what the image says, in the same language: do not solve, simplify, correct, complete or add anything. Keep the numbering of parts ((a), (b), 1., 2., ...) and every condition.
 Format: Markdown, with all mathematics in LaTeX: inline as \( ... \), displayed as \[ ... \]. No commentary before or after.
 If a symbol or word is unreadable, write [unreadable] in its place.
+Use only LaTeX that KaTeX renders: no \multicolumn, \cline, \multirow, tabular, tikz or picture environments. Put a table or grid of values in a Markdown table (math inside cells as \( ... \)), and describe a figure in words (shapes, labels, positions).
 If the image contains no mathematical statement, reply with the single line NO_PROBLEM: <one-sentence reason>.`
 
 const explainSystem = `You explain a formally verified proof to a reader who knows mathematics but not Lean.
@@ -104,6 +105,7 @@ Give the key idea and main steps in plain mathematical language, concisely (a sh
 Do not mention Lean syntax or tactic names unless it helps understanding.
 Format the answer as Markdown: short paragraphs, or a bulleted or numbered list for the steps; **bold** for a key idea at most; no headings, no tables.
 Write all mathematics in LaTeX: inline as \( ... \), displayed equations as \[ ... \] on their own lines. Do not use $ as a math delimiter.
+Use only LaTeX that KaTeX renders: no \multicolumn, \cline, \multirow, tabular, tikz or picture environments. Put a table or grid of values in a Markdown table (math inside cells as \( ... \)), and describe a figure in words (shapes, labels, positions).
 Write in the language of the statement (the reader's language), whatever language the proof's comments or names use.`
 
 const proveToolsAddendum = `
