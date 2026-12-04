@@ -156,3 +156,21 @@ fieldset input[type="number"], fieldset select {
   .user-msg { max-width: 92%; }
   .grid3 { grid-template-columns: 1fr; }
 }
+
+/* Markdown */
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md blockquote { margin: 0 0 .6em; }
+.md ul, .md ol { padding-left: 1.4em; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 1em; margin: .8em 0 .4em; }
+.md code { font-size: .92em; background: var(--code-bg); padding: 0 4px; border-radius: 4px; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); }
+.md table { border-collapse: collapse; }
+.md th, .md td { border: 1px solid var(--line); padding: 3px 8px; }
+.user-msg.md code { background: rgb(255 255 255 / .18); }
+.user-msg.md a { color: inherit; }
+.stmt .explanation { white-space: normal; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.clear-history { align-self: flex-start; margin: 4px; }
+.user-msg.md { white-space: normal; }

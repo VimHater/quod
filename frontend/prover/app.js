@@ -1,6 +1,8 @@
 // quod prover, chat layout. Plain browser JS, no build step.
-// Everything from the server or the model is inserted with textContent,
-// never as HTML.
+// Text from the server, the model or the user is inserted with textContent,
+// except Markdown (your messages, back-translations, explanations), which is
+// rendered by marked and sanitized by DOMPurify before it becomes HTML; math
+// in it is typeset by KaTeX.
 "use strict";
 
 // This page only offers GPT and DeepSeek models, also when the server's
@@ -23,7 +25,8 @@ const DEFAULTS = {
   chatProver: "", chatAux: "", // "" = the server default, limited to allowed models
 };
 const SETTINGS_KEY = "quod.prover.settings";
-const MY_JOBS_KEY = "quod.prover.jobs"; // jobs started from this browser
+const HISTORY_KEY = "quod.prover.history"; // this browser's jobs, newest first
+const OLD_JOBS_KEY = "quod.prover.jobs";    // earlier: job ids only
 
 function loadSettings() {
   const s = { ...DEFAULTS };
@@ -33,13 +36,58 @@ function loadSettings() {
 function saveSettings(s) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
-// Everyone using this page shares one key, so the job list would show
-// every visitor's jobs; the sidebar keeps to the ones started here.
-function myJobs() {
-  try { const l = JSON.parse(localStorage.getItem(MY_JOBS_KEY) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; }
+// Chat history lives in this browser: the server forgets jobs after a day
+// (and on restart), and everyone using this page shares one key, so its job
+// list would show other visitors' jobs. Each entry keeps the input, the last
+// known state and, once finished, a compact copy of the result.
+const HISTORY_MAX = 100, HISTORY_BYTES = 2_000_000;
+
+function loadHistory() {
+  let h = [];
+  try { h = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch {}
+  if (!Array.isArray(h)) h = [];
+  try { // carry over ids stored by an earlier version of this page
+    const old = JSON.parse(localStorage.getItem(OLD_JOBS_KEY) || "[]");
+    if (Array.isArray(old) && old.length) {
+      for (const id of old) if (!h.some((e) => e.id === id)) h.push({ id, input: "", state: "unknown" });
+      localStorage.removeItem(OLD_JOBS_KEY);
+    }
+  } catch {}
+  return h;
 }
-function rememberJob(id) {
-  try { localStorage.setItem(MY_JOBS_KEY, JSON.stringify([id, ...myJobs().filter((x) => x !== id)].slice(0, 50))); } catch {}
+let history = loadHistory();
+
+function saveHistory() {
+  history = history.slice(0, HISTORY_MAX);
+  for (;;) {
+    const json = JSON.stringify(history);
+    if (json.length <= HISTORY_BYTES || history.length <= 1) {
+      try { localStorage.setItem(HISTORY_KEY, json); return; } catch {}
+      if (history.length <= 1) return; // storage full or blocked: keep it in memory only
+    }
+    history.pop(); // drop the oldest until it fits
+  }
+}
+
+// remember updates the job's history entry (creating it first).
+function remember(id, fields) {
+  let e = history.find((x) => x.id === id);
+  if (!e) { e = { id, created: new Date().toISOString() }; history.unshift(e); }
+  Object.assign(e, fields);
+  saveHistory();
+  renderHistory();
+}
+
+// compactJob keeps what the thread shows, without per-attempt records.
+function compactJob(job, splitText) {
+  const statements = (job.statements || []).map((s) => ({
+    index: s.index, name: s.name, text: s.text, signature: s.signature, back_translation: s.back_translation,
+    formalization_notes: s.formalization_notes, status: s.status, proof: s.proof, explanation: s.explanation,
+    error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
+    attempts: { length: (s.attempts || []).length },
+  }));
+  return { id: job.id, state: job.state, error: job.error, input: job.input, created: job.created,
+    started: job.started, finished: job.finished, lean_file: job.lean_file, statements, splitText };
 }
 
 let settings = loadSettings();
@@ -73,6 +121,28 @@ function duration(fromIso, toIso) {
   const s = Math.max(0, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 1000));
   if (!Number.isFinite(s)) return "";
   return s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s` : `${s}s`;
+}
+
+// richText renders Markdown with LaTeX math (\\( \\), \\[ \\], $ $, $$ $$) into node.
+// Math is set aside before Markdown runs, so its backslashes, underscores
+// and asterisks survive, then KaTeX typesets it. Without the sanitizer the
+// text is shown as plain text.
+function richText(node, text) {
+  const src = String(text ?? "");
+  node.classList.add("md");
+  if (!window.marked || !window.DOMPurify) { node.textContent = src; renderMath(node); return node; }
+  const math = [];
+  const stashed = src.replace(/(```[\s\S]*?```|`[^`\n]*`)|(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^\s$](?:[^$\n]*?[^\s$])?\$)/g,
+    (m, code, tex) => (code ? code : `@@MATH${math.push(tex) - 1}@@`));
+  let html = window.marked.parse(stashed, { gfm: true, breaks: true });
+  // No images or embeds: model output must not make the browser fetch anything.
+  html = window.DOMPurify.sanitize(html, { USE_PROFILES: { html: true },
+    FORBID_TAGS: ["img", "picture", "video", "audio", "source", "iframe", "style", "form", "input", "button", "textarea", "select"] });
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  node.innerHTML = html.replace(/@@MATH(\d+)@@/g, (_, i) => esc(math[Number(i)] ?? ""));
+  for (const a of node.querySelectorAll("a")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  renderMath(node);
+  return node;
 }
 
 function renderMath(node) {
@@ -360,7 +430,7 @@ function newExchange(input) {
   const reply = el("div", { class: "reply" },
     el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
     el("div", { class: "reply-body" }, x.status, x.cards, foot, x.events));
-  x.root = el("section", { class: "exchange", "aria-label": "Job" }, el("div", { class: "user-msg" }, input), reply);
+  x.root = el("section", { class: "exchange", "aria-label": "Job" }, richText(el("div", { class: "user-msg" }), input), reply);
   thread.append(x.root);
   thread.scrollTop = thread.scrollHeight;
   exchanges.push(x);
@@ -411,7 +481,7 @@ function setBadge(c, status) {
 function fillStatement(c, s) {
   if (s.text) { c.text.textContent = oneLine(s.text); c.text.hidden = false; }
   if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
-  if (s.back_translation) { c.means.textContent = "Means: " + oneLine(s.back_translation); c.means.hidden = false; renderMath(c.means); }
+  if (s.back_translation) { richText(c.means, "**Means:** " + s.back_translation); c.means.hidden = false; }
 }
 
 async function onEvent(x, ev) {
@@ -423,6 +493,7 @@ async function onEvent(x, ev) {
   switch (ev.type) {
     case "split": x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
     case "state":
+      if (x.id && ev.state) remember(x.id, { state: ev.state });
       if (["queued", "running"].includes(ev.state) && !x.stmts.size) x.status.textContent = ev.state === "queued" ? "Queued…" : "Working…";
       if (["done", "failed", "canceled"].includes(ev.state)) x.cancelBtn.hidden = true;
       break;
@@ -450,14 +521,13 @@ async function onEvent(x, ev) {
 
 function showExplanation(c, text) {
   c.extra.querySelector(".explanation-block")?.remove();
-  const exp = el("div", { class: "explanation math" }, text);
+  const exp = richText(el("div", { class: "explanation" }), text);
   const btn = el("button", { type: "button", class: "ghost small", "aria-expanded": "true", onclick: () => {
     exp.hidden = !exp.hidden;
     btn.textContent = exp.hidden ? "Show explanation" : "Hide explanation";
     btn.setAttribute("aria-expanded", String(!exp.hidden));
   } }, "Hide explanation");
   c.extra.append(el("div", { class: "explanation-block" }, el("div", { class: "explanation-head" }, el("strong", {}, "Explanation"), btn), exp));
-  renderMath(exp);
 }
 
 function showError(c, msg) {
@@ -510,6 +580,11 @@ function showConfirm(x, c, p) {
 
 function renderFinal(x, job) {
   x.cancelBtn.hidden = true;
+  if (job.id && ["done", "failed", "canceled"].includes(job.state)) {
+    const ss = job.statements || [];
+    remember(job.id, { input: job.input, state: job.state, proved: ss.filter((s) => s.status === "proved").length,
+      total: ss.length, job: compactJob(job, x.status.textContent) });
+  }
   for (const s of job.statements || []) {
     const c = card(x, s.index);
     fillStatement(c, s);
@@ -619,7 +694,7 @@ async function submit(e) {
   try {
     const job = await api("POST", "/v1/jobs", { input, options });
     x.id = job.id;
-    rememberJob(job.id);
+    remember(job.id, { input, state: job.state || "queued", created: job.created || new Date().toISOString() });
     x.status.textContent = "Queued…";
     refreshJobs();
     follow(x);
@@ -645,6 +720,8 @@ async function openJob(id) {
   shownJob = id;
   markCurrentJob();
   document.body.classList.remove("show-jobs");
+  const saved = history.find((e) => e.id === id);
+  if (saved?.job) { showSaved(saved); return; } // finished: no need to ask the server
   try {
     const job = await api("GET", `/v1/jobs/${encodeURIComponent(id)}`);
     const x = newExchange(job.input);
@@ -652,13 +729,26 @@ async function openJob(id) {
     x.status.textContent = "Loading…";
     follow(x);
   } catch (e) {
-    alertInThread("", e.message);
+    if (e.status === 404) {
+      remember(id, { state: saved?.state === "unknown" ? "expired" : saved?.state || "expired" });
+      alertInThread(saved?.input || "", "The server no longer has this job (it keeps jobs for a day) and it finished before this page kept results.");
+      return;
+    }
+    alertInThread(saved?.input || "", e.message);
   }
+}
+
+// showSaved renders a finished job from this browser's history.
+function showSaved(entry) {
+  const x = newExchange(entry.job.input || entry.input || "");
+  x.id = entry.id;
+  x.status.textContent = entry.job.splitText || "";
+  x.logBtn.hidden = true; // events are not kept
+  renderFinal(x, entry.job);
 }
 
 // ------------------------------------------------------------------ sidebar, status, models
 
-let jobItems = [];
 
 function markCurrentJob() {
   for (const b of document.querySelectorAll("#job-list button")) {
@@ -666,31 +756,46 @@ function markCurrentJob() {
   }
 }
 
+// refreshJobs updates unfinished history entries from the server, then
+// redraws the sidebar.
 async function refreshJobs() {
-  const list = $("#job-list"), note = $("#jobs-note");
-  if (!configured()) { list.replaceChildren(); note.hidden = false; note.textContent = "This page has no server configured."; return; }
+  renderHistory();
+  if (!configured()) return;
+  const open = history.filter((e) => !e.job && !["expired"].includes(e.state));
+  if (!open.length) return;
   try {
-    const mine = new Set(myJobs());
-    const jobs = (await api("GET", "/v1/jobs?limit=100")).jobs.filter((j) => mine.has(j.id)).slice(0, 30);
-    jobItems = jobs;
-    note.hidden = jobs.length > 0;
-    note.textContent = "No jobs yet.";
-    list.replaceChildren(...jobs.map((j) => {
-      let sub, cls = "";
-      if (j.awaiting_confirmation || j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
-      else if (j.state === "queued" || j.state === "running") sub = j.state + "…";
-      else if (j.state === "done") { sub = `${j.proved}/${j.total} proved`; cls = j.total && j.proved === j.total ? "ok" : "bad"; }
-      else { sub = j.state; cls = "bad"; }
-      const when = (j.created || "").slice(5, 16).replace("T", " ");
-      return el("li", {}, el("button", { type: "button", "data-id": j.id, title: j.input, onclick: () => openJob(j.id) },
-        el("span", { class: "title" }, oneLine(j.input)),
-        el("span", { class: "sub " + cls }, `${sub} · ${when}`)));
-    }));
-    markCurrentJob();
-  } catch (e) {
-    note.hidden = false;
-    note.textContent = e.message;
-  }
+    const { jobs } = await api("GET", "/v1/jobs?limit=100");
+    const byId = new Map(jobs.map((j) => [j.id, j]));
+    for (const e of open) {
+      const j = byId.get(e.id);
+      if (!j) { e.state = "expired"; continue; }
+      Object.assign(e, { input: e.input || j.input, state: j.awaiting_confirmation ? "awaiting_confirmation" : j.state,
+        proved: j.proved, total: j.total, created: e.created || j.created });
+    }
+    saveHistory();
+    renderHistory();
+  } catch {}
+}
+
+function renderHistory() {
+  const list = $("#job-list"), note = $("#jobs-note");
+  note.hidden = history.length > 0;
+  note.textContent = configured() ? "No jobs yet." : "This page has no server configured.";
+  $("#clear-history").hidden = !history.length;
+  list.replaceChildren(...history.map((j) => {
+    let sub, cls = "";
+    if (j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
+    else if (j.state === "queued" || j.state === "running") sub = j.state + "…";
+    else if (j.state === "done") { sub = `${j.proved ?? "?"}/${j.total ?? "?"} proved`; cls = j.total && j.proved === j.total ? "ok" : "bad"; }
+    else if (j.state === "expired") { sub = "no longer on the server"; }
+    else if (j.state === "unknown" || !j.state) sub = "…";
+    else { sub = j.state; cls = "bad"; }
+    const when = (j.created || "").slice(5, 16).replace("T", " ");
+    return el("li", {}, el("button", { type: "button", "data-id": j.id, title: j.input || j.id, onclick: () => openJob(j.id) },
+      el("span", { class: "title" }, oneLine(j.input) || j.id),
+      el("span", { class: "sub " + cls }, when ? `${sub} · ${when}` : sub)));
+  }));
+  markCurrentJob();
 }
 
 async function refreshStatus() {
@@ -775,6 +880,13 @@ $("#confirm-toggle").checked = !!settings.confirm;
 $("#confirm-toggle").addEventListener("change", (e) => { settings.confirm = e.target.checked; saveSettings(settings); });
 $("#new-job").addEventListener("click", () => { clearThread(); document.body.classList.remove("show-jobs"); $("#input").focus(); });
 $("#refresh-jobs").addEventListener("click", refreshJobs);
+$("#clear-history").addEventListener("click", () => {
+  if (!confirm("Remove every job from this browser's history? The server keeps finished jobs for a day.")) return;
+  history = [];
+  saveHistory();
+  clearThread();
+  renderHistory();
+});
 for (const b of document.querySelectorAll(".example")) {
   b.addEventListener("click", () => { $("#input").value = b.textContent; autosize(); $("#input").focus(); });
 }

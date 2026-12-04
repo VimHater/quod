@@ -39,7 +39,8 @@ Being hard, long, a competition problem, or possibly false is not a reason to re
 
 const backTranslateSystem = `You read Lean 4 + Mathlib theorem statements and say in plain mathematical English exactly what they assert.
 Include every hypothesis and the types of all variables (natural numbers, integers, reals, ...).
-Do not judge whether it is true, do not prove it, do not guess what was intended. Answer in 1-3 sentences.`
+Do not judge whether it is true, do not prove it, do not guess what was intended. Answer in 1-3 sentences.
+Write mathematics in LaTeX with inline delimiters \( ... \) (e.g. \(n \ge 1\), \(a_i \in \mathbb{Z}\)); no Markdown headings or lists.`
 
 // replyFormat is shared by the proof, step and outline prompts, so every
 // model gets the same output contract (the harness also normalizes what
@@ -89,7 +90,9 @@ When you get feedback about steps that could not be proved, keep the proved step
 
 const explainSystem = `You explain a formally verified proof to a reader who knows mathematics but not Lean.
 Give the key idea and main steps in plain mathematical language, concisely (a short paragraph or a few bullet points).
-Do not mention Lean syntax or tactic names unless it helps understanding.`
+Do not mention Lean syntax or tactic names unless it helps understanding.
+Format the answer as Markdown: short paragraphs, or a bulleted or numbered list for the steps; **bold** for a key idea at most; no headings, no tables.
+Write all mathematics in LaTeX: inline as \( ... \), displayed equations as \[ ... \] on their own lines. Do not use $ as a math delimiter.`
 
 const proveToolsAddendum = `
 

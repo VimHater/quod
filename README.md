@@ -253,7 +253,12 @@ redirects to the prover.
   this browser. Jobs are listed on the left;
   each job is a message and a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
-  demand, confirmation in place, and the Lean file to download.
+  demand, confirmation in place, and the Lean file to download. Messages,
+  back-translations and explanations render as Markdown with LaTeX
+  (marked + DOMPurify + KaTeX; the explain and back-translation prompts ask
+  for that format). The chat history is kept in the browser (localStorage,
+  up to 100 jobs): finished jobs reopen from there after the server has
+  forgotten them.
 - `frontend/benchmarks/`: the summary and suite results from
   `docs/benchmarks.md` (static; update both together).
 - `frontend/testing/`: a temporary testing page that does what `client.sh`

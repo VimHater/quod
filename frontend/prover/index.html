@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <!-- Markdown for messages and explanations, sanitized before use. -->
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" crossorigin="anonymous"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script defer src="config.js"></script>
   <script defer src="app.js"></script>
@@ -42,6 +45,8 @@
       </div>
       <ul id="job-list" class="job-list"></ul>
       <p id="jobs-note" class="muted jobs-note">No jobs yet.</p>
+      <button type="button" class="ghost small clear-history" id="clear-history" hidden>Clear history</button>
+      <p class="muted jobs-note">History is kept in this browser only.</p>
     </aside>
 
     <main class="chat">
