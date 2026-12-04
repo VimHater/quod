@@ -512,7 +512,7 @@ function card(x, idx) {
   c = {
     badge: el("span", { class: "badge" }),
     activity: el("span", { class: "activity" }),
-    text: el("p", { class: "text", hidden: true }),
+    text: el("div", { class: "text", hidden: true }),
     sig: el("pre", { class: "wrap", hidden: true }),
     means: el("p", { class: "means math", hidden: true }),
     negation: el("div", { class: "negation", hidden: true }),
@@ -545,7 +545,7 @@ function fillStatement(c, s) {
       el("pre", { class: "wrap" }, `theorem ${s.name}_false ${s.negation.trim()}`));
     c.negation.hidden = false;
   }
-  if (s.text) { c.text.textContent = oneLine(s.text); c.text.hidden = false; }
+  if (s.text) { richText(c.text, s.text); c.text.hidden = false; }
   if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
   if (s.back_translation) { richText(c.means, "**Means:** " + s.back_translation); c.means.hidden = false; }
   if (s.answer) {
@@ -645,7 +645,7 @@ function showConfirm(x, c, p) {
       showError(c, e.message);
     }
   };
-  if (p.notes) box.append(el("p", { class: "notes" }, "Notes: " + p.notes));
+  if (p.notes) box.append(richText(el("div", { class: "notes" }), "**Notes:** " + p.notes));
   box.append(
     el("div", { class: "actions" },
       el("button", { type: "button", class: "primary small", onclick: () => send({ accept: true }) }, "Looks right, prove it"),
@@ -676,7 +676,7 @@ function renderFinal(x, job) {
     c.activity.textContent = s.attempts?.length ? `${s.attempts.length} attempt${s.attempts.length === 1 ? "" : "s"}` : "";
     c.extra.replaceChildren();
     if (s.error && s.status !== "proved") c.extra.append(el("p", { class: "error" }, s.error));
-    if (s.formalization_notes) c.extra.append(el("p", { class: "notes" }, "Notes: " + s.formalization_notes));
+    if (s.formalization_notes) c.extra.append(richText(el("div", { class: "notes" }), "**Notes:** " + s.formalization_notes));
     const actions = el("div", { class: "actions" });
     if (s.proof) {
       const what = s.status === "disproved" ? "disproof" : "proof";
