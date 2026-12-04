@@ -299,7 +299,7 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 		}
 		j.res.Statements = append(j.res.Statements, sr)
 	}
-	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements)})
+	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements, need, parallel)})
 
 	fatal := j.runStatements(ctx, need, parallel)
 	base := j.assemble(ctx, need)
@@ -333,9 +333,13 @@ func (j *job) split(ctx context.Context, input string) ([]llm.Part, error) {
 	return parts, nil
 }
 
-// splitMessage reports the statements and what each one uses.
-func splitMessage(stmts []*StatementResult) string {
+// splitMessage reports the statements, what each one uses, and whether
+// they run in parallel.
+func splitMessage(stmts []*StatementResult, need [][]int, parallel int) string {
 	msg := fmt.Sprintf("%d statement(s)", len(stmts))
+	if len(stmts) < 2 {
+		return msg
+	}
 	var uses []string
 	for _, sr := range stmts {
 		if len(sr.Uses) == 0 {
@@ -347,11 +351,23 @@ func splitMessage(stmts []*StatementResult) string {
 		}
 		uses = append(uses, sr.Name+" uses "+strings.Join(names, ", "))
 	}
-	switch {
-	case len(uses) > 0:
-		msg += "; " + strings.Join(uses, "; ")
-	case len(stmts) > 1:
+	if len(uses) == 0 {
 		msg += ", independent"
+	} else {
+		msg += "; " + strings.Join(uses, "; ")
+	}
+	// Some pair can overlap unless every statement needs all earlier ones.
+	overlap := false
+	for k := range need {
+		overlap = overlap || len(need[k]) < k
+	}
+	switch {
+	case parallel > 1 && overlap && len(uses) == 0:
+		msg += fmt.Sprintf("; running in parallel (up to %d at once)", parallel)
+	case parallel > 1 && overlap:
+		msg += fmt.Sprintf("; running in parallel where possible (up to %d at once)", parallel)
+	default:
+		msg += "; running one at a time"
 	}
 	return msg
 }

@@ -275,3 +275,31 @@ func TestFatalErrorCancelsParallelStatements(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitMessage(t *testing.T) {
+	for _, tc := range []struct {
+		split    string
+		parallel int
+		want     string
+	}{
+		{`{"statements": ["a"]}`, 3, "1 statement(s)"},
+		{`{"statements": [{"text": "a", "uses": []}, {"text": "b", "uses": []}]}`, 3, "2 statement(s), independent; running in parallel (up to 3 at once)"},
+		{`{"statements": [{"text": "a", "uses": []}, {"text": "b", "uses": [1]}, {"text": "c", "uses": []}]}`, 3, "3 statement(s); stmt_2 uses stmt_1; running in parallel where possible (up to 3 at once)"},
+		{`{"statements": [{"text": "a", "uses": []}, {"text": "b", "uses": [1]}]}`, 3, "2 statement(s); stmt_2 uses stmt_1; running one at a time"},
+		{`{"statements": ["a", "b"]}`, 3, "2 statement(s); stmt_2 uses stmt_1; running one at a time"},
+		{`{"statements": [{"text": "a", "uses": []}, {"text": "b", "uses": []}]}`, 1, "2 statement(s); stmt_2 uses stmt_1; running one at a time"},
+	} {
+		var events []Event
+		c := &byName{split: tc.split}
+		runParallel(t, c, &fakeLean{}, Options{ParallelStatements: tc.parallel}, Hooks{OnEvent: func(e Event) { events = append(events, e) }})
+		var got string
+		for _, e := range events {
+			if e.Type == EvSplit {
+				got = e.Message
+			}
+		}
+		if got != tc.want {
+			t.Errorf("split %s, parallel %d:\n got %q\nwant %q", tc.split, tc.parallel, got, tc.want)
+		}
+	}
+}
