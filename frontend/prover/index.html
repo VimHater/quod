@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script defer src="config.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -25,7 +26,7 @@
       <a href="../benchmarks/">Benchmarks</a>
     </nav>
     <span class="spacer"></span>
-    <span class="status" id="status" role="status">not configured</span>
+    <span class="status" id="status" role="status">connecting…</span>
     <button class="ghost" id="open-settings" type="button" aria-haspopup="dialog">Settings</button>
   </header>
 
@@ -57,6 +58,7 @@
       </div>
 
       <form class="composer" id="composer">
+        <div class="challenge" id="challenge" hidden></div>
         <div class="composer-box">
           <label for="input" class="sr-only">Statements to prove</label>
           <textarea id="input" rows="2" spellcheck="false" placeholder="State what to prove… (Ctrl/⌘ Enter to send)"></textarea>

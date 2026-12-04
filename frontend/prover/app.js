@@ -10,11 +10,11 @@ const allowed = (m) => ALLOWED_MODEL.test(m);
 
 // ------------------------------------------------------------------ settings
 
-// The server and the page's access key come from config.js. That key is
-// public; the server limits it (models, daily budget and jobs), so the
+// The server and the Turnstile site key come from config.js. The page holds
+// no access key: after a Cloudflare Turnstile check the server issues a
+// session token (an hour) with a server-side limited key's rights, so the
 // model filter above is only a convenience.
 const CONFIG = window.QUOD_CONFIG || {};
-const accessKey = CONFIG.key || "";
 
 const DEFAULTS = {
   confirm: false, split: true, explain: true,
@@ -99,25 +99,94 @@ class ApiError extends Error {
 }
 
 const base = () => (CONFIG.server || "").replace(/\/+$/, "");
+const configured = () => !!(base() && CONFIG.turnstileSiteKey);
 
-function headers(extra = {}) {
-  const h = { ...extra };
-  if (accessKey) h["Authorization"] = "Bearer " + accessKey;
-  return h;
+// ------------------------------------------------------------------ session
+
+const SESSION_KEY = "quod.prover.session";
+let session = null; // { token, expires_at }
+try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch {}
+let sessionPending = null;
+
+function dropSession() {
+  session = null;
+  try { sessionStorage.removeItem(SESSION_KEY); } catch {}
 }
 
-async function api(method, path, body) {
-  if (!base() || !accessKey) throw new ApiError(0, "not_configured", "This page has no server configured.");
+// token returns a session token, passing the bot check for a new one when
+// needed (one at a time, shared by concurrent callers).
+async function token() {
+  if (session?.token && Date.parse(session.expires_at) - Date.now() > 60_000) return session.token;
+  sessionPending ??= newSession().finally(() => { sessionPending = null; });
+  return sessionPending;
+}
+
+async function newSession() {
+  const proof = await solveChallenge();
+  let res;
+  try {
+    res = await fetch(base() + "/v1/session", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ turnstile_token: proof }),
+    });
+  } catch {
+    throw new ApiError(0, "network", `Cannot reach ${base()}.`);
+  }
+  let json = null;
+  try { json = await res.json(); } catch {}
+  if (!res.ok) throw new ApiError(res.status, json?.error?.code || "session", json?.error?.message || `HTTP ${res.status}`);
+  session = json;
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(json)); } catch {}
+  return json.token;
+}
+
+// solveChallenge runs Cloudflare Turnstile in #challenge. It stays invisible
+// unless Cloudflare wants the visitor to click.
+let widget = null;
+let waiters = [];
+function solveChallenge() {
+  return new Promise((resolve, reject) => {
+    waiters.push({ resolve, reject });
+    const settle = (fn) => { const w = waiters; waiters = []; for (const x of w) fn(x); };
+    const start = (tries = 0) => {
+      const ts = window.turnstile;
+      if (!ts) {
+        if (tries > 150) return settle((x) => x.reject(new ApiError(0, "challenge", "The bot check did not load (is challenges.cloudflare.com blocked?).")));
+        return setTimeout(() => start(tries + 1), 100);
+      }
+      $("#challenge").hidden = false;
+      if (widget == null) {
+        widget = ts.render("#challenge", {
+          sitekey: CONFIG.turnstileSiteKey, appearance: "interaction-only", action: "session",
+          callback: (t) => { $("#challenge").hidden = true; settle((x) => x.resolve(t)); },
+          "error-callback": () => { settle((x) => x.reject(new ApiError(0, "challenge", "The bot check failed. Reload the page to try again."))); return true; },
+        });
+      } else {
+        ts.reset(widget);
+      }
+    };
+    if (waiters.length === 1) start();
+  });
+}
+
+async function authHeaders(extra = {}) {
+  return { ...extra, Authorization: "Bearer " + (await token()) };
+}
+
+async function api(method, path, body, retried = false) {
+  if (!configured()) throw new ApiError(0, "not_configured", "This page has no server configured.");
   let res;
   try {
     res = await fetch(base() + path, {
       method,
-      headers: headers(body ? { "Content-Type": "application/json" } : {}),
+      headers: await authHeaders(body ? { "Content-Type": "application/json" } : {}),
       body: body ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
     throw new ApiError(0, "network", `Cannot reach ${base()} (network error or CORS not allowed for this page).`);
   }
+  if (res.status === 401 && !retried) { dropSession(); return api(method, path, body, true); }
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch {}
@@ -141,9 +210,10 @@ async function streamEvents(jobId, onEvent, signal, onDrop) {
     let ended = false;
     try {
       const res = await fetch(`${base()}/v1/jobs/${encodeURIComponent(jobId)}/events${q}`, {
-        headers: headers({ "Accept": "text/event-stream", "Last-Event-ID": String(last) }),
+        headers: await authHeaders({ "Accept": "text/event-stream", "Last-Event-ID": String(last) }),
         signal,
       });
+      if (res.status === 401) { dropSession(); throw new ApiError(0, "session", "session expired"); }
       if (!res.ok) {
         const t = await res.text();
         let m = t; try { m = JSON.parse(t).error.message; } catch {}
@@ -579,7 +649,7 @@ function markCurrentJob() {
 
 async function refreshJobs() {
   const list = $("#job-list"), note = $("#jobs-note");
-  if (!base() || !accessKey) { list.replaceChildren(); note.hidden = false; note.textContent = "This page has no server configured."; return; }
+  if (!configured()) { list.replaceChildren(); note.hidden = false; note.textContent = "This page has no server configured."; return; }
   try {
     const mine = new Set(myJobs());
     const jobs = (await api("GET", "/v1/jobs?limit=100")).jobs.filter((j) => mine.has(j.id)).slice(0, 30);
@@ -614,14 +684,14 @@ async function refreshStatus() {
     s.textContent = u.daily_jobs ? `ready · ${Math.max(0, u.daily_jobs - (u.jobs_today || 0))} of ${u.daily_jobs} jobs left today` : "ready";
     s.classList.add("ok");
   } catch (e) {
-    s.textContent = e.code === "unauthorized" ? "access key rejected" : e.code === "network" ? "server unreachable" : e.message;
+    s.textContent = e.code === "network" ? "server unreachable" : e.code === "challenge" || e.code === "challenge_failed" ? "bot check failed" : e.message;
     s.classList.add("bad");
   }
 }
 
 async function refreshModels() {
   models = null;
-  if (!base() || !accessKey) { fillModelSelects(); return; }
+  if (!configured()) { fillModelSelects(); return; }
   try { models = await api("GET", "/v1/models"); } catch {}
   fillModelSelects();
 }

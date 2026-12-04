@@ -201,6 +201,21 @@ Pick the server with `-s URL` before the command (for example
     a job without models gets the server defaults narrowed to them, and a
     job naming another model gets 403 `model_not_allowed`. Spending and job
     counts are kept in memory, so a restart resets them.
+  - A key can be locked to browser origins (`--origins
+    https://user.github.io`): requests whose `Origin` header does not match
+    get 403 `origin_not_allowed`, so other sites cannot use it from their
+    visitors' browsers. Scripts outside a browser can send any `Origin`, so
+    this is a speed bump, not a secret.
+  - **Sessions for a public page** (`-session-key web`, with the Cloudflare
+    Turnstile secret key in `QUOD_TURNSTILE_SECRET`): `POST /v1/session
+    {"turnstile_token": ...}` checks the token with Cloudflare and returns
+    `{"token": "qs_...", "expires_at": ...}`, valid for `-session-ttl`
+    (1 h). A session acts as the key named by `-session-key`: its limits,
+    origins and jobs, looked up on every request, so revoking that key ends
+    its sessions at once. The key's own secret is never handed out. The
+    check must be solved on a page of one of the key's origins. Sessions
+    live in memory (a restart ends them; the page asks again) and each try
+    counts against the client IP's unauthenticated rate limit.
   - Keys live in a SQLite database (`-db`, default `quod.db`, mode 0600) as
     SHA-256 hashes only. Every request is checked against the database, so
     a created or revoked key takes effect on the next request, without a
@@ -213,7 +228,8 @@ Pick the server with `-s URL` before the command (for example
   ```sh
   go build -o bin/quod-admin ./cmd/quod-admin
   bin/quod-admin keys create --name alice --daily-budget 2   # prints the key once
-  bin/quod-admin keys create --name web --models gpt,deepseek --daily-budget 10 --daily-jobs 30
+  bin/quod-admin keys create --name web --models gpt,deepseek --daily-budget 10 --daily-jobs 30 \
+    --origins https://user.github.io > /dev/null   # sessions only: nobody needs the secret
   bin/quod-admin keys list
   bin/quod-admin keys revoke alice
   bin/quod-admin db backup quod-backup.db    # consistent copy while the server runs (mode 0600)
@@ -228,12 +244,13 @@ Pick the server with `-s URL` before the command (for example
 HTML/CSS/JS, no build, shared look in `frontend/site.css`); the site root
 redirects to the prover.
 
-- `frontend/prover/`: the prover as a chat, with no connection settings: the
-  server and a public access key are in `frontend/prover/config.js`. That key
-  is meant to be read by anyone, so the server limits it (the `web` key above:
-  GPT and DeepSeek only, $10 and 30 jobs per day); revoke and replace it if
-  abused. Visitors share the key, so the sidebar lists only the jobs started
-  from this browser (the API would show all of them). Jobs are listed on the left;
+- `frontend/prover/`: the prover as a chat, with no connection settings and
+  no key. `frontend/prover/config.js` holds the server and the public
+  Turnstile site key; the page passes the (usually invisible) bot check and
+  gets an hour-long session acting as the server's `web` key (GPT and
+  DeepSeek only, $10 and 30 jobs per day, this origin only). Visitors share
+  that key's limits and jobs, so the sidebar lists only the jobs started from
+  this browser. Jobs are listed on the left;
   each job is a message and a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
   demand, confirmation in place, and the Lean file to download.

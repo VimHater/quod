@@ -92,6 +92,7 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .events pre { margin: 4px 0; font-size: 12px; }
 
 /* composer */
+.challenge { display: flex; justify-content: center; margin: 0 auto 8px; max-width: 820px; }
 .composer { padding: 10px 20px 16px; border-top: 1px solid var(--line); }
 .composer-box {
   max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid var(--line);

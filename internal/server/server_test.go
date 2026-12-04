@@ -858,3 +858,78 @@ func TestRestrictedKeyEndpoints(t *testing.T) {
 		t.Errorf("second job: %d %+v", code, e)
 	}
 }
+
+type fakeChallenge struct{ host string }
+
+func (f fakeChallenge) Verify(_ context.Context, token, _ string) (string, error) {
+	if token != "ok" {
+		return "", auth.ErrChallenge
+	}
+	return f.host, nil
+}
+
+func TestSessionsEndpoint(t *testing.T) {
+	store, _ := auth.OpenKeyStore(filepath.Join(t.TempDir(), "quod.db"))
+	defer store.Close()
+	keySecret, _, _ := store.Create("web", auth.KeyOptions{AllowedOrigins: []string{"https://me.github.io"}})
+	sessions := &auth.Sessions{Next: store, Lookup: auth.KeyPrincipal(store)}
+	mgr := jobs.NewManager(jobs.Deps{Chatter: &fakeLLM{}, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: llm.DefaultModels()}, jobs.Config{})
+	srv := &Server{Auth: sessions, Log: discardLogger(), Sessions: sessions, Challenge: fakeChallenge{host: "me.github.io"}, SessionKey: "web"}
+	srv.SetManager(mgr)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	defer mgr.Shutdown(context.Background())
+
+	call := func(method, path, origin, authz, body string, out any) int {
+		req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(body))
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		if authz != "" {
+			req.Header.Set("Authorization", "Bearer "+authz)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if out != nil {
+			json.NewDecoder(resp.Body).Decode(out)
+		}
+		return resp.StatusCode
+	}
+	var e errorBody
+	if code := call("POST", "/v1/session", "https://evil.example", "", `{"turnstile_token":"ok"}`, &e); code != 403 || e.Error.Code != "origin_not_allowed" {
+		t.Errorf("wrong origin: %d %+v", code, e)
+	}
+	if code := call("POST", "/v1/session", "https://me.github.io", "", `{"turnstile_token":"nope"}`, &e); code != 403 || e.Error.Code != "challenge_failed" {
+		t.Errorf("failed check: %d %+v", code, e)
+	}
+	var sr struct {
+		Token   string    `json:"token"`
+		Expires time.Time `json:"expires_at"`
+	}
+	if code := call("POST", "/v1/session", "https://me.github.io", "", `{"turnstile_token":"ok"}`, &sr); code != 200 || !strings.HasPrefix(sr.Token, "qs_") {
+		t.Fatalf("session: %d %+v", code, sr)
+	}
+	var st struct {
+		Principal auth.Principal `json:"principal"`
+	}
+	if code := call("GET", "/v1/status", "https://me.github.io", sr.Token, "", &st); code != 200 || st.Principal.Name != "web" {
+		t.Errorf("status with session: %d %+v", code, st)
+	}
+	// the origin lock applies to sessions and to the key itself
+	for _, tok := range []string{sr.Token, keySecret} {
+		if code := call("GET", "/v1/status", "", tok, "", &e); code != 403 || e.Error.Code != "origin_not_allowed" {
+			t.Errorf("no origin: %d %+v", code, e)
+		}
+		if code := call("GET", "/v1/status", "https://evil.example", tok, "", &e); code != 403 {
+			t.Errorf("other origin: %d", code)
+		}
+	}
+	// a check solved on another site is refused
+	srv.Challenge = fakeChallenge{host: "evil.example"}
+	if code := call("POST", "/v1/session", "https://me.github.io", "", `{"turnstile_token":"ok"}`, &e); code != 403 || e.Error.Code != "challenge_failed" {
+		t.Errorf("other host: %d %+v", code, e)
+	}
+}

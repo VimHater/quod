@@ -40,6 +40,7 @@ type Key struct {
 	DailyBudgetUSD float64    `json:"daily_budget_usd,omitempty"`
 	AllowedModels  []string   `json:"allowed_models,omitempty"` // see Principal.AllowedModels
 	DailyJobs      int        `json:"daily_jobs,omitempty"`
+	AllowedOrigins []string   `json:"allowed_origins,omitempty"` // see Principal.AllowedOrigins
 }
 
 // KeyOptions are a new key's limits.
@@ -47,6 +48,7 @@ type KeyOptions struct {
 	DailyBudgetUSD float64
 	AllowedModels  []string // name patterns; empty = all models
 	DailyJobs      int      // 0 = no cap
+	AllowedOrigins []string // browser origins, e.g. https://user.github.io; empty = any
 }
 
 // Active reports whether the key may be used.
@@ -55,7 +57,7 @@ func (k Key) Active() bool { return k.Revoked == nil }
 // Principal is the identity a key authenticates as.
 func (k Key) Principal() *Principal {
 	return &Principal{ID: "key:" + k.ID, Name: k.Name, DailyBudgetUSD: k.DailyBudgetUSD,
-		AllowedModels: k.AllowedModels, DailyJobs: k.DailyJobs}
+		AllowedModels: k.AllowedModels, DailyJobs: k.DailyJobs, AllowedOrigins: k.AllowedOrigins}
 }
 
 // migrations[i] upgrades the schema from version i to i+1 (PRAGMA user_version).
@@ -71,9 +73,10 @@ var migrations = []string{
 	CREATE UNIQUE INDEX api_keys_active_name ON api_keys(name) WHERE revoked_at IS NULL;`,
 	`ALTER TABLE api_keys ADD COLUMN allowed_models TEXT NOT NULL DEFAULT ''; -- comma-separated patterns
 	ALTER TABLE api_keys ADD COLUMN daily_jobs INTEGER NOT NULL DEFAULT 0;`,
+	`ALTER TABLE api_keys ADD COLUMN allowed_origins TEXT NOT NULL DEFAULT ''; -- comma-separated`,
 }
 
-const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs`
+const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs, allowed_origins`
 
 // KeyStore manages and authenticates access keys. Safe for concurrent use.
 type KeyStore struct {
@@ -165,7 +168,7 @@ func (s *KeyStore) Create(name string, o KeyOptions) (secret string, k Key, err 
 	if o.DailyBudgetUSD < 0 || o.DailyJobs < 0 {
 		return "", Key{}, errors.New("auth: budget and job cap must be >= 0")
 	}
-	var models []string
+	var models, origins []string
 	for _, m := range o.AllowedModels {
 		if m = strings.TrimSpace(m); m != "" {
 			if strings.Contains(m, ",") {
@@ -174,14 +177,23 @@ func (s *KeyStore) Create(name string, o KeyOptions) (secret string, k Key, err 
 			models = append(models, m)
 		}
 	}
+	for _, x := range o.AllowedOrigins {
+		if x = strings.TrimRight(strings.TrimSpace(x), "/"); x != "" {
+			u, err := url.Parse(x)
+			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" || u.RawQuery != "" {
+				return "", Key{}, fmt.Errorf("auth: origin %q must look like https://host[:port]", x)
+			}
+			origins = append(origins, x)
+		}
+	}
 	secret = keyPrefix + keyEnc.EncodeToString(randomBytes(32))
 	k = Key{
 		ID: "k_" + hex.EncodeToString(randomBytes(4)), Name: name,
 		Created: time.Now().UTC().Truncate(time.Second), DailyBudgetUSD: o.DailyBudgetUSD,
-		AllowedModels: models, DailyJobs: o.DailyJobs,
+		AllowedModels: models, DailyJobs: o.DailyJobs, AllowedOrigins: origins,
 	}
-	_, err = s.db.Exec(`INSERT INTO api_keys (id, name, hash, created_at, daily_budget_usd, allowed_models, daily_jobs) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		k.ID, k.Name, hashSecret(secret), k.Created.Unix(), k.DailyBudgetUSD, strings.Join(models, ","), k.DailyJobs)
+	_, err = s.db.Exec(`INSERT INTO api_keys (id, name, hash, created_at, daily_budget_usd, allowed_models, daily_jobs, allowed_origins) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.ID, k.Name, hashSecret(secret), k.Created.Unix(), k.DailyBudgetUSD, strings.Join(models, ","), k.DailyJobs, strings.Join(origins, ","))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") && strings.Contains(err.Error(), "name") {
 			return "", Key{}, fmt.Errorf("auth: an active key named %q already exists", name)
@@ -222,6 +234,16 @@ func (s *KeyStore) Revoke(idOrName string) (Key, error) {
 	return k, err
 }
 
+// Active returns the active key with the given name.
+func (s *KeyStore) Active(ctx context.Context, name string) (Key, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT `+keyColumns+` FROM api_keys WHERE name = ? AND revoked_at IS NULL`, name)
+	k, err := scanKey(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Key{}, fmt.Errorf("%w: no active key %q", ErrInvalid, name)
+	}
+	return k, err
+}
+
 // ActiveKeys is the number of usable keys.
 func (s *KeyStore) ActiveKeys() (int, error) {
 	var n int
@@ -256,12 +278,15 @@ func scanKey(sc scanner) (Key, error) {
 	var k Key
 	var created int64
 	var revoked sql.NullInt64
-	var models string
-	if err := sc.Scan(&k.ID, &k.Name, &created, &revoked, &k.DailyBudgetUSD, &models, &k.DailyJobs); err != nil {
+	var models, origins string
+	if err := sc.Scan(&k.ID, &k.Name, &created, &revoked, &k.DailyBudgetUSD, &models, &k.DailyJobs, &origins); err != nil {
 		return Key{}, err
 	}
 	if models != "" {
 		k.AllowedModels = strings.Split(models, ",")
+	}
+	if origins != "" {
+		k.AllowedOrigins = strings.Split(origins, ",")
 	}
 	k.Created = time.Unix(created, 0).UTC()
 	if revoked.Valid {

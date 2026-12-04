@@ -20,6 +20,7 @@ import (
 	"math"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -46,6 +47,13 @@ type Server struct {
 	Proxies ProxyTrust
 	// CORS lists browser origins allowed to call the API.
 	CORS CORS
+	// Sessions, Challenge and SessionKey enable POST /v1/session: a browser
+	// that passes the bot check gets a short-lived token acting as the
+	// access key named SessionKey (see auth.Sessions). All three must be
+	// set; Auth should then be Sessions.
+	Sessions   *auth.Sessions
+	Challenge  auth.Challenge
+	SessionKey string
 
 	manager atomic.Pointer[jobs.Manager]
 
@@ -68,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
+	mux.HandleFunc("POST /v1/session", s.session)
 	mux.HandleFunc("GET /v1/status", s.withManager(s.status))
 	mux.HandleFunc("GET /v1/models", s.withManager(s.models))
 	mux.HandleFunc("POST /v1/jobs", s.withManager(s.createJob))
@@ -157,6 +166,69 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 // models lists the prover and aux models clients may choose.
 func (s *Server) models(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
 	writeJSON(w, http.StatusOK, m.ModelsFor(auth.FromContext(r.Context())))
+}
+
+type sessionRequest struct {
+	TurnstileToken string `json:"turnstile_token"`
+}
+
+type sessionResponse struct {
+	Token   string    `json:"token"`
+	Expires time.Time `json:"expires_at"`
+}
+
+// session exchanges a passed bot check for a short-lived token.
+func (s *Server) session(w http.ResponseWriter, r *http.Request) {
+	if s.Sessions == nil || s.Challenge == nil || s.SessionKey == "" {
+		writeError(w, http.StatusNotFound, "sessions_disabled", "this server does not issue sessions")
+		return
+	}
+	var req sessionRequest
+	if !readJSON(w, r, 8192, &req) {
+		return
+	}
+	p, err := s.Sessions.Lookup(r.Context(), s.SessionKey)
+	if err != nil {
+		s.log().Error("session key", "key", s.SessionKey, "err", err)
+		writeError(w, http.StatusServiceUnavailable, "sessions_unavailable", "sessions are not available right now")
+		return
+	}
+	origin := r.Header.Get("Origin")
+	if !p.OriginAllowed(origin) {
+		writeError(w, http.StatusForbidden, "origin_not_allowed", "sessions are not issued to this origin")
+		return
+	}
+	host, err := s.Challenge.Verify(r.Context(), req.TurnstileToken, info(r).ip.String())
+	if err != nil {
+		if errors.Is(err, auth.ErrChallenge) {
+			writeError(w, http.StatusForbidden, "challenge_failed", "the bot check failed; reload the page and try again")
+			return
+		}
+		s.log().Error("bot check", "err", err)
+		writeError(w, http.StatusBadGateway, "challenge_unavailable", "the bot check could not be verified; try again")
+		return
+	}
+	// The check must have been solved on a page of an allowed origin.
+	if len(p.AllowedOrigins) > 0 && !hostOfAny(host, p.AllowedOrigins) {
+		writeError(w, http.StatusForbidden, "challenge_failed", "the bot check was solved on another site")
+		return
+	}
+	tok, exp, err := s.Sessions.Issue(s.SessionKey)
+	if err != nil {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusServiceUnavailable, "too_many_sessions", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, sessionResponse{Token: tok, Expires: exp.UTC()})
+}
+
+func hostOfAny(host string, origins []string) bool {
+	for _, o := range origins {
+		if u, err := url.Parse(o); err == nil && strings.EqualFold(u.Hostname(), host) {
+			return true
+		}
+	}
+	return false
 }
 
 type createRequest struct {
@@ -369,6 +441,16 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			return
 		}
 		ri := info(r)
+		if r.URL.Path == "/v1/session" {
+			// No credentials yet: every attempt counts against the client
+			// IP's budget for unauthenticated requests.
+			if ok, wait := s.unauth.allow(ri.ip.String()); !ok {
+				tooMany(w, wait, "too many unauthenticated requests")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		p := auth.Anonymous
 		if s.Auth != nil {
 			ipKey := ri.ip.String()
@@ -392,6 +474,10 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			}
 		}
 		ri.principal = p.Name
+		if !p.OriginAllowed(r.Header.Get("Origin")) {
+			writeError(w, http.StatusForbidden, "origin_not_allowed", "this access key may not be used from this origin")
+			return
+		}
 		if ok, wait := s.perKey.allow(p.ID); !ok {
 			tooMany(w, wait, "rate limit exceeded for this key")
 			return

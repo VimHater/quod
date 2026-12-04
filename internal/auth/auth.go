@@ -27,6 +27,25 @@ type Principal struct {
 	// DailyJobs caps the jobs this caller may submit per UTC day; 0 means
 	// no cap.
 	DailyJobs int `json:"daily_jobs,omitempty"`
+	// AllowedOrigins, if set, are the only browser origins this caller's
+	// requests may come from (exact match on the Origin header; requests
+	// without one are refused). Empty means any origin.
+	AllowedOrigins []string `json:"allowed_origins,omitempty"`
+}
+
+// OriginAllowed reports whether a request with this Origin header may use
+// p. It keeps other web sites from using a key in their visitors'
+// browsers; a script outside a browser can still send any Origin.
+func (p *Principal) OriginAllowed(origin string) bool {
+	if p == nil || len(p.AllowedOrigins) == 0 {
+		return true
+	}
+	for _, o := range p.AllowedOrigins {
+		if origin != "" && strings.EqualFold(strings.TrimRight(o, "/"), origin) {
+			return true
+		}
+	}
+	return false
 }
 
 // ModelAllowed reports whether p may use model.

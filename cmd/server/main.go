@@ -38,6 +38,8 @@ func main() {
 		dbPath      = flag.String("db", "quod.db", "SQLite database with access keys (manage with: quod-admin keys ...)")
 		proxies     = flag.String("trusted-proxies", "", "comma-separated CIDRs/addresses of reverse proxies whose CF-Connecting-IP / X-Forwarded-For are trusted (e.g. 127.0.0.1,::1 for a local cloudflared)")
 		corsOrigins = flag.String("cors-origins", "", "comma-separated browser origins allowed to call the API (e.g. https://user.github.io)")
+		sessionKey  = flag.String("session-key", "", "issue short-lived sessions (POST /v1/session) to browsers that pass a Cloudflare Turnstile check, acting as the access key with this name (needs QUOD_TURNSTILE_SECRET); empty = off")
+		sessionTTL  = flag.Duration("session-ttl", time.Hour, "lifetime of a session from -session-key")
 		rateUnauth  = flag.Float64("rate-unauth", 20, "requests per minute per client IP without a valid key")
 		rateKey     = flag.Float64("rate-key", 120, "requests per minute per access key")
 		maxJobsKey  = flag.Int("max-jobs-per-key", 2, "queued + running jobs per access key")
@@ -91,6 +93,8 @@ func main() {
 		os.Exit(2)
 	}
 	var authn auth.Authenticator
+	var sessions *auth.Sessions
+	var challenge auth.Challenge
 	switch *authMode {
 	case "keys":
 		store, err := auth.OpenKeyStore(*dbPath)
@@ -104,6 +108,19 @@ func main() {
 			log.Warn("no access keys yet: every API request will be rejected; create one with `quod-admin keys create --name NAME`", "db", *dbPath)
 		}
 		authn = store
+		if *sessionKey != "" {
+			secret := os.Getenv("QUOD_TURNSTILE_SECRET")
+			if secret == "" {
+				fatal(log, "sessions", errors.New("-session-key needs QUOD_TURNSTILE_SECRET (Cloudflare Turnstile secret key) in the environment or -env file"))
+			}
+			if _, err := store.Active(context.Background(), *sessionKey); err != nil {
+				log.Warn("session key not found yet; sessions fail until it exists", "key", *sessionKey, "err", err)
+			}
+			sessions = &auth.Sessions{Next: store, Lookup: auth.KeyPrincipal(store), TTL: *sessionTTL}
+			challenge = &auth.Turnstile{Secret: secret}
+			authn = sessions
+			log.Info("sessions enabled", "key", *sessionKey, "ttl", *sessionTTL)
+		}
 	case "none":
 		log.Warn("authentication disabled (-auth none): development only, localhost only")
 	}
@@ -158,6 +175,7 @@ func main() {
 	// Listen first so /healthz answers while Lean loads; job endpoints
 	// return 503 until the pool is ready.
 	srv := &server.Server{Auth: authn, Log: log, Proxies: trust, CORS: cors,
+		Sessions: sessions, Challenge: challenge, SessionKey: *sessionKey,
 		Limits: server.Limits{UnauthPerMin: *rateUnauth, KeyPerMin: *rateKey, MaxStreamsPerKey: *maxStreams}}
 	httpSrv := &http.Server{
 		Addr:              *addr,

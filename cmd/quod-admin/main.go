@@ -1,6 +1,6 @@
 // Command quod-admin manages server-issued access keys.
 //
-//	quod-admin keys create --name alice [--daily-budget 2.00] [--models gpt,deepseek] [--daily-jobs 30]  # prints the key once
+//	quod-admin keys create --name alice [--daily-budget 2.00] [--models gpt,deepseek] [--daily-jobs 30] [--origins https://user.github.io]  # prints the key once
 //	quod-admin keys list
 //	quod-admin keys revoke alice|k_3f9a1c2b
 //	quod-admin db backup FILE                                   # consistent copy, safe while the server runs
@@ -21,7 +21,7 @@ import (
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
-  quod-admin keys create --name NAME [--daily-budget USD] [--models PATTERNS] [--daily-jobs N] [--db quod.db]
+  quod-admin keys create --name NAME [--daily-budget USD] [--models PATTERNS] [--daily-jobs N] [--origins URLS] [--db quod.db]
   quod-admin keys list   [--db quod.db]
   quod-admin keys revoke ID|NAME [--db quod.db]
   quod-admin db backup FILE [--db quod.db]`)
@@ -51,6 +51,7 @@ func main() {
 		budget := fs.Float64("daily-budget", 0, "USD per UTC day for this key; 0 = only server-wide caps")
 		models := fs.String("models", "", "comma-separated name patterns of the models this key may use (e.g. gpt,deepseek); empty = all")
 		jobs := fs.Int("daily-jobs", 0, "jobs per UTC day for this key; 0 = no cap")
+		origins := fs.String("origins", "", "comma-separated browser origins this key may be used from (e.g. https://user.github.io); requests without a matching Origin header are refused; empty = any")
 		_ = fs.Parse(args)
 		s := store()
 		defer s.Close()
@@ -58,7 +59,11 @@ func main() {
 		if *models != "" {
 			patterns = strings.Split(*models, ",")
 		}
-		secret, k, err := s.Create(*name, auth.KeyOptions{DailyBudgetUSD: *budget, AllowedModels: patterns, DailyJobs: *jobs})
+		var origs []string
+		if *origins != "" {
+			origs = strings.Split(*origins, ",")
+		}
+		secret, k, err := s.Create(*name, auth.KeyOptions{DailyBudgetUSD: *budget, AllowedModels: patterns, DailyJobs: *jobs, AllowedOrigins: origs})
 		if err != nil {
 			fail(err)
 		}
@@ -74,9 +79,12 @@ func main() {
 			fail(err)
 		}
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tNAME\tCREATED\tDAILY BUDGET\tDAILY JOBS\tMODELS\tSTATUS")
+		fmt.Fprintln(tw, "ID\tNAME\tCREATED\tDAILY BUDGET\tDAILY JOBS\tMODELS\tORIGINS\tSTATUS")
 		for _, k := range ks {
-			status, budget, jobs, models := "active", "-", "-", "all"
+			status, budget, jobs, models, origins := "active", "-", "-", "all", "any"
+			if len(k.AllowedOrigins) > 0 {
+				origins = strings.Join(k.AllowedOrigins, ",")
+			}
 			if k.DailyJobs > 0 {
 				jobs = fmt.Sprint(k.DailyJobs)
 			}
@@ -89,7 +97,7 @@ func main() {
 			if k.DailyBudgetUSD > 0 {
 				budget = fmt.Sprintf("$%.2f", k.DailyBudgetUSD)
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", k.ID, k.Name, k.Created.Format(time.DateOnly), budget, jobs, models, status)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", k.ID, k.Name, k.Created.Format(time.DateOnly), budget, jobs, models, origins, status)
 		}
 		tw.Flush()
 	case "revoke":
