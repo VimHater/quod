@@ -72,6 +72,7 @@ type fakeLean struct {
 	proofs  []string
 	bases   []string // base Code() seen per CheckProof
 	queries []string // tool queries
+	clash   string   // Query reports an error for code containing this
 }
 
 func (f *fakeLean) CheckStatement(_ context.Context, base *lean.Snapshot, s lean.Statement) (*lean.StatementCheck, error) {
@@ -90,6 +91,9 @@ func (f *fakeLean) Query(_ context.Context, base *lean.Snapshot, code string, _ 
 	f.mu.Lock()
 	f.queries = append(f.queries, code)
 	f.mu.Unlock()
+	if f.clash != "" && strings.Contains(code, f.clash) {
+		return &lean.Result{Messages: []lean.Message{{Severity: "error", Data: "'helper' has already been declared"}}}, nil
+	}
 	return &lean.Result{Messages: []lean.Message{{Severity: "info", Data: "result of " + code}}}, nil
 }
 

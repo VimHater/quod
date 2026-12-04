@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -63,11 +64,30 @@ func TestExtractSignature(t *testing.T) {
 func TestSplitStatements(t *testing.T) {
 	f := &fakeChat{replies: []string{`{"statements": ["  a > 0 ", "", "b > 0"]}`}}
 	got, err := NewAgent(f, Options{}).SplitStatements(context.Background(), "a>0 and b>0")
-	if err != nil || len(got) != 2 || got[0] != "a > 0" {
-		t.Fatalf("got %q, %v", got, err)
+	if err != nil || len(got) != 2 || got[0].Text != "a > 0" || got[1].Uses != nil {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 	if !f.reqs[0].JSON || !strings.Contains(f.reqs[0].Messages[0].Content, "json") {
 		t.Error("split must use JSON mode with 'json' in the prompt")
+	}
+}
+
+func TestSplitDependencies(t *testing.T) {
+	// Statement 2 is empty and dropped; references are renumbered, and
+	// forward, self and unknown references are ignored.
+	f := &fakeChat{replies: []string{`{"statements": [
+		{"text": "a", "uses": []},
+		{"text": " ", "uses": [1]},
+		{"text": "b", "uses": [1, 2, 3, 9, 1]},
+		{"text": "c", "uses": [3]},
+		{"text": "d"}]}`}}
+	got, err := NewAgent(f, Options{}).SplitStatements(context.Background(), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Part{{"a", []int{}}, {"b", []int{1}}, {"c", []int{2}}, {"d", nil}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 

@@ -4,11 +4,12 @@ package llm
 // version is injected where it matters for lemma names.
 
 const splitSystem = `You split a user's mathematical input into the separate statements they want proved.
-Return json of the form {"statements": ["...", "..."]}.
+Return json of the form {"statements": [{"text": "...", "uses": []}, {"text": "...", "uses": [1]}]}.
 Rules:
 - Do not add, remove, strengthen or weaken any mathematical content.
 - Keep each statement self-contained: carry over definitions and variable conventions it depends on.
 - If a later statement refers to an earlier one ("hence", "using (1)"), keep the reference as text.
+- "uses" lists the numbers (1-based) of earlier statements whose result is needed to state or prove this one: it refers to them, says "hence" or "therefore", or is a later part of the same problem that builds on them. Use [] only for a statement that can clearly be proved on its own; when unsure, list the earlier statement. Statements without dependencies are proved in parallel.
 - If there is only one statement, return a list with one element.
 - Ignore text that is not a statement to prove (greetings, questions about the tool).`
 

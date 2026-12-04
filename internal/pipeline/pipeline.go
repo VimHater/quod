@@ -37,11 +37,16 @@ type Options struct {
 	SequentialStages bool
 	// Automation tactics are tried directly in Lean before any LLM call;
 	// nil means DefaultAutomation. NoAutomation skips this step.
-	Automation    []string
-	NoAutomation  bool
-	SkipSplit     bool // treat the whole input as one statement
-	NoExplain     bool
-	MaxStatements int // reject inputs that split into more; 0 = unlimited
+	Automation   []string
+	NoAutomation bool
+	SkipSplit    bool // treat the whole input as one statement
+	// ParallelStatements is how many statements are formalized and proved
+	// at once (default DefaultParallelStatements). A statement waits for
+	// the earlier ones the splitter says it uses and sees only those; 1
+	// processes statements in order, each seeing every earlier one.
+	ParallelStatements int
+	NoExplain          bool
+	MaxStatements      int // reject inputs that split into more; 0 = unlimited
 	// StatementTimeout, if > 0, limits proof search (automation and the
 	// ladder) per statement; when it runs out the statement fails and the
 	// job moves on to the next one.
@@ -224,11 +229,15 @@ type Hooks struct {
 
 // job is the state of one Run.
 type job struct {
-	p     *Pipeline
-	hooks Hooks
-	mu    sync.Mutex // guards statement results and event emission
-	res   *Result
+	p       *Pipeline
+	hooks   Hooks
+	mu      sync.Mutex // guards statement results and event emission
+	res     *Result
+	confirm chan struct{} // one confirmation prompt at a time
 }
+
+// DefaultParallelStatements is the default Options.ParallelStatements.
+const DefaultParallelStatements = 3
 
 // Run processes the input. It returns a Result even on error (with what
 // was done so far); err is set for fatal problems such as an exhausted
@@ -236,52 +245,64 @@ type job struct {
 func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result, error) {
 	start := time.Now()
 	usd0, calls0 := p.agent.Spent()
-	j := &job{p: p, hooks: hooks, res: &Result{}}
+	j := &job{p: p, hooks: hooks, res: &Result{}, confirm: make(chan struct{}, 1)}
 	defer func() {
 		usd, calls := p.agent.Spent()
 		j.res.CostUSD, j.res.LLMCalls = usd-usd0, calls-calls0
 		j.res.Duration = time.Since(start)
 	}()
 
-	texts, err := j.split(ctx, input)
+	parts, err := j.split(ctx, input)
 	if err != nil {
 		j.emit(Event{Type: EvError, Message: err.Error()})
 		return j.res, err
 	}
-	if limit := p.opts.MaxStatements; limit > 0 && len(texts) > limit {
-		err := fmt.Errorf("%w: input has %d statements, limit is %d", ErrTooManyStatements, len(texts), limit)
+	if limit := p.opts.MaxStatements; limit > 0 && len(parts) > limit {
+		err := fmt.Errorf("%w: input has %d statements, limit is %d", ErrTooManyStatements, len(parts), limit)
 		j.emit(Event{Type: EvError, Message: err.Error()})
 		return j.res, err
 	}
-	for i, t := range texts {
-		j.res.Statements = append(j.res.Statements, &StatementResult{
-			Index: i + 1, Name: fmt.Sprintf("stmt_%d", i+1), Text: t, Status: StatusPending,
-		})
+	parallel := p.opts.ParallelStatements
+	if parallel <= 0 {
+		parallel = DefaultParallelStatements
 	}
-	j.emit(Event{Type: EvSplit, Message: fmt.Sprintf("%d statement(s)", len(texts))})
+	// need[k]: every earlier statement k builds on, directly or through
+	// another one (0-based, ascending). Unknown dependencies, and running
+	// one statement at a time, mean all earlier ones.
+	need := make([][]int, len(parts))
+	for k, pt := range parts {
+		var direct []int
+		if pt.Uses == nil || parallel == 1 {
+			for d := range k {
+				direct = append(direct, d)
+			}
+		} else {
+			for _, u := range pt.Uses {
+				direct = append(direct, u-1)
+			}
+		}
+		set := map[int]bool{}
+		for _, d := range direct {
+			set[d] = true
+			for _, t := range need[d] {
+				set[t] = true
+			}
+		}
+		for d := range k {
+			if set[d] {
+				need[k] = append(need[k], d)
+			}
+		}
+		sr := &StatementResult{Index: k + 1, Name: fmt.Sprintf("stmt_%d", k+1), Text: pt.Text, Status: StatusPending}
+		for _, d := range direct {
+			sr.Uses = append(sr.Uses, d+1)
+		}
+		j.res.Statements = append(j.res.Statements, sr)
+	}
+	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements)})
 
-	var base *lean.Snapshot // environment with every proved statement so far
-	var lemmas []llm.Lemma  // earlier statements, for the model's context
-	var fatal error
-	for _, sr := range j.res.Statements {
-		if fatal != nil {
-			j.setStatus(sr, StatusCanceled, fatal.Error())
-			continue
-		}
-		snap, err := j.statement(ctx, sr, base, lemmas)
-		if err != nil {
-			fatal = err
-			j.setStatus(sr, StatusCanceled, err.Error())
-			j.emit(Event{Type: EvError, Stmt: sr.Index, Message: err.Error()})
-			continue
-		}
-		if snap != nil {
-			base = snap
-		}
-		if sr.Signature != "" {
-			lemmas = append(lemmas, llm.Lemma{Name: sr.Name, Signature: sr.Signature, Text: sr.Text, Proved: sr.Status == StatusProved})
-		}
-	}
+	fatal := j.runStatements(ctx, need, parallel)
+	base := j.assemble(ctx, need)
 	if p.opts.Verifier != nil && fatal == nil {
 		if err := j.verify(ctx, base); err != nil {
 			fatal = err
@@ -292,25 +313,170 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 	return j.res, fatal
 }
 
-func (j *job) split(ctx context.Context, input string) ([]string, error) {
+func (j *job) split(ctx context.Context, input string) ([]llm.Part, error) {
 	input = strings.TrimSpace(input)
 	if input == "" {
 		return nil, errors.New("empty input")
 	}
 	if j.p.opts.SkipSplit {
-		return []string{input}, nil
+		return []llm.Part{{Text: input}}, nil
 	}
-	texts, err := j.p.agent.SplitStatements(ctx, input)
+	parts, err := j.p.agent.SplitStatements(ctx, input)
 	if err != nil {
 		if fatalErr(ctx, err) {
 			return nil, err
 		}
 		// Splitting is a convenience; fall back to one statement.
 		j.emit(Event{Type: EvError, Message: "split failed, treating input as one statement: " + err.Error()})
-		return []string{input}, nil
+		return []llm.Part{{Text: input}}, nil
 	}
-	return texts, nil
+	return parts, nil
 }
+
+// splitMessage reports the statements and what each one uses.
+func splitMessage(stmts []*StatementResult) string {
+	msg := fmt.Sprintf("%d statement(s)", len(stmts))
+	var uses []string
+	for _, sr := range stmts {
+		if len(sr.Uses) == 0 {
+			continue
+		}
+		var names []string
+		for _, u := range sr.Uses {
+			names = append(names, fmt.Sprintf("stmt_%d", u))
+		}
+		uses = append(uses, sr.Name+" uses "+strings.Join(names, ", "))
+	}
+	switch {
+	case len(uses) > 0:
+		msg += "; " + strings.Join(uses, "; ")
+	case len(stmts) > 1:
+		msg += ", independent"
+	}
+	return msg
+}
+
+// runStatements formalizes and proves the statements, up to parallel at a
+// time. A statement starts once every statement it needs has finished, on
+// a Lean base holding those of them that were proved. The first fatal error
+// cancels the rest and is returned.
+func (j *job) runStatements(ctx context.Context, need [][]int, parallel int) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stmts := j.res.Statements
+	done := make([]chan struct{}, len(stmts))
+	for k := range done {
+		done[k] = make(chan struct{})
+	}
+	slots := make(chan struct{}, parallel)
+	var fatalMu sync.Mutex
+	var fatal error
+	firstFatal := func(err error) (first bool, f error) {
+		fatalMu.Lock()
+		defer fatalMu.Unlock()
+		if fatal == nil && err != nil {
+			fatal = err
+			return true, fatal
+		}
+		return false, fatal
+	}
+	var wg sync.WaitGroup
+	for k, sr := range stmts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer close(done[k])
+			for _, d := range need[k] {
+				<-done[d] // always closed, even after a fatal error
+			}
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			case <-ctx.Done():
+			}
+			if _, f := firstFatal(nil); f != nil || ctx.Err() != nil {
+				first, f := firstFatal(ctx.Err()) // the job's ctx was canceled
+				j.setStatus(sr, StatusCanceled, f.Error())
+				if first {
+					j.emit(Event{Type: EvError, Stmt: sr.Index, Message: f.Error()})
+				}
+				return
+			}
+			base, lemmas := j.depsBase(need[k])
+			if _, err := j.statement(ctx, sr, base, lemmas); err != nil {
+				first, f := firstFatal(err)
+				j.setStatus(sr, StatusCanceled, f.Error())
+				if first {
+					j.emit(Event{Type: EvError, Stmt: sr.Index, Message: err.Error()})
+					cancel()
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	return fatal
+}
+
+// depsBase is the Lean base and model context for a statement that needs
+// the given earlier statements (all finished): the proved ones, in order.
+func (j *job) depsBase(need []int) (*lean.Snapshot, []llm.Lemma) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	var base *lean.Snapshot
+	var lemmas []llm.Lemma
+	for _, d := range need {
+		sr := j.res.Statements[d]
+		if sr.Status == StatusProved {
+			base = base.Extend(sr.LeanCode)
+		}
+		if sr.Signature != "" {
+			lemmas = append(lemmas, llm.Lemma{Name: sr.Name, Signature: sr.Signature, Text: sr.Text, Proved: sr.Status == StatusProved})
+		}
+	}
+	return base, lemmas
+}
+
+// assemble puts the proved statements in order into one Lean environment.
+// A statement proved on a base without some earlier proved statement (one
+// it did not need) is re-checked in place: two statements proved in
+// parallel can clash, e.g. on a helper lemma name. One that fails there is
+// marked failed and left out.
+func (j *job) assemble(ctx context.Context, need [][]int) *lean.Snapshot {
+	var chain *lean.Snapshot
+	for k, sr := range j.res.Statements {
+		j.mu.Lock()
+		proved, code := sr.Status == StatusProved, sr.LeanCode
+		j.mu.Unlock()
+		if !proved {
+			continue
+		}
+		if base, _ := j.depsBase(need[k]); base.Key() != chain.Key() && ctx.Err() == nil {
+			res, err := j.p.check.Query(ctx, chain, code, assembleTimeout)
+			var problem string
+			switch {
+			case err != nil:
+				problem = err.Error()
+			default:
+				for _, m := range res.Messages {
+					if m.Severity == "error" {
+						problem = m.Data
+						break
+					}
+				}
+			}
+			if problem != "" {
+				j.setStatus(sr, StatusFailed, "the proof does not check next to the other proved statements: "+problem)
+				j.emit(Event{Type: EvFailed, Stmt: sr.Index, Statement: j.copyOf(sr)})
+				continue
+			}
+		}
+		chain = chain.Extend(code)
+	}
+	return chain
+}
+
+// assembleTimeout bounds re-checking one proof while assembling.
+const assembleTimeout = 5 * time.Minute
 
 // statement formalizes and proves one statement. It returns the new base
 // snapshot if proved, and an error only for fatal conditions.
@@ -428,10 +594,16 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 		if j.hooks.Confirm == nil {
 			return stmt, true, nil
 		}
+		select { // statements run in parallel; ask about one at a time
+		case j.confirm <- struct{}{}:
+		case <-ctx.Done():
+			return lean.Statement{}, false, ctx.Err()
+		}
 		d, err := j.hooks.Confirm(ctx, Proposal{
 			Index: sr.Index, Text: sr.Text, Name: sr.Name, Signature: f.Signature,
 			Notes: f.Notes, BackTranslation: back,
 		})
+		<-j.confirm
 		if err != nil {
 			return lean.Statement{}, false, fmt.Errorf("confirm: %w", err)
 		}

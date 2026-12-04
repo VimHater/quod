@@ -41,6 +41,7 @@ func main() {
 		stagesArg  = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
 		attempts   = flag.Int("attempts", 0, "if > 0: proof attempts per session in every stage")
 		parallel   = flag.Int("parallel", 0, "if > 0: parallel proof sessions in every stage")
+		parStmts   = flag.Int("parallel-statements", 0, "independent statements proved at once (default 3; 1 = in order, each seeing every earlier one)")
 		sequential = flag.Bool("sequential-stages", false, "start each stage only after the previous one ended (default: once all its sessions failed a first attempt)")
 		noAuto     = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
 		noHints    = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
@@ -169,6 +170,7 @@ func main() {
 		MaxProofAttempts:     *attempts,
 		ParallelSessions:     *parallel,
 		SequentialStages:     *sequential,
+		ParallelStatements:   *parStmts,
 		NoAutomation:         *noAuto,
 		SkipSplit:            *noSplit,
 		NoExplain:            *noExplain,

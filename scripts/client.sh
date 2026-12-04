@@ -115,6 +115,9 @@ prove options:
   --no-explain      skip explanations
   --attempts N      proof attempts per session
   --parallel N      parallel proof sessions per statement
+  --parallel-statements N
+                    independent statements proved at once (server caps it;
+                    1 = in order, each seeing every earlier one)
   --budget USD      LLM budget for this job
   --prover MODELS   prover model for this job, or a comma-separated list to
                     rotate through (one per proof session); see `models`
@@ -283,7 +286,7 @@ on_interrupt() {
 }
 
 cmd_prove() {
-  local confirm=false split=true explain=true attempts=0 parallel=0 budget=0 prover="" aux="" input
+  local confirm=false split=true explain=true attempts=0 parallel=0 par_stmts=0 budget=0 prover="" aux="" input
   local plan="" plan_attempts=0 step_attempts=0 step_model=""
   while (( $# )); do
     case $1 in
@@ -293,6 +296,7 @@ cmd_prove() {
       --no-explain) explain=false ;;
       --attempts)   attempts=${2:?}; shift ;;
       --parallel)   parallel=${2:?}; shift ;;
+      --parallel-statements) par_stmts=${2:?}; shift ;;
       --budget)     budget=${2:?}; shift ;;
       --prover)     prover=${2:?}; shift ;;
       --aux)        aux=${2:?}; shift ;;
@@ -318,11 +322,11 @@ cmd_prove() {
 
   local body view
   body=$(jq -nc --arg input "$input" --argjson confirm "$confirm" --argjson split "$split" \
-    --argjson explain "$explain" --argjson attempts "$attempts" --argjson parallel "$parallel" \
+    --argjson explain "$explain" --argjson attempts "$attempts" --argjson parallel "$parallel" --argjson ps "$par_stmts" \
     --argjson budget "$budget" --arg prover "$prover" --arg aux "$aux" \
     --arg plan "$plan" --argjson pa "$plan_attempts" --argjson sa "$step_attempts" --arg sm "$step_model" '
     {input: $input, options: ({confirm: $confirm, no_split: ($split | not), no_explain: ($explain | not),
-      attempts: $attempts, parallel: $parallel, budget_usd: $budget, prover_model: $prover, aux_model: $aux,
+      attempts: $attempts, parallel: $parallel, parallel_statements: $ps, budget_usd: $budget, prover_model: $prover, aux_model: $aux,
       plan: $plan, plan_attempts: $pa, step_attempts: $sa, step_model: $sm}
       | with_entries(select(.value != 0 and .value != false and .value != "")))}')
   view=$(api POST /v1/jobs "$body")

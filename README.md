@@ -50,6 +50,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-model`, `-aux-model` | `PROVER_MODEL`, `AUX_MODEL` | prover and formalizing models (see below) |
 | `-effort` | (ladder) | run a single stage at this effort (`none`, `low`, `high`, `max`) instead of the ladder |
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
+| `-parallel-statements` | 3 | independent statements proved at once; `1` = in order, each seeing every earlier one (server: job option, capped at 3) |
 | `-sequential-stages` | off | start each stage only after the previous one ended, instead of once all its sessions failed their first attempt |
 | `-no-auto` | off | skip the automation tactics tried before the LLM |
 | `-formalize-attempts` | 3 | Lean-rejected formalizations before giving up (server: same flag) |
@@ -119,7 +120,7 @@ Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/bench
 | `GET /v1/models` | the default prover and aux models and the others a job may choose |
 | `GET /healthz`, `GET /readyz` | public; liveness and readiness only (`{"ready": true}`), no stats |
 
-Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `no_split`, `no_explain`,
+Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `parallel_statements`, `no_split`, `no_explain`,
 `prover_model`, `aux_model`, and for proof outlines `plan` (`after` = when
 the ladder fails, `first`, `off`; empty = server default, `after` unless the
 server runs with `-no-plan`), `plan_attempts` (clamped to 5),
@@ -314,6 +315,19 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
 ```
 
 ## How it works
+
+- **Several statements.** The input is split into statements, and the
+  splitter also says which earlier statements each one uses ("hence",
+  part (b) building on part (a); when unsure it lists them). A statement
+  starts once those have finished, and only they (the proved ones) are in
+  its Lean environment and prompt; statements that use nothing run in
+  parallel, up to `-parallel-statements` (default 3) at a time.
+  Confirmation prompts still come one at a time. At the end the proved
+  statements are put in order into one Lean file; one proved without some
+  earlier statement in scope is re-checked there (two parallel proofs can
+  clash, e.g. on a helper lemma name) and fails if it does not check.
+  With `-parallel-statements 1`, or a split without dependency
+  information, statements run in order and each sees every earlier one.
 
 - **Unsuitable input.** The formalizer may decline a statement instead of
   formalizing it: a famous open problem (P vs NP, the Riemann hypothesis,

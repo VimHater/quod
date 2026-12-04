@@ -29,9 +29,12 @@ const (
 
 // StatementResult is everything known about one statement.
 type StatementResult struct {
-	Index              int    `json:"index"` // 1-based
-	Name               string `json:"name"`  // Lean name, e.g. stmt_1
-	Text               string `json:"text"`  // natural language
+	Index int    `json:"index"` // 1-based
+	Name  string `json:"name"`  // Lean name, e.g. stmt_1
+	Text  string `json:"text"`  // natural language
+	// Uses lists the earlier statements (1-based) this one builds on, as
+	// the splitter judged; they are proved first and only they are in scope.
+	Uses               []int  `json:"uses,omitempty"`
 	Signature          string `json:"signature,omitempty"`
 	FormalizationNotes string `json:"formalization_notes,omitempty"`
 	BackTranslation    string `json:"back_translation,omitempty"`

@@ -2,8 +2,10 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -141,28 +143,78 @@ func renderLemmas(header string, ls []Lemma, onlyProved bool) string {
 	return b.String()
 }
 
-// SplitStatements splits free-form input into individual statements.
-func (a *Agent) SplitStatements(ctx context.Context, input string) ([]string, error) {
+// Part is one statement of a split input.
+type Part struct {
+	Text string
+	// Uses lists the 1-based numbers of earlier parts this one needs. Nil
+	// means the splitter did not say: treat it as needing every earlier
+	// part. Empty means it stands alone.
+	Uses []int
+}
+
+// SplitStatements splits free-form input into individual statements and
+// says which earlier statements each one needs.
+func (a *Agent) SplitStatements(ctx context.Context, input string) ([]Part, error) {
 	resp, err := a.call(ctx, a.opts.Models.Split, true, System(splitSystem), User(input))
 	if err != nil {
 		return nil, err
 	}
 	var out struct {
-		Statements []string `json:"statements"`
+		Statements []json.RawMessage `json:"statements"`
 	}
 	if err := unmarshalLenient(resp.Content, &out); err != nil {
 		return nil, fmt.Errorf("llm: split: bad json %q: %w", truncate(resp.Content, 200), err)
 	}
-	var stmts []string
-	for _, s := range out.Statements {
-		if s = strings.TrimSpace(s); s != "" {
-			stmts = append(stmts, s)
-		}
+	parts, err := parseParts(out.Statements)
+	if err != nil {
+		return nil, fmt.Errorf("llm: split: %w (reply %q)", err, truncate(resp.Content, 200))
 	}
-	if len(stmts) == 0 {
+	if len(parts) == 0 {
 		return nil, errors.New("llm: split: no statements found")
 	}
-	return stmts, nil
+	return parts, nil
+}
+
+// parseParts reads statements given as plain strings (no dependency
+// information) or as {"text", "uses"} objects. Empty statements are dropped
+// and "uses" is renumbered to match; references to anything but an earlier
+// kept statement are ignored.
+func parseParts(raw []json.RawMessage) ([]Part, error) {
+	newNo := map[int]int{} // original 1-based number -> kept number
+	var parts []Part
+	for i, r := range raw {
+		var p Part
+		var text string
+		if json.Unmarshal(r, &text) == nil {
+			p.Text = text
+		} else {
+			var obj struct {
+				Text string `json:"text"`
+				Uses *[]int `json:"uses"`
+			}
+			if err := json.Unmarshal(r, &obj); err != nil {
+				return nil, fmt.Errorf("statement %d: %w", i+1, err)
+			}
+			p.Text = obj.Text
+			if obj.Uses != nil {
+				p.Uses = []int{}
+				seen := map[int]bool{}
+				for _, u := range *obj.Uses {
+					if n, ok := newNo[u]; ok && u <= i && !seen[n] {
+						seen[n] = true
+						p.Uses = append(p.Uses, n)
+					}
+				}
+				sort.Ints(p.Uses)
+			}
+		}
+		if p.Text = strings.TrimSpace(p.Text); p.Text == "" {
+			continue
+		}
+		parts = append(parts, p)
+		newNo[i+1] = len(parts)
+	}
+	return parts, nil
 }
 
 // FormalizeInput describes one formalization request.
