@@ -378,6 +378,11 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   With `-parallel-statements 1`, or a split without dependency
   information, statements run in order and each sees every earlier one.
 
+- **Language.** Statements keep the language they were written in. The
+  formalizer names it (`language` in the statement), and the notes, answer,
+  rejection reason, back-translation and explanation are written in it; the
+  back-translation still sees only the Lean statement, plus the language to
+  answer in.
 - **Computations.** A request to compute, solve or find something exact
   ("compute 2^100 mod 7", "find all real x with ...", "the least n such
   that ...") is formalized as a theorem stating the answer the formalizer

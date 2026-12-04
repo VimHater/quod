@@ -39,7 +39,10 @@ type StatementResult struct {
 	FormalizationNotes string `json:"formalization_notes,omitempty"`
 	// Answer is the formalizer's answer to a "compute / find" request; the
 	// statement asserts it, so it is verified exactly when the proof is.
-	Answer          string `json:"answer,omitempty"`
+	Answer string `json:"answer,omitempty"`
+	// Language is the statement's language (from the formalizer); the
+	// back-translation and explanation are written in it.
+	Language        string `json:"language,omitempty"`
 	BackTranslation string `json:"back_translation,omitempty"`
 	Status          Status `json:"status"`
 	Proof           string `json:"proof,omitempty"`     // verified tactic script

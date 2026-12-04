@@ -36,7 +36,7 @@ func TestLive(t *testing.T) {
 	t.Logf("signature: %s\nnotes: %s\ntokens: %+v reasoning=%d cost=$%.5f latency=%s",
 		f.Signature, f.Notes, f.Response.Usage, f.Response.Usage.ReasoningTokens(), f.Response.CostUSD, f.Response.Latency)
 
-	back, err := a.BackTranslate(ctx, "stmt_1", f.Signature, nil)
+	back, err := a.BackTranslate(ctx, "stmt_1", f.Signature, nil, f.Language)
 	if err != nil {
 		t.Fatal(err)
 	}

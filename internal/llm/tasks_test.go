@@ -146,10 +146,10 @@ func TestProofSessionHistory(t *testing.T) {
 func TestBudget(t *testing.T) {
 	f := &fakeChat{replies: []string{"a", "b"}, cost: 0.6}
 	a := NewAgent(f, Options{BudgetUSD: 0.5})
-	if _, err := a.BackTranslate(context.Background(), "t", ": True", nil); err != nil {
+	if _, err := a.BackTranslate(context.Background(), "t", ": True", nil, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.BackTranslate(context.Background(), "t", ": True", nil); !errors.Is(err, ErrBudget) {
+	if _, err := a.BackTranslate(context.Background(), "t", ": True", nil, ""); !errors.Is(err, ErrBudget) {
 		t.Fatalf("err = %v", err)
 	}
 	if usd, calls := a.Spent(); usd != 0.6 || calls != 1 {
@@ -196,5 +196,30 @@ func TestNotesAndAnswer(t *testing.T) {
 		if n, a := NotesAndAnswer(c.in); n != c.notes || a != c.answer {
 			t.Errorf("%q: notes %q answer %q", c.in, n, a)
 		}
+	}
+}
+
+func TestLanguage(t *testing.T) {
+	f := &fakeChat{replies: []string{
+		"```lean\ntheorem stmt_1 : 2 ^ 100 % 7 = 2 := by sorry\n```\nSố tự nhiên.\nAnswer: \\(2\\)\nLanguage: Vietnamese",
+		"Phần dư là 2.",
+		"Giải thích.",
+	}}
+	a := NewAgent(f, Options{})
+	out, err := a.Formalize(context.Background(), FormalizeInput{Name: "stmt_1", Statement: "Tính 2^100 mod 7"})
+	if err != nil || out.Language != "Vietnamese" || out.Answer != `\(2\)` || out.Notes != "Số tự nhiên." {
+		t.Fatalf("formalization = %+v, %v", out, err)
+	}
+	if _, err := a.BackTranslate(context.Background(), "stmt_1", out.Signature, nil, out.Language); err != nil {
+		t.Fatal(err)
+	}
+	if u := f.reqs[1].Messages[1].Content; !strings.Contains(u, "Answer in Vietnamese.") || strings.Contains(u, "Tính") {
+		t.Errorf("back-translation request: %q", u)
+	}
+	if _, err := a.Explain(context.Background(), "Tính 2^100 mod 7", "stmt_1", out.Signature, "norm_num", out.Language); err != nil {
+		t.Fatal(err)
+	}
+	if u := f.reqs[2].Messages[1].Content; !strings.Contains(u, "Write the explanation in Vietnamese.") {
+		t.Errorf("explain request: %q", u)
 	}
 }

@@ -10,6 +10,7 @@ Rules:
 - Keep each statement self-contained: carry over definitions and variable conventions it depends on.
 - If a later statement refers to an earlier one ("hence", "using (1)"), keep the reference as text.
 - "uses" lists the numbers (1-based) of earlier statements whose result is needed to state or prove this one: it refers to them, says "hence" or "therefore", or is a later part of the same problem that builds on them. Use [] only for a statement that can clearly be proved on its own; when unsure, list the earlier statement. Statements without dependencies are proved in parallel.
+- Keep each statement in the language it was written in; do not translate.
 - If there is only one statement, return a list with one element.
 - Ignore text that is not a statement to prove (greetings, questions about the tool).`
 
@@ -30,7 +31,8 @@ Rules:
 - Do not write imports, open, def, axiom, notation, set_option or other commands; only the single theorem.
 - You may refer to previously formalized statements listed in the prompt by their names.
 - A request to compute, evaluate, solve or find something with an exact answer ("compute 2^100 mod 7", "find all real x with ...", "what is the least n such that ...") becomes a theorem that states the answer: work the answer out yourself, then state ` + "`<expression> = <answer>`" + `, the solution set (` + "`{x : ℝ | ...} = {2, 3}`" + `), or ` + "`IsLeast`/`IsGreatest`" + ` for an extreme value. Give the answer in closed form (an integer, a fraction, a radical, a finite set), not a decimal approximation. A wrong answer simply fails to prove, so do not hedge.
-After the code block, list each interpretation choice you made in one short line (or "None."). If you worked out an answer, add a last line ` + "`Answer: <the answer, with any math in LaTeX \\( ... \\)>`" + `.
+After the code block, list each interpretation choice you made in one short line (or "None."). If you worked out an answer, add a line ` + "`Answer: <the answer, with any math in LaTeX \\( ... \\)>`" + `. End with a line ` + "`Language: <the language the input is written in, named in English, e.g. English, Vietnamese, French>`" + `.
+Write the notes, the answer and any REJECT reason in the input's language (Lean code stays as it is).
 
 Instead of a formalization, reply with the single line ` + "`REJECT: <one-sentence reason>`" + ` (no code block) only if the input is:
 - a famous open problem or conjecture (P vs NP, the Riemann hypothesis, Goldbach, Collatz, ...);
@@ -41,7 +43,8 @@ Being hard, long, a competition problem, a large computation, or possibly false 
 const backTranslateSystem = `You read Lean 4 + Mathlib theorem statements and say in plain mathematical English exactly what they assert.
 Include every hypothesis and the types of all variables (natural numbers, integers, reals, ...).
 Do not judge whether it is true, do not prove it, do not guess what was intended. Answer in 1-3 sentences.
-Write mathematics in LaTeX with inline delimiters \( ... \) (e.g. \(n \ge 1\), \(a_i \in \mathbb{Z}\)); no Markdown headings or lists.`
+Write mathematics in LaTeX with inline delimiters \( ... \) (e.g. \(n \ge 1\), \(a_i \in \mathbb{Z}\)); no Markdown headings or lists.
+Write in the language the prompt asks for (English if it names none).`
 
 // replyFormat is shared by the proof, step and outline prompts, so every
 // model gets the same output contract (the harness also normalizes what
@@ -99,7 +102,8 @@ const explainSystem = `You explain a formally verified proof to a reader who kno
 Give the key idea and main steps in plain mathematical language, concisely (a short paragraph or a few bullet points).
 Do not mention Lean syntax or tactic names unless it helps understanding.
 Format the answer as Markdown: short paragraphs, or a bulleted or numbered list for the steps; **bold** for a key idea at most; no headings, no tables.
-Write all mathematics in LaTeX: inline as \( ... \), displayed equations as \[ ... \] on their own lines. Do not use $ as a math delimiter.`
+Write all mathematics in LaTeX: inline as \( ... \), displayed equations as \[ ... \] on their own lines. Do not use $ as a math delimiter.
+Write in the language of the statement (the reader's language), whatever language the proof's comments or names use.`
 
 const proveToolsAddendum = `
 

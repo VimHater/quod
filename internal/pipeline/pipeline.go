@@ -523,7 +523,7 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	j.emit(Event{Type: EvProved, Stmt: sr.Index, Statement: j.copyOf(sr)})
 
 	if !j.p.opts.NoExplain {
-		exp, err := j.p.agent.Explain(ctx, sr.Text, sr.Name, sr.Signature, sr.Proof)
+		exp, err := j.p.agent.Explain(ctx, sr.Text, sr.Name, sr.Signature, sr.Proof, sr.Language)
 		if err != nil {
 			if fatalErr(ctx, err) {
 				return o.Snapshot(), err
@@ -595,7 +595,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			continue
 		}
 
-		back, err := j.p.agent.BackTranslate(ctx, sr.Name, f.Signature, lemmas)
+		back, err := j.p.agent.BackTranslate(ctx, sr.Name, f.Signature, lemmas, f.Language)
 		if err != nil {
 			if fatalErr(ctx, err) {
 				return lean.Statement{}, false, err
@@ -603,7 +603,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			back = "(back-translation unavailable: " + err.Error() + ")"
 		}
 		j.mu.Lock()
-		sr.Signature, sr.FormalizationNotes, sr.BackTranslation, sr.Answer = f.Signature, f.Notes, back, f.Answer
+		sr.Signature, sr.FormalizationNotes, sr.BackTranslation, sr.Answer, sr.Language = f.Signature, f.Notes, back, f.Answer, f.Language
 		j.mu.Unlock()
 		j.emit(Event{Type: EvFormalized, Stmt: sr.Index, Statement: j.copyOf(sr)})
 

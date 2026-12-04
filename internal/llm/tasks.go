@@ -266,6 +266,9 @@ type Formalization struct {
 	// Answer is the value the formalizer worked out for a "compute / find"
 	// request, as stated in the theorem ("" for a statement to prove).
 	Answer string
+	// Language is the input's language as the formalizer named it (e.g.
+	// "Vietnamese"); back-translations and explanations use it.
+	Language string
 	// Rejected, if set, is why the model declined to formalize the input
 	// (an open problem, not a statement to prove, ...); Signature is empty.
 	Rejected string
@@ -303,18 +306,24 @@ func (a *Agent) Formalize(ctx context.Context, in FormalizeInput) (*Formalizatio
 	if !ok || sig == "" {
 		return nil, fmt.Errorf("llm: formalize: no theorem found in reply %q", truncate(resp.Content, 300))
 	}
-	notes, answer := NotesAndAnswer(resp.Content)
-	return &Formalization{Signature: sig, Notes: notes, Answer: answer, Response: resp}, nil
+	rest, language := LanguageLine(resp.Content)
+	notes, answer := NotesAndAnswer(rest)
+	return &Formalization{Signature: sig, Notes: notes, Answer: answer, Language: language, Response: resp}, nil
 }
 
 // BackTranslate states in plain language what a Lean statement asserts,
 // without seeing the original text, so the user can check faithfulness.
-func (a *Agent) BackTranslate(ctx context.Context, name, signature string, lemmas []Lemma) (string, error) {
+// The back-translation never sees the user's text (it must say what Lean
+// says, not what was meant), only the language to answer in.
+func (a *Agent) BackTranslate(ctx context.Context, name, signature string, lemmas []Lemma, language string) (string, error) {
 	var b strings.Builder
 	if c := renderLemmas("Earlier statements referenced:", lemmas, false); c != "" {
 		b.WriteString(c + "\n")
 	}
 	fmt.Fprintf(&b, "```lean\ntheorem %s %s\n```", name, signature)
+	if language != "" {
+		fmt.Fprintf(&b, "\n\nAnswer in %s.", oneLine(language))
+	}
 	resp, err := a.call(ctx, a.opts.Models.Back, false, System(backTranslateSystem), User(b.String()))
 	if err != nil {
 		return "", err
@@ -520,8 +529,11 @@ func (s *ProofSession) Restart(summary string) {
 func (s *ProofSession) Rounds() int { return s.dropped + len(s.rounds) }
 
 // Explain describes a verified proof in plain language.
-func (a *Agent) Explain(ctx context.Context, text, name, signature, proof string) (string, error) {
+func (a *Agent) Explain(ctx context.Context, text, name, signature, proof, language string) (string, error) {
 	u := fmt.Sprintf("Statement: %s\n\nVerified Lean proof:\n```lean\ntheorem %s %s := by\n%s\n```", text, name, signature, indentLines(proof, "  "))
+	if language != "" {
+		u += fmt.Sprintf("\n\nWrite the explanation in %s.", oneLine(language))
+	}
 	resp, err := a.call(ctx, a.opts.Models.Explain, false, System(explainSystem), User(u))
 	if err != nil {
 		return "", err

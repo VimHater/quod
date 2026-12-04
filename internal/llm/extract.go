@@ -84,6 +84,17 @@ func Notes(reply string) string {
 	return notes
 }
 
+var reLanguage = regexp.MustCompile(`(?mi)^\s*\**language\**\s*:\s*\**\s*([^\n*]+?)\s*\**\s*$`)
+
+// LanguageLine removes a "Language: X" line from text and returns X.
+func LanguageLine(text string) (rest, language string) {
+	if m := reLanguage.FindStringSubmatchIndex(text); m != nil {
+		language = strings.TrimSpace(text[m[2]:m[3]])
+		text = text[:m[0]] + text[m[1]:]
+	}
+	return text, language
+}
+
 var reAnswer = regexp.MustCompile(`(?mi)^\s*\**answer\**\s*:\s*\**\s*(.+?)\s*$`)
 
 // NotesAndAnswer splits a formalization reply's text after the code block
