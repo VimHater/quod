@@ -23,6 +23,8 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 |---|---|---|---|---|
 | Suite tiers 1-4 (20 classic problems) | GPT-6.2-sol / GPT-6.2-sol | **20/20** | 16m42s | all in the `fast` stage, no reasoning tokens |
 | Suite tier 5 (IMO 2025 Shortlist, 5 problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 30m26s | A2 needed the `tools` stage (16 min); after bb59608 A2 took 3m24s and N5 3m40s |
+| Baseline on fixed Lean statements, tiers 1-5 (25) | GPT-6.2-sol / GPT-6.2-sol | **25/25** | 32m06s | 4fd87a3; proof search only; A2 7m26s |
+| Baseline, geometry tiers g1-g3 (6) | GPT-6.2-sol / GPT-6.2-sol | **5/6** | 7m47s + 10m + 50m10s | all but IMO 2026 P2 in the fast stage within 2.5 min; IMO 2026 P2 failed at 50 min |
 | IMO 2026 P1 (2 parts) | Claude Opus 5.5 / DeepSeek Flash | **2/2** | 4m14s-4m37s | fastest; $0.54-0.87 at list price |
 | IMO 2026 P1 | GPT-6.2-sol / various | **2/2** (1/2 with a false formalization) | 7m27s-14m24s | GPT-6.1-sol: 2/2 in 20m26s |
 | IMO 2026 P1 | DeepSeek V4 Pro / DeepSeek Flash | 0/2 | 60m (timeout) | wrong lemma names |
@@ -101,6 +103,51 @@ process, two parts) and [Problem 2](benchmarks/2026-12-01-imo2026p2/problem.txt)
 results below.
 
 ## Results
+
+### Baseline on fixed Lean statements (2026-12-04)
+
+The reference for later changes. Every problem from
+`bench/problems_in_lean/` given as a Lean statement (no formalization),
+one at a time on urmama, server 4fd87a3 (`fast` 6×2, overlapping stages,
+disproof on), GPT-6.2-sol for prover and aux, `--no-explain`. Geometry in two
+phases: first without outlines and canceled after 10 minutes, then a full
+run (all stages, outlines, 50-minute statement limit) for what failed. Logs:
+[`benchmarks/2026-12-04-baseline/`](benchmarks/2026-12-04-baseline/).
+
+**30/31**: tiers 1-5 25/25 in 32m06s; geometry 5/6.
+
+| Problem | Proved by | Time | LLM calls* |
+|---|---|---|---|
+| t1-01 … t1-05 | fast (t1-02 by automation) | 24-30 s | 1-4 |
+| t2-01 … t2-05 | fast, first attempts | 29-48 s | 2-4 |
+| t3-01 … t3-05 | fast, first attempts | 29-53 s | 2-4 |
+| t4-01 … t4-04 | fast, first attempts | 44-72 s | 2-4 |
+| t4-05 IMO 2005 P4 | fast, 2nd attempt | 1m25s | 14 |
+| t5-01 ISL 2025 A1 | fast, 2nd attempt | 1m49s | 7 |
+| t5-02 ISL 2025 A2 | tools, attempt 7.5 | 7m26s | 36 |
+| t5-03 ISL 2025 N1 | fast, 1st attempt | 2m18s | 9 |
+| t5-04 ISL 2025 N4 | fast, 1st attempt | 2m30s | 5 |
+| t5-05 ISL 2025 N5 | fast, 2nd attempt | 3m54s | 14 |
+| g1-01 midline | fast, 1st attempt (5-line proof) | 49 s | 2 |
+| g1-02 Thales | fast, 1st attempt (29 lines) | 1m09s | 6 |
+| g2-01 median length | fast, 1st attempt (11 lines) | 53 s | 2 |
+| g2-02 orthocenter reflection | fast, 1st attempt (105 lines) | 2m28s | 9 |
+| g3-01 nine-point circle | fast, 1st attempt (79 lines) | 1m48s | 4 |
+| g3-02 IMO 2026 P2 | **not proved**: canceled at 10 min (phase 1); full run hit the 50-minute limit in `deep-tools`, 96 attempts, before outlines | — | 198 |
+
+\* Completed calls; calls canceled when a proof was found are not counted.
+
+- **Classic geometry is not the gap.** Textbook and classic facts, the
+  nine-point circle included, are proved in under 2.5 minutes, by coordinate
+  computation in the first `fast` round.
+- **Olympiad configurations are.** IMO 2026 P2 (same statement as the
+  2026-12-01 run that proved it in 37 minutes) failed within 50 minutes: run
+  to run variance is large at this level, and one hard geometry problem is
+  not enough to measure a change. The geometry tier needs more problems of
+  this difficulty.
+- **Disproof cost on true statements** is small: 12 completed disproof
+  attempts over the 30 proved statements (none on 24 of them, where the proof
+  came first; at most 3, on the slower ones), plus 3 on IMO 2026 P2.
 
 ### Suite, GPT-6.2-sol (2026-12-03)
 
