@@ -263,8 +263,9 @@ async function newSession() {
   return json.token;
 }
 
-// solveChallenge runs Cloudflare Turnstile in #challenge, shown while the
-// check runs (a click only if Cloudflare asks for one).
+// solveChallenge runs Cloudflare Turnstile in #challenge. It stays invisible
+// unless Cloudflare wants the visitor to click; #conn shows the page is
+// still connecting meanwhile.
 let widget = null;
 let waiters = [];
 function solveChallenge() {
@@ -280,9 +281,8 @@ function solveChallenge() {
       $("#challenge").hidden = false;
       if (widget == null) {
         widget = ts.render("#challenge", {
-          sitekey: CONFIG.turnstileSiteKey, appearance: "always", action: "session",
-          // Leave the "Success" state on screen for a moment before hiding it.
-          callback: (t) => { setTimeout(() => { $("#challenge").hidden = true; }, 1500); settle((x) => x.resolve(t)); },
+          sitekey: CONFIG.turnstileSiteKey, appearance: "interaction-only", action: "session",
+          callback: (t) => { $("#challenge").hidden = true; settle((x) => x.resolve(t)); },
           "error-callback": () => { settle((x) => x.reject(new ApiError(0, "challenge", "The bot check failed. Reload the page to try again."))); return true; },
         });
       } else {
@@ -963,18 +963,49 @@ function renderHistory() {
   markCurrentJob();
 }
 
+// connected tracks the first successful call to the server: until then
+// #conn (shown by the HTML itself, so also before this script runs) says
+// the page is still connecting, and after a failure it says why.
+let connected = false;
+
+function showConn(state, text) {
+  const c = $("#conn");
+  if (state === "ok") { connected = true; c.hidden = true; return; }
+  c.hidden = false;
+  c.className = "conn " + state;
+  $("#conn-text").textContent = text;
+  $("#conn-retry").hidden = state !== "bad";
+}
+
+$("#conn-retry").addEventListener("click", () => {
+  showConn("wait", "Connecting to the prover…");
+  refreshStatus(); refreshModels(); refreshJobs();
+});
+
+setTimeout(() => {
+  if (!connected && $("#conn").classList.contains("wait")) {
+    $("#conn-text").textContent = "Still connecting… (running the bot check; if this lasts, check that challenges.cloudflare.com isn't blocked)";
+  }
+}, 8000);
+
 async function refreshStatus() {
   const s = $("#status");
   s.className = "status";
-  if (!base()) { s.textContent = "not configured"; return; }
+  if (!base()) { s.textContent = "not configured"; showConn("bad", "This page has no server configured."); return; }
   try {
     const st = await api("GET", "/v1/status");
     const u = st.usage || {};
     s.textContent = u.daily_jobs ? `ready · ${Math.max(0, u.daily_jobs - (u.jobs_today || 0))} of ${u.daily_jobs} jobs left today` : "ready";
     s.classList.add("ok");
+    showConn("ok");
   } catch (e) {
     s.textContent = e.code === "network" ? "server unreachable" : e.code === "challenge" || e.code === "challenge_failed" ? "bot check failed" : e.message;
     s.classList.add("bad");
+    if (!connected) {
+      showConn("bad", e.code === "network" ? "Can't reach the prover server. It may be down; try again later."
+        : e.code === "challenge" || e.code === "challenge_failed" ? "The bot check didn't pass. " + (e.message || "")
+        : "Couldn't connect: " + e.message);
+    }
   }
 }
 

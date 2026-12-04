@@ -204,7 +204,19 @@ fieldset input[type="number"], fieldset select {
 .att-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border-radius: 50%; justify-content: center;
   font-size: 14px; line-height: 1; background: rgb(0 0 0 / .6); color: #fff; border: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .att-spin { animation-duration: 2.4s; } }
+@media (prefers-reduced-motion: reduce) { .att-spin, .conn-spin { animation-duration: 2.4s; } }
+
+/* "Connecting…" until the first call to the server succeeds */
+.conn {
+  display: flex; align-items: center; gap: 10px; max-width: 820px; margin: 0 auto 8px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); font-size: 13px; color: var(--muted);
+}
+.conn.bad { color: var(--bad); border-color: currentColor; }
+.conn #conn-text { flex: 1; }
+.conn-spin { flex: none; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.conn.bad .conn-spin { display: none; }
 .user-images { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 85%; }
 .user-images img { max-width: 220px; max-height: 160px; border-radius: 12px; border: 1px solid var(--line); object-fit: cover; }
 .answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; border-radius: 8px; background: var(--code-bg); }

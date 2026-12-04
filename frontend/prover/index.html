@@ -68,6 +68,11 @@
       </div>
 
       <form class="composer" id="composer">
+        <div class="conn wait" id="conn" role="status">
+          <span class="conn-spin" aria-hidden="true"></span>
+          <span id="conn-text">Connecting to the prover…</span>
+          <button type="button" class="small" id="conn-retry" hidden>Retry</button>
+        </div>
         <div class="challenge" id="challenge" hidden></div>
         <div class="composer-box">
           <div class="attachments" id="attachments" hidden></div>
