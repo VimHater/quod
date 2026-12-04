@@ -7,16 +7,21 @@
   <meta name="description" content="Natural-language statements in, machine-checked Lean 4 proofs out.">
   <link rel="stylesheet" href="../site.css">
   <link rel="stylesheet" href="prover.css">
-  <!-- Math rendering for back-translations and explanations (optional). -->
+  <!-- Start the slow connections early: the server (via Tailscale Funnel),
+       Cloudflare's bot check and the CDN. -->
+  <link rel="preconnect" href="https://urmama.tail9f7acd.ts.net" crossorigin>
+  <link rel="preconnect" href="https://challenges.cloudflare.com">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <!-- The page's own scripts run first; the libraries below (math, Markdown,
+       sanitizer) are only needed for rendering and load after them. -->
+  <script defer src="config.js"></script>
+  <script defer src="app.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
-  <!-- Markdown for messages and explanations, sanitized before use. -->
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" crossorigin="anonymous"></script>
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <script defer src="config.js"></script>
-  <script defer src="app.js"></script>
 </head>
 <body>
   <header class="top">

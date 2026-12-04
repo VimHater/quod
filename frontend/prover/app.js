@@ -123,6 +123,16 @@ function duration(fromIso, toIso) {
   return s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 }
 
+// The rendering libraries load after this script; text shown before they
+// arrive is redrawn once they have.
+let libsLoaded = false;
+const pendingRich = new Map();
+window.addEventListener("load", () => {
+  libsLoaded = true;
+  for (const [node, src] of pendingRich) if (node.isConnected) richText(node, src);
+  pendingRich.clear();
+});
+
 // richText renders Markdown with LaTeX math (\\( \\), \\[ \\], $ $, $$ $$) into node.
 // Math is set aside before Markdown runs, so its backslashes, underscores
 // and asterisks survive, then KaTeX typesets it. Without the sanitizer the
@@ -130,7 +140,11 @@ function duration(fromIso, toIso) {
 function richText(node, text) {
   const src = String(text ?? "");
   node.classList.add("md");
-  if (!window.marked || !window.DOMPurify) { node.textContent = src; renderMath(node); return node; }
+  if (!window.marked || !window.DOMPurify || !window.renderMathInElement) {
+    node.textContent = src; // plain until the libraries arrive (see below)
+    if (!libsLoaded) pendingRich.set(node, src);
+    return node;
+  }
   const math = [];
   const stashed = src.replace(/(```[\s\S]*?```|`[^`\n]*`)|(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^\s$](?:[^$\n]*?[^\s$])?\$)/g,
     (m, code, tex) => (code ? code : `@@MATH${math.push(tex) - 1}@@`));
@@ -175,12 +189,14 @@ const configured = () => !!(base() && CONFIG.turnstileSiteKey);
 
 const SESSION_KEY = "quod.prover.session";
 let session = null; // { token, expires_at }
-try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch {}
+// Kept in localStorage so other tabs and reloads reuse it until it expires
+// instead of passing the bot check again.
+try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch {}
 let sessionPending = null;
 
 function dropSession() {
   session = null;
-  try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+  try { localStorage.removeItem(SESSION_KEY); } catch {}
 }
 
 // token returns a session token, passing the bot check for a new one when
@@ -206,7 +222,7 @@ async function newSession() {
   try { json = await res.json(); } catch {}
   if (!res.ok) throw new ApiError(res.status, json?.error?.code || "session", json?.error?.message || `HTTP ${res.status}`);
   session = json;
-  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(json)); } catch {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(json)); } catch {}
   return json.token;
 }
 
@@ -813,10 +829,20 @@ async function refreshStatus() {
   }
 }
 
+const MODELS_KEY = "quod.prover.models";
+
+// refreshModels shows the last known model list at once and replaces it
+// with the server's.
 async function refreshModels() {
-  models = null;
-  if (!configured()) { fillModelSelects(); return; }
-  try { models = await api("GET", "/v1/models"); } catch {}
+  if (!configured()) { models = null; fillModelSelects(); return; }
+  if (!models) {
+    try { models = JSON.parse(localStorage.getItem(MODELS_KEY) || "null"); } catch {}
+    fillModelSelects();
+  }
+  try {
+    models = await api("GET", "/v1/models");
+    try { localStorage.setItem(MODELS_KEY, JSON.stringify(models)); } catch {}
+  } catch {}
   fillModelSelects();
 }
 

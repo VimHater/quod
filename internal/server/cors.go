@@ -54,7 +54,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			h.Set("Access-Control-Allow-Methods", "GET, POST")
 			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID")
-			h.Set("Access-Control-Max-Age", "600")
+			h.Set("Access-Control-Max-Age", "7200") // browsers cap it (Chrome: 2 h)
 			// Private Network Access: a public page (e.g. GitHub Pages) calling
 			// this server through a private address (e.g. a Tailscale IP)
 			// gets a preflight asking permission; grant it to allowed origins.
