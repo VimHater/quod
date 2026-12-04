@@ -78,7 +78,7 @@ for f in bench/problems/t1-*.md; do scripts/client.sh prove --no-explain - < "$f
 Tier 1 should be solved in the `fast` stage by any capable prover; a change
 that loses one there is a regression.
 
-**Fixed Lean statements.** `bench/lean/` holds every problem as a Lean
+**Fixed Lean statements.** `bench/problems_in_lean/` holds every problem as a Lean
 theorem (`:= by sorry`): the 25 non-geometry ones are the formalizations of
 the 2026-12-03 suite run, reviewed as faithful; the geometry ones were
 written for the tier (IMO 2026 P2 is the formalization of the run that
@@ -87,7 +87,7 @@ formalization, so runs measure proof search only and compare exactly the
 same statements:
 
 ```sh
-scripts/client.sh prove --no-explain --prover 9router:cx/gpt-6.2-sol - < bench/lean/g2-01-median-length.lean
+scripts/client.sh prove --no-explain --prover 9router:cx/gpt-6.2-sol - < bench/problems_in_lean/g2-01-median-length.lean
 ```
 
 Runs on the natural-language files (`bench/problems/`) measure the whole

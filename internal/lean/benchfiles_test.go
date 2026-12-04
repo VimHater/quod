@@ -8,9 +8,9 @@ import (
 
 // The frozen benchmark statements must be accepted as Lean input.
 func TestBenchLeanFilesParse(t *testing.T) {
-	files, _ := filepath.Glob("../../bench/lean/*.lean")
+	files, _ := filepath.Glob("../../bench/problems_in_lean/*.lean")
 	if len(files) == 0 {
-		t.Skip("no bench/lean files")
+		t.Skip("no bench/problems_in_lean files")
 	}
 	for _, f := range files {
 		b, err := os.ReadFile(f)

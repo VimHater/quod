@@ -103,7 +103,7 @@ Effort maps per provider: `none` becomes `low` for Claude (thinking cannot
 be turned off) and is left to the model's default on OpenAI-compatible
 endpoints; `max` becomes `high` there.
 
-Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 31 problems, five tiers from warm-up to recent olympiad shortlist problems plus three geometry tiers, is in `bench/problems/`, with fixed Lean statements for all of them in `bench/lean/`.
+Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 31 problems, five tiers from warm-up to recent olympiad shortlist problems plus three geometry tiers, is in `bench/problems/`, with fixed Lean statements for all of them in `bench/problems_in_lean/`.
 
 ## HTTP server
 
@@ -387,7 +387,7 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   Lean's error rather than being formalized as prose. The theorem is renamed
   `stmt_1`, a given proof is ignored, and there is no faithfulness check
   (`given` in the statement). Used for the fixed benchmark statements in
-  `bench/lean/`.
+  `bench/problems_in_lean/`.
 - **Faithfulness check.** After Lean accepts a formalization and it is
   back-translated, one more aux-model call compares the original text with
   the theorem, the formalizer's notes and the back-translation. A change of
