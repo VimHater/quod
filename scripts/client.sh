@@ -261,7 +261,8 @@ print_result() { # $1 = job id
     (.statements[] |
       "\($B)── \(.name) [\(if .status == "proved" then $G else $X end)\(.status)\($R)\($B)] ──\($R)",
       "  \(.text | one)",
-      (if .signature then "  Lean:  theorem \(.name) \(.signature | one)\n  Means: \(.back_translation // "" | one)" else empty end),
+      (if .signature then "  Lean:  theorem \(.name) \(.signature | one)" + (if (.back_summary // "") != "" then "\n  In short: \(.back_summary | one)" else "" end) + "\n  Means: \(.back_translation // "" | one)" else empty end),
+      ((.checks // [])[] | "  Check: \(. | one)"),
       (if (.answer // "") != "" then "  Answer: \(.answer | one)" + (if .status == "proved" then " (proved)" elif .status == "disproved" then " (wrong: disproved)" else " (not proved)" end) else empty end),
       (if .status == "disproved" then "  DISPROVED: the statement is false. Lean proved its negation:\n    theorem \(.name)_false \(.negation | one)" else empty end),
       (if .proof then "  Proof:\n\(.proof | ind)" else empty end),

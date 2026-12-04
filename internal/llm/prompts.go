@@ -43,9 +43,19 @@ Being hard, long, a competition problem, a large computation, or possibly false 
 
 const backTranslateSystem = `You read Lean 4 + Mathlib theorem statements and say in plain mathematical English exactly what they assert.
 Include every hypothesis and the types of all variables (natural numbers, integers, reals, ...).
-Do not judge whether it is true, do not prove it, do not guess what was intended. Answer in 1-3 sentences.
+Do not judge whether it is true, do not prove it, do not guess what was intended.
+Reply in two parts:
+1. A first line starting with "In short:" and one plain sentence saying what the statement claims in the terms a reader of the original problem would use (e.g. "In short: the standard deviation of the grouped data, computed from class midpoints, does not change when every value increases by 2."). Do not list variable names or every hypothesis here.
+2. After a blank line, the exact reading in 1-3 sentences.
 Write mathematics in LaTeX with inline delimiters \( ... \) (e.g. \(n \ge 1\), \(a_i \in \mathbb{Z}\)); no Markdown headings or lists.
-Write in the language the prompt asks for (English if it names none).`
+Write in the language the prompt asks for (English if it names none); keep the "In short:" label in English.`
+
+const faithSystem = `You check whether a Lean 4 formalization says the same thing as the original problem text.
+You are given the original text, the Lean theorem, the formalizer's notes, and an independent plain-language reading of the Lean theorem.
+Return json {"faithful": true|false, "problems": ["..."], "checks": ["..."]}:
+- "problems": differences that change the mathematical meaning: a condition in the text that the theorem drops, a condition the theorem adds that the text does not state or clearly imply, a changed number, quantity, domain or answer, or a different question being answered. If there is any, "faithful" is false.
+- "checks": reasonable modelling choices a reader should confirm but that do not change the meaning, e.g. "grouped data is represented by class midpoints", "x is taken to be a real number". At most 4, most important first.
+Each item is one short sentence in the language of the original text, with math in LaTeX \( ... \). Empty lists are fine. Do not judge whether the statement is true or easy to prove.`
 
 // replyFormat is shared by the proof, step and outline prompts, so every
 // model gets the same output contract (the harness also normalizes what
@@ -106,7 +116,8 @@ Do not mention Lean syntax or tactic names unless it helps understanding.
 Format the answer as Markdown: short paragraphs, or a bulleted or numbered list for the steps; **bold** for a key idea at most; no headings, no tables.
 Write all mathematics in LaTeX: inline as \( ... \), displayed equations as \[ ... \] on their own lines. Do not use $ as a math delimiter.
 Use only LaTeX that KaTeX renders: no \multicolumn, \cline, \multirow, tabular, tikz or picture environments. Put a table or grid of values in a Markdown table (math inside cells as \( ... \)), and describe a figure in words (shapes, labels, positions).
-Write in the language of the statement (the reader's language), whatever language the proof's comments or names use.`
+Write in the language of the statement (the reader's language), whatever language the proof's comments or names use.
+After the explanation, add a line "LEAN WALKTHROUGH:" (in English, alone on its line) followed by 1-6 bullet points saying what the Lean proof does step by step, in plain words, naming a key tactic or lemma where it helps (e.g. "- expands the five-term sums (Fin.sum_univ_five) and substitutes the frequencies"). For a one-tactic proof write a single bullet such as "- Lean's arithmetic automation (norm_num) checks it directly". Same language as the explanation.`
 
 const proveToolsAddendum = `
 

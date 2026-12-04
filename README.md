@@ -379,6 +379,17 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   With `-parallel-statements 1`, or a split without dependency
   information, statements run in order and each sees every earlier one.
 
+- **Faithfulness check.** After Lean accepts a formalization and it is
+  back-translated, one more aux-model call compares the original text with
+  the theorem, the formalizer's notes and the back-translation. A change of
+  meaning (a dropped or added condition, a changed number or question) sends
+  it back to the formalizer once with the differences; if they remain, the
+  statement goes on with them as warnings. Modelling choices a reader should
+  confirm ("grouped data is represented by class midpoints") are kept as
+  `checks`. The back-translation also opens with a one-sentence `back_summary`
+  ("In short: ...") before the exact reading, and the explanation ends with a
+  short walkthrough of what the Lean proof does (`walkthrough`, not checked by
+  Lean). Off with `Options.NoFaithCheck`.
 - **Disproof.** A false statement can never be proved, so alongside the
   proof search the pipeline also tries to prove its negation, `theorem
   stmt_k_false : ¬ (∀ <binders>, <prop>)`: Mathlib's `plausible` tests the

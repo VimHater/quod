@@ -32,9 +32,9 @@ func DefaultModels() Models {
 	return Models{
 		Split:     ModelSpec{Model: ModelFlash, Effort: EffortNone, MaxTokens: 4096},
 		Formalize: ModelSpec{Model: ModelFlash, Effort: EffortHigh},
-		Back:      ModelSpec{Model: ModelFlash, Effort: EffortNone, MaxTokens: 1024},
+		Back:      ModelSpec{Model: ModelFlash, Effort: EffortNone, MaxTokens: 1536},
 		Prove:     ModelSpec{Model: ModelFlash, Effort: EffortHigh},
-		Explain:   ModelSpec{Model: ModelFlash, Effort: EffortNone, MaxTokens: 2048},
+		Explain:   ModelSpec{Model: ModelFlash, Effort: EffortNone, MaxTokens: 3072},
 	}
 }
 
@@ -340,6 +340,68 @@ func (a *Agent) BackTranslate(ctx context.Context, name, signature string, lemma
 		return "", err
 	}
 	return strings.TrimSpace(resp.Content), nil
+}
+
+// SplitBackTranslation separates a back-translation's "In short:" summary
+// from its exact reading ("" summary if the model gave none).
+func SplitBackTranslation(text string) (summary, literal string) {
+	text = strings.TrimSpace(text)
+	first, rest, _ := strings.Cut(text, "\n")
+	if s, ok := strings.CutPrefix(strings.TrimLeft(strings.TrimSpace(first), "*"), "In short:"); ok {
+		return strings.TrimSpace(strings.Trim(s, "* ")), strings.TrimSpace(rest)
+	}
+	return "", text
+}
+
+// Faithfulness is a check of a formalization against the original text.
+type Faithfulness struct {
+	Faithful bool     `json:"faithful"`
+	Problems []string `json:"problems"` // meaning changed: re-formalize
+	Checks   []string `json:"checks"`   // modelling choices for the reader
+}
+
+// CheckFaithful compares a formalization (signature, notes and its
+// back-translation) with the original text, using the formalizer's model.
+func (a *Agent) CheckFaithful(ctx context.Context, text, name, signature, notes, back, language string) (*Faithfulness, error) {
+	u := fmt.Sprintf("Original text:\n%s\n\nLean theorem:\n```lean\ntheorem %s %s\n```\n\nFormalizer's notes:\n%s\n\nIndependent reading of the Lean theorem:\n%s",
+		text, name, signature, strings.TrimSpace(notes), strings.TrimSpace(back))
+	if language != "" {
+		u += fmt.Sprintf("\n\nWrite the items in %s.", oneLine(language))
+	}
+	spec := a.opts.Models.Formalize
+	spec.Effort = EffortNone
+	resp, err := a.call(ctx, spec, true, System(faithSystem), User(u))
+	if err != nil {
+		return nil, err
+	}
+	var out Faithfulness
+	if err := unmarshalLenient(resp.Content, &out); err != nil {
+		return nil, fmt.Errorf("llm: faithfulness: bad json %q: %w", truncate(resp.Content, 200), err)
+	}
+	clean := func(l []string, n int) []string {
+		var r []string
+		for _, s := range l {
+			if s = strings.TrimSpace(s); s != "" && len(r) < n {
+				r = append(r, s)
+			}
+		}
+		return r
+	}
+	out.Problems, out.Checks = clean(out.Problems, 6), clean(out.Checks, 4)
+	if len(out.Problems) > 0 {
+		out.Faithful = false
+	}
+	return &out, nil
+}
+
+// SplitWalkthrough separates an explanation from its "LEAN WALKTHROUGH:"
+// section ("" if the model gave none).
+func SplitWalkthrough(text string) (explanation, walkthrough string) {
+	text = strings.TrimSpace(text)
+	if i := strings.Index(text, "LEAN WALKTHROUGH:"); i >= 0 {
+		return strings.TrimSpace(strings.TrimRight(text[:i], "*# \n")), strings.TrimSpace(text[i+len("LEAN WALKTHROUGH:"):])
+	}
+	return text, ""
 }
 
 // ProveInput describes the theorem to prove.

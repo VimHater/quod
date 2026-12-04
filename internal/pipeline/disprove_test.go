@@ -14,7 +14,7 @@ import (
 // replies come from c (by theorem name, stmt_1 or stmt_1_false).
 func runDisprove(t *testing.T, c *byName, fk *fakeLean, opts Options) (*Result, []Event) {
 	t.Helper()
-	opts.SkipSplit, opts.NoExplain, opts.NoAutomation, opts.NoPlan = true, true, true, true
+	opts.SkipSplit, opts.NoExplain, opts.NoAutomation, opts.NoPlan, opts.NoFaithCheck = true, true, true, true, true
 	if opts.Stages == nil {
 		opts.Stages = []Stage{{Name: "test", Sessions: 1, Attempts: 2}}
 	}
@@ -86,8 +86,8 @@ func TestTrueStatementStopsDisproof(t *testing.T) {
 	if s := res.Statements[0]; s.Status != StatusProved || s.Negation != "" {
 		t.Fatalf("stmt = %+v", s)
 	}
-	if n := neg.Load(); n != 1 {
-		t.Errorf("negation requests = %d, want 1 (stopped when proved)", n)
+	if n := neg.Load(); n > 1 { // 0 if the proof came before the disproof's first call
+		t.Errorf("negation requests = %d, want at most 1 (stopped when proved)", n)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestDisprovedIsNoLemma(t *testing.T) {
 		},
 	}
 	fk := &fakeLean{}
-	opts := Options{NoExplain: true, NoAutomation: true, NoPlan: true, Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 2}}}
+	opts := Options{NoExplain: true, NoAutomation: true, NoPlan: true, NoFaithCheck: true, Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 2}}}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res, err := New(llm.NewAgent(c, llm.Options{}), fk, opts).Run(ctx, "x", Hooks{})

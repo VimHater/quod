@@ -201,7 +201,8 @@ func (j *job) disproved(ctx context.Context, sr *StatementResult, o *lean.Outcom
 		return nil
 	}
 	j.mu.Lock()
-	sr.Explanation = exp
+	sr.Explanation, sr.Walkthrough = llm.SplitWalkthrough(exp)
+	exp = sr.Explanation
 	j.mu.Unlock()
 	j.emit(Event{Type: EvExplained, Stmt: sr.Index, Message: exp})
 	return nil

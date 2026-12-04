@@ -154,7 +154,8 @@ func run(t *testing.T, fl *fakeLLM, fk *fakeLean, opts Options, hooks Hooks, inp
 // legacy makes older tests deterministic: one stage, 6 attempts, no
 // automation, unless the test configures those itself.
 func legacy(o Options) Options {
-	o.NoDisprove = true // disproof has its own tests (disprove_test.go)
+	o.NoDisprove = true   // disproof has its own tests (disprove_test.go)
+	o.NoFaithCheck = true // so has the faithfulness check (faith_test.go)
 	if o.Stages == nil {
 		o.Stages = []Stage{{Name: "test", Sessions: 1, Attempts: 6}}
 	}
@@ -523,7 +524,7 @@ func (f *tryThisLean) CheckProof(ctx context.Context, base *lean.Snapshot, s lea
 
 func TestAutomationKeepsExactSuggestion(t *testing.T) {
 	fl := &fakeLLM{formal: []string{formal("stmt_1", ": 1 ≤ 1")}}
-	p := New(llm.NewAgent(fl, llm.Options{}), &tryThisLean{}, Options{SkipSplit: true, NoExplain: true, NoDisprove: true, Automation: []string{"omega", "exact?"}})
+	p := New(llm.NewAgent(fl, llm.Options{}), &tryThisLean{}, Options{SkipSplit: true, NoExplain: true, NoDisprove: true, NoFaithCheck: true, Automation: []string{"omega", "exact?"}})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)
@@ -604,7 +605,7 @@ func TestStagesOverlap(t *testing.T) {
 		{Name: "cheap", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 3},
 		{Name: "deep", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortHigh}, Sessions: 1, Attempts: 1},
 	}
-	p := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: stages})
+	p := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, NoFaithCheck: true, Stages: stages})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res, err := p.Run(ctx, "x", Hooks{})
@@ -697,7 +698,7 @@ func TestToolStage(t *testing.T) {
 	}
 	fk := &fakeLean{}
 	stages := []Stage{{Name: "tools", Spec: llm.ModelSpec{Model: "m", Effort: llm.EffortNone}, Sessions: 1, Attempts: 2, Tools: true}}
-	p := New(llm.NewAgent(tc, llm.Options{}), fk, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: stages})
+	p := New(llm.NewAgent(tc, llm.Options{}), fk, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, NoFaithCheck: true, Stages: stages})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)
@@ -740,7 +741,7 @@ func TestToolStageBudget(t *testing.T) {
 		turns:   []llm.Response{loop, loop, loop},
 	}
 	stages := []Stage{{Name: "tools", Sessions: 1, Attempts: 1, Tools: true, MaxToolCalls: 2}}
-	p := New(llm.NewAgent(tc, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: stages})
+	p := New(llm.NewAgent(tc, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, NoFaithCheck: true, Stages: stages})
 	res, err := p.Run(context.Background(), "x", Hooks{})
 	if err != nil {
 		t.Fatal(err)

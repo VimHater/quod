@@ -82,7 +82,8 @@ function remember(id, fields) {
 function compactJob(job, splitText) {
   const statements = (job.statements || []).map((s) => ({
     index: s.index, name: s.name, text: s.text, signature: s.signature, back_translation: s.back_translation,
-    formalization_notes: s.formalization_notes, answer: s.answer, negation: s.negation, status: s.status, proof: s.proof, explanation: s.explanation,
+    formalization_notes: s.formalization_notes, answer: s.answer, negation: s.negation, status: s.status,
+    back_summary: s.back_summary, checks: s.checks, walkthrough: s.walkthrough, proof: s.proof, explanation: s.explanation,
     error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
     attempts: { length: (s.attempts || []).length },
   }));
@@ -514,14 +515,16 @@ function card(x, idx) {
     activity: el("span", { class: "activity" }),
     text: el("div", { class: "text", hidden: true }),
     sig: el("pre", { class: "wrap", hidden: true }),
-    means: el("p", { class: "means math", hidden: true }),
+    means: el("div", { class: "means math", hidden: true }),
+    summary: el("div", { class: "summary-line", hidden: true }),
+    assume: el("div", { class: "assume", hidden: true }),
     negation: el("div", { class: "negation", hidden: true }),
     answer: el("div", { class: "answer", hidden: true }),
     extra: el("div", { class: "reply-body" }),
   };
   c.root = el("article", { class: "card stmt" },
     el("div", { class: "stmt-head" }, el("strong", {}, `stmt_${idx}`), c.badge, c.activity),
-    c.text, c.answer, c.negation, c.sig, c.means, c.extra);
+    c.text, c.answer, c.negation, c.summary, c.assume, c.sig, c.means, c.extra);
   // keep cards in statement order
   const after = [...x.stmts.keys()].filter((k) => k > idx).sort((a, b) => a - b)[0];
   if (after != null) x.cards.insertBefore(c.root, x.stmts.get(after).root); else x.cards.append(c.root);
@@ -547,7 +550,41 @@ function fillStatement(c, s) {
   }
   if (s.text) { richText(c.text, s.text); c.text.hidden = false; }
   if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
-  if (s.back_translation) { richText(c.means, "**Means:** " + s.back_translation); c.means.hidden = false; }
+  // "In short" first; the exact reading of the Lean statement on demand.
+  if (s.back_summary) {
+    richText(c.summary, "**In short, Lean states:** " + s.back_summary);
+    c.summary.hidden = false;
+  }
+  if (s.back_translation) {
+    const body = richText(el("div", {}), (s.back_summary ? "" : "**Means:** ") + s.back_translation);
+    if (s.back_summary) {
+      body.hidden = true;
+      const btn = el("button", { type: "button", class: "link-button", "aria-expanded": "false", onclick: () => {
+        body.hidden = !body.hidden;
+        btn.textContent = body.hidden ? "Show the exact reading" : "Hide the exact reading";
+        btn.setAttribute("aria-expanded", String(!body.hidden));
+      } }, "Show the exact reading");
+      c.means.replaceChildren(btn, body);
+    } else {
+      c.means.replaceChildren(body);
+    }
+    c.means.hidden = false;
+  }
+  // The formalizer's interpretation choices and the faithfulness check's
+  // points: where a formalization can go wrong, so they are shown up front.
+  const notes = String(s.formalization_notes ?? "").split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
+    .filter((l) => l && !/^(none|không có|aucun|keine)\.?$/i.test(l));
+  const checks = s.checks || [];
+  if (notes.length || checks.length) {
+    const list = el("ul", {});
+    for (const ch of checks) {
+      const warn = ch.startsWith("⚠");
+      list.append(richText(el("li", { class: warn ? "assume-check warn" : "assume-check" }), warn ? ch : "Check: " + ch));
+    }
+    for (const n of notes) list.append(richText(el("li", {}), n));
+    c.assume.replaceChildren(el("div", { class: "assume-head" }, "Assumptions"), list);
+    c.assume.hidden = false;
+  }
   if (s.answer) {
     // The theorem states the answer, so it is checked exactly when the proof is.
     const state = s.status === "proved" ? ["ok", "✓ proved"] : s.status === "disproved" ? ["bad", "✗ wrong (disproved)"]
@@ -575,7 +612,8 @@ async function onEvent(x, ev) {
     case "formalized": fillStatement(c, ev.statement || {}); setBadge(c, "proving"); break;
     case "confirm_required":
       if (ev.proposal) {
-        fillStatement(c, { text: ev.proposal.text, name: ev.proposal.name, signature: ev.proposal.signature, back_translation: ev.proposal.back_translation });
+        fillStatement(c, { text: ev.proposal.text, name: ev.proposal.name, signature: ev.proposal.signature, back_translation: ev.proposal.back_translation,
+          back_summary: ev.proposal.back_summary, checks: ev.proposal.checks, formalization_notes: ev.proposal.notes });
         // Ask only if it is still pending (a finished job replays its history).
         try {
           const job = await api("GET", `/v1/jobs/${encodeURIComponent(x.id)}`);
@@ -645,7 +683,6 @@ function showConfirm(x, c, p) {
       showError(c, e.message);
     }
   };
-  if (p.notes) box.append(richText(el("div", { class: "notes" }), "**Notes:** " + p.notes));
   box.append(
     el("div", { class: "actions" },
       el("button", { type: "button", class: "primary small", onclick: () => send({ accept: true }) }, "Looks right, prove it"),
@@ -676,7 +713,6 @@ function renderFinal(x, job) {
     c.activity.textContent = s.attempts?.length ? `${s.attempts.length} attempt${s.attempts.length === 1 ? "" : "s"}` : "";
     c.extra.replaceChildren();
     if (s.error && s.status !== "proved") c.extra.append(el("p", { class: "error" }, s.error));
-    if (s.formalization_notes) c.extra.append(richText(el("div", { class: "notes" }), "**Notes:** " + s.formalization_notes));
     const actions = el("div", { class: "actions" });
     if (s.proof) {
       const what = s.status === "disproved" ? "disproof" : "proof";
@@ -690,6 +726,16 @@ function renderFinal(x, job) {
       c.extra.append(actions, pre);
     }
     if (s.explanation) showExplanation(c, s.explanation);
+    if (s.walkthrough) {
+      const body = richText(el("div", { class: "walkthrough", hidden: true }), s.walkthrough);
+      const btn = el("button", { type: "button", class: "link-button", "aria-expanded": "false", onclick: () => {
+        body.hidden = !body.hidden;
+        btn.textContent = body.hidden ? "Show the Lean walkthrough" : "Hide the Lean walkthrough";
+        btn.setAttribute("aria-expanded", String(!body.hidden));
+      } }, "Show the Lean walkthrough");
+      c.extra.append(el("div", { class: "walkthrough-block" }, btn,
+        el("span", { class: "muted small-note" }, " · a description of the proof, not checked by Lean"), body));
+    }
     if (s.verification?.ok) {
       c.extra.append(el("p", { class: "verified" }, `✓ Kernel re-check · axioms: ${(s.verification.axioms || []).join(", ")}`));
     }

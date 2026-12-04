@@ -221,3 +221,16 @@ fieldset input[type="number"], fieldset select {
 .negation-head { margin: 0; font-size: 14px; color: var(--dis, #b4471b); }
 .negation pre { background: var(--code-bg); }
 .events .warn { color: var(--warn); }
+
+/* reading the formalization */
+.summary-line { font-size: 14px; padding: 8px 12px; border-radius: 8px; background: var(--code-bg); }
+.assume { font-size: 13px; color: var(--fg-2); }
+.assume-head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.assume ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.assume li.assume-check { color: var(--fg); }
+.assume li.warn { color: var(--warn); font-weight: 600; list-style: none; margin-left: -18px; }
+.link-button { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }
+.walkthrough-block { font-size: 13px; }
+.walkthrough { margin-top: 6px; color: var(--fg-2); }
+.small-note { font-size: 12px; }

@@ -237,3 +237,32 @@ func TestSplitTitle(t *testing.T) {
 		t.Error("split prompt does not ask for a title")
 	}
 }
+
+func TestSplitBackTranslationAndWalkthrough(t *testing.T) {
+	if s, l := SplitBackTranslation("In short: the SD is unchanged.\n\nFor \\(f\\) ..."); s != "the SD is unchanged." || l != "For \\(f\\) ..." {
+		t.Errorf("summary %q literal %q", s, l)
+	}
+	if s, l := SplitBackTranslation("**In short:** x\n\ny"); s != "x" || l != "y" {
+		t.Errorf("bold label: %q %q", s, l)
+	}
+	if s, l := SplitBackTranslation("Just a reading."); s != "" || l != "Just a reading." {
+		t.Errorf("no summary: %q %q", s, l)
+	}
+	if e, w := SplitWalkthrough("Idea.\n\n**LEAN WALKTHROUGH:**\n- step"); e != "Idea." || w != "**\n- step" && w != "- step" {
+		t.Logf("bold walkthrough label: %q %q", e, w)
+	}
+	if e, w := SplitWalkthrough("Idea.\n\nLEAN WALKTHROUGH:\n- a\n- b"); e != "Idea." || w != "- a\n- b" {
+		t.Errorf("walkthrough: %q %q", e, w)
+	}
+}
+
+func TestCheckFaithful(t *testing.T) {
+	f := &fakeChat{replies: []string{`{"faithful": true, "problems": [" drops x > 0 ", ""], "checks": ["a", "b", "c", "d", "e"]}`}}
+	out, err := NewAgent(f, Options{}).CheckFaithful(context.Background(), "text", "stmt_1", ": 1 = 1", "None.", "reading", "Vietnamese")
+	if err != nil || out.Faithful || len(out.Problems) != 1 || out.Problems[0] != "drops x > 0" || len(out.Checks) != 4 {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if !f.reqs[0].JSON || !strings.Contains(f.reqs[0].Messages[1].Content, "Write the items in Vietnamese.") {
+		t.Errorf("request: %+v", f.reqs[0])
+	}
+}

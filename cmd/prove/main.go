@@ -386,7 +386,14 @@ func printResult(res *pipeline.Result) {
 	for _, s := range res.Statements {
 		fmt.Printf("── %s [%s] ──\n%s\n", s.Name, s.Status, s.Text)
 		if s.Signature != "" {
-			fmt.Printf("\nLean:  theorem %s %s\nMeans: %s\n", s.Name, oneLine(s.Signature), oneLine(s.BackTranslation))
+			fmt.Printf("\nLean:  theorem %s %s\n", s.Name, oneLine(s.Signature))
+			if s.BackSummary != "" {
+				fmt.Printf("In short: %s\n", oneLine(s.BackSummary))
+			}
+			fmt.Printf("Means: %s\n", oneLine(s.BackTranslation))
+			for _, c := range s.Checks {
+				fmt.Printf("Check: %s\n", oneLine(c))
+			}
 			if s.Answer != "" {
 				state := "not proved"
 				switch s.Status {

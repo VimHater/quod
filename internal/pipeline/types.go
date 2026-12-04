@@ -47,7 +47,16 @@ type StatementResult struct {
 	// Negation is the signature of the statement's negation when it was
 	// disproved (Status disproved): Proof and LeanCode then prove
 	// "theorem <Name>_false <Negation>".
-	Negation        string `json:"negation,omitempty"`
+	Negation string `json:"negation,omitempty"`
+	// BackSummary is the back-translation's one-sentence "In short" reading
+	// (BackTranslation holds the exact one).
+	BackSummary string `json:"back_summary,omitempty"`
+	// Checks are modelling choices the faithfulness check asks the reader
+	// to confirm, or differences from the text it could not get rid of.
+	Checks []string `json:"checks,omitempty"`
+	// Walkthrough says step by step what the Lean proof does (from the
+	// explanation call; not checked by Lean).
+	Walkthrough     string `json:"walkthrough,omitempty"`
 	BackTranslation string `json:"back_translation,omitempty"`
 	Status          Status `json:"status"`
 	Proof           string `json:"proof,omitempty"`     // verified tactic script
@@ -146,12 +155,14 @@ type Event struct {
 
 // Proposal is a formalization offered to the user for confirmation.
 type Proposal struct {
-	Index           int    `json:"index"`
-	Text            string `json:"text"`
-	Name            string `json:"name"`
-	Signature       string `json:"signature"`
-	Notes           string `json:"notes"`
-	BackTranslation string `json:"back_translation"`
+	Index           int      `json:"index"`
+	Text            string   `json:"text"`
+	Name            string   `json:"name"`
+	Signature       string   `json:"signature"`
+	Notes           string   `json:"notes"`
+	BackTranslation string   `json:"back_translation"`
+	BackSummary     string   `json:"back_summary,omitempty"`
+	Checks          []string `json:"checks,omitempty"`
 }
 
 // Decision is the user's answer to a Proposal. Reject with Correction to

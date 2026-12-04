@@ -42,7 +42,10 @@ type Options struct {
 	// NoDisprove turns off the disproof search that runs alongside the
 	// first stage (see disprove.go).
 	NoDisprove bool
-	SkipSplit  bool // treat the whole input as one statement
+	// NoFaithCheck skips comparing each formalization with the original
+	// text (one aux-model call per formalization).
+	NoFaithCheck bool
+	SkipSplit    bool // treat the whole input as one statement
 	// ParallelStatements is how many statements are formalized and proved
 	// at once (default DefaultParallelStatements). A statement waits for
 	// the earlier ones the splitter says it uses and sees only those; 1
@@ -538,7 +541,8 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 			j.emit(Event{Type: EvError, Stmt: sr.Index, Message: "explanation failed: " + err.Error()})
 		} else {
 			j.mu.Lock()
-			sr.Explanation = exp
+			sr.Explanation, sr.Walkthrough = llm.SplitWalkthrough(exp)
+			exp = sr.Explanation
 			j.mu.Unlock()
 			j.emit(Event{Type: EvExplained, Stmt: sr.Index, Message: exp})
 		}
@@ -550,7 +554,7 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 // optionally confirms or corrects it.
 func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Snapshot, lemmas []llm.Lemma) (lean.Statement, bool, error) {
 	var prev *llm.FormalizeRetry
-	leanFails, revisions := 0, 0
+	leanFails, revisions, faithRetries := 0, 0, 0
 	for {
 		in := llm.FormalizeInput{Name: sr.Name, Statement: sr.Text, Context: lemmas, Previous: prev}
 		msg := fmt.Sprintf("attempt %d", leanFails+revisions+1)
@@ -609,8 +613,35 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			}
 			back = "(back-translation unavailable: " + err.Error() + ")"
 		}
+		summary, literal := llm.SplitBackTranslation(back)
+
+		// Does the theorem still say what the text says? A difference in
+		// meaning is sent back to the formalizer once; after that, and for
+		// mere modelling choices, the reader is told (Checks).
+		var checks []string
+		if !j.p.opts.NoFaithCheck {
+			fc, err := j.p.agent.CheckFaithful(ctx, sr.Text, sr.Name, f.Signature, f.Notes, back, f.Language)
+			switch {
+			case err != nil && fatalErr(ctx, err):
+				return lean.Statement{}, false, err
+			case err != nil:
+				j.emit(Event{Type: EvError, Stmt: sr.Index, Message: "faithfulness check failed: " + err.Error()})
+			case !fc.Faithful && len(fc.Problems) > 0 && faithRetries < maxFaithRetries:
+				faithRetries++
+				msg := strings.Join(fc.Problems, "\n- ")
+				j.emit(Event{Type: EvRevising, Stmt: sr.Index, Message: "does not match the text: " + msg})
+				prev = &llm.FormalizeRetry{Signature: f.Signature, Problem: "Compared with the original text, this formalization changes the meaning:\n- " + msg + "\nFix these differences; keep everything else as the text says."}
+				continue
+			default:
+				for _, p := range fc.Problems {
+					checks = append(checks, "⚠ "+p)
+				}
+				checks = append(checks, fc.Checks...)
+			}
+		}
 		j.mu.Lock()
-		sr.Signature, sr.FormalizationNotes, sr.BackTranslation, sr.Answer, sr.Language = f.Signature, f.Notes, back, f.Answer, f.Language
+		sr.Signature, sr.FormalizationNotes, sr.Answer, sr.Language = f.Signature, f.Notes, f.Answer, f.Language
+		sr.BackTranslation, sr.BackSummary, sr.Checks = literal, summary, checks
 		j.mu.Unlock()
 		j.emit(Event{Type: EvFormalized, Stmt: sr.Index, Statement: j.copyOf(sr)})
 
@@ -624,7 +655,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 		}
 		d, err := j.hooks.Confirm(ctx, Proposal{
 			Index: sr.Index, Text: sr.Text, Name: sr.Name, Signature: f.Signature,
-			Notes: f.Notes, BackTranslation: back,
+			Notes: f.Notes, BackTranslation: literal, BackSummary: summary, Checks: checks,
 		})
 		<-j.confirm
 		if err != nil {
@@ -642,6 +673,10 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 		prev = &llm.FormalizeRetry{Signature: f.Signature, Problem: "The user says this does not match the intended statement:\n" + d.Correction}
 	}
 }
+
+// maxFaithRetries is how often a formalization that changes the text's
+// meaning is sent back before it is kept with a warning.
+const maxFaithRetries = 1
 
 // escalation is the model spec for the next formalization after fails
 // Lean rejections: the prover model once the aux model has failed

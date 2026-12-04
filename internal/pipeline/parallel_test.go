@@ -23,6 +23,11 @@ type byName struct {
 	prove map[string]func(ctx context.Context, r llm.Request) (string, error)
 	reqs  map[string][]llm.Request // prove requests per statement
 	forms map[string][]llm.Request // formalize requests per statement
+	// Optional replies: back-translation, explanation, and faithfulness
+	// checks (consumed in order; none left = faithful).
+	back, explain string
+	faith         []string
+	faithReqs     []llm.Request
 }
 
 var (
@@ -31,7 +36,7 @@ var (
 )
 
 func (c *byName) Chat(ctx context.Context, r llm.Request) (*llm.Response, error) {
-	sys, last := r.Messages[0].Content, r.Messages[len(r.Messages)-1].Content
+	sys := r.Messages[0].Content
 	c.mu.Lock()
 	if c.reqs == nil {
 		c.reqs, c.forms = map[string][]llm.Request{}, map[string][]llm.Request{}
@@ -41,13 +46,33 @@ func (c *byName) Chat(ctx context.Context, r llm.Request) (*llm.Response, error)
 		c.mu.Unlock()
 		return &llm.Response{Content: c.split}, nil
 	case strings.Contains(sys, "translate natural-language"):
-		name := reFormName.FindStringSubmatch(last)[1]
+		var name string
+		for _, m := range r.Messages { // a retry adds turns after the first request
+			if mm := reFormName.FindStringSubmatch(m.Content); mm != nil {
+				name = mm[1]
+				break
+			}
+		}
 		c.forms[name] = append(c.forms[name], r)
 		c.mu.Unlock()
 		return &llm.Response{Content: formal(name, ": 1 = 1")}, nil
 	case strings.Contains(sys, "say in plain mathematical English"):
 		c.mu.Unlock()
+		if c.back != "" {
+			return &llm.Response{Content: c.back}, nil
+		}
 		return &llm.Response{Content: "back-translated"}, nil
+	case strings.Contains(sys, "check whether a Lean 4 formalization"):
+		c.faithReqs = append(c.faithReqs, r)
+		reply := `{"faithful": true, "problems": [], "checks": []}`
+		if len(c.faith) > 0 {
+			reply, c.faith = c.faith[0], c.faith[1:]
+		}
+		c.mu.Unlock()
+		return &llm.Response{Content: reply}, nil
+	case strings.Contains(sys, "explain a formally verified"):
+		c.mu.Unlock()
+		return &llm.Response{Content: c.explain}, nil
 	case strings.Contains(sys, "write tactic proofs"):
 		m := reProveName.FindStringSubmatch(r.Messages[1].Content)
 		if m == nil {
@@ -73,7 +98,7 @@ func (c *byName) Chat(ctx context.Context, r llm.Request) (*llm.Response, error)
 
 func runParallel(t *testing.T, c *byName, fk *fakeLean, opts Options, hooks Hooks) *Result {
 	t.Helper()
-	opts.NoExplain, opts.NoAutomation, opts.NoPlan, opts.NoDisprove = true, true, true, true
+	opts.NoExplain, opts.NoAutomation, opts.NoPlan, opts.NoDisprove, opts.NoFaithCheck = true, true, true, true, true
 	if opts.Stages == nil {
 		opts.Stages = []Stage{{Name: "test", Sessions: 1, Attempts: 2}}
 	}
@@ -262,7 +287,7 @@ func TestFatalErrorCancelsParallelStatements(t *testing.T) {
 			},
 		},
 	}
-	opts := Options{NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 2}}}
+	opts := Options{NoExplain: true, NoAutomation: true, NoPlan: true, NoDisprove: true, NoFaithCheck: true, Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 2}}}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res, err := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, opts).Run(ctx, "x", Hooks{})
