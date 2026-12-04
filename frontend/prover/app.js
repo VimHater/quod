@@ -1,0 +1,752 @@
+// quod prover, chat layout. Plain browser JS, no build step.
+// Everything from the server or the model is inserted with textContent,
+// never as HTML.
+"use strict";
+
+// This page only offers GPT and DeepSeek models, also when the server's
+// default would rotate through others.
+const ALLOWED_MODEL = /gpt|deepseek/i;
+const allowed = (m) => ALLOWED_MODEL.test(m);
+
+// ------------------------------------------------------------------ settings
+
+// Shared with the testing page (same keys), so the server URL and a
+// remembered key carry over.
+const DEFAULTS = {
+  server: "", rememberKey: false,
+  confirm: false, split: true, explain: true,
+  attempts: 0, parallel: 0, parallelStatements: 0, budget: 0,
+  plan: "", planAttempts: 0, feedback: false,
+  chatProver: "", chatAux: "", // "" = the server default, limited to allowed models
+};
+const SETTINGS_KEY = "quod.settings";
+const KEY_KEY = "quod.key";
+
+function loadSettings() {
+  const s = { ...DEFAULTS };
+  try { Object.assign(s, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
+  return s;
+}
+function saveSettings(s) {
+  try {
+    // Keep keys only the testing page uses.
+    const prev = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...prev, ...s }));
+  } catch {}
+}
+function loadKey() {
+  try { return sessionStorage.getItem(KEY_KEY) || localStorage.getItem(KEY_KEY) || ""; } catch { return ""; }
+}
+function storeKey(key, remember) {
+  try {
+    sessionStorage.removeItem(KEY_KEY);
+    localStorage.removeItem(KEY_KEY);
+    if (key) (remember ? localStorage : sessionStorage).setItem(KEY_KEY, key);
+  } catch {}
+}
+
+let settings = loadSettings();
+let accessKey = loadKey();
+let models = null; // GET /v1/models, or null if unavailable
+
+// ------------------------------------------------------------------ DOM helpers
+
+const $ = (sel) => document.querySelector(sel);
+
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+
+const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+const money = (x) => "$" + (Math.round((x || 0) * 10000) / 10000);
+const secs = (ns) => Math.round((ns || 0) / 1e8) / 10;
+const ms = (ns) => Math.round((ns || 0) / 1e6);
+
+function duration(fromIso, toIso) {
+  const s = Math.max(0, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 1000));
+  if (!Number.isFinite(s)) return "";
+  return s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s` : `${s}s`;
+}
+
+function renderMath(node) {
+  if (!window.renderMathInElement) return;
+  try {
+    window.renderMathInElement(node, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true }, { left: "\\[", right: "\\]", display: true },
+        { left: "\\(", right: "\\)", display: false }, { left: "$", right: "$", display: false },
+      ],
+      throwOnError: false,
+    });
+  } catch {}
+}
+
+const thread = $("#thread");
+function nearBottom() { return thread.scrollTop + thread.clientHeight >= thread.scrollHeight - 40; }
+function keepBottom(wasNear) { if (wasNear) thread.scrollTop = thread.scrollHeight; }
+
+// ------------------------------------------------------------------ API
+
+class ApiError extends Error {
+  constructor(status, code, message) { super(message); this.status = status; this.code = code; }
+}
+
+const base = () => (settings.server || "").replace(/\/+$/, "");
+
+function headers(extra = {}) {
+  const h = { ...extra };
+  if (accessKey) h["Authorization"] = "Bearer " + accessKey;
+  return h;
+}
+
+async function api(method, path, body) {
+  if (!base()) throw new ApiError(0, "not_configured", "Set the server URL in Settings.");
+  let res;
+  try {
+    res = await fetch(base() + path, {
+      method,
+      headers: headers(body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "network", `Cannot reach ${base()} (network error or CORS not allowed for this page).`);
+  }
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch {}
+  if (!res.ok) {
+    const err = json?.error || {};
+    let msg = err.message || text || res.statusText;
+    const retry = res.headers.get("Retry-After");
+    if (retry) msg += ` (retry in ${retry}s)`;
+    throw new ApiError(res.status, err.code || "http_" + res.status, `HTTP ${res.status}: ${msg}`);
+  }
+  return json;
+}
+
+// streamEvents follows a job's SSE stream with fetch (EventSource cannot
+// send the Authorization header), resuming with Last-Event-ID on drops.
+// A finished job replays its whole history and ends.
+async function streamEvents(jobId, onEvent, signal, onDrop) {
+  let last = 0, tries = 0;
+  const q = settings.feedback ? "?detail=full" : "";
+  for (;;) {
+    let ended = false;
+    try {
+      const res = await fetch(`${base()}/v1/jobs/${encodeURIComponent(jobId)}/events${q}`, {
+        headers: headers({ "Accept": "text/event-stream", "Last-Event-ID": String(last) }),
+        signal,
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        let m = t; try { m = JSON.parse(t).error.message; } catch {}
+        throw new ApiError(res.status, "stream", `HTTP ${res.status}: ${m}`);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          let id = null, type = "message", data = "";
+          for (const line of block.split("\n")) {
+            if (line.startsWith("id:")) id = line.slice(3).trim();
+            else if (line.startsWith("event:")) type = line.slice(6).trim();
+            else if (line.startsWith("data:")) data += line.slice(5).trim();
+          }
+          if (type === "end") { ended = true; break; }
+          if (!data) continue;
+          if (id) last = Number(id) || last;
+          let ev; try { ev = JSON.parse(data); } catch { continue; }
+          tries = 0;
+          await onEvent(ev);
+        }
+        if (ended) break;
+      }
+    } catch (e) {
+      if (signal?.aborted) return;
+      if (e instanceof ApiError && e.status && e.status !== 429 && e.status < 500) throw e;
+      if (++tries > 10) throw new ApiError(0, "stream", "Lost the event stream (the job continues on the server).");
+    }
+    if (ended || signal?.aborted) return;
+    onDrop?.(last);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
+// ------------------------------------------------------------------ event text
+
+function describe(ev) {
+  const tag = ev.stmt > 0 ? `stmt_${ev.stmt}: ` : "";
+  const a = ev.attempt;
+  switch (ev.type) {
+    case "state": return ["dim", `state → ${ev.state}`];
+    case "split": return ["dim", `split into ${ev.message}`];
+    case "formalizing": return ["dim", `${tag}formalizing (${ev.message})`];
+    case "statement_error": return ["bad", `${tag}Lean rejected the statement: ${(ev.message || "").split("\n")[0]}`];
+    case "formalized": {
+      const s = ev.statement || {};
+      return ["", `${tag}formalized: theorem ${s.name} ${oneLine(s.signature)}`];
+    }
+    case "revising": return ["warn", `${tag}re-formalizing: ${ev.message}`];
+    case "confirm_required": return ["warn", `${tag}waiting for your confirmation`];
+    case "attempt": {
+      if (a.stage === "auto") return ["ok", `${tag}automation \`${a.body}\` ✓ verified`];
+      const status = a.verified ? (a.stage === "outline" ? "✓ accepted" : "✓ verified")
+        : "✗ " + (a.error_kinds || []).join(", ") + (a.free ? " (free)" : "");
+      const tools = a.tool_calls ? `, ${a.tool_calls} tool calls` : "";
+      return [a.verified ? "ok" : "", `${tag}[${a.stage}${a.model ? " " + a.model : ""}] attempt ${a.session}.${a.n} ${status}  (llm ${secs(a.llm_time)}s${tools}, lean ${ms(a.lean_time)}ms, ${money(a.cost_usd)})`];
+    }
+    case "stage": case "automation": case "thinking": return ["dim", tag + ev.message];
+    case "restarted": case "gave_up": case "timed_out": return ["warn", tag + ev.message];
+    case "planning": case "planned": case "step_done": return ["", tag + ev.message];
+    case "proved": return ["ok", `${tag}PROVED`];
+    case "rejected": return ["bad", `${tag}REJECTED: ${ev.message || ""}`];
+    case "failed": return ["bad", `${tag}FAILED: ${ev.statement?.error || ""}`];
+    case "explained": return ["dim", `${tag}explanation ready`];
+    case "verifying": return ["dim", `${ev.message}…`];
+    case "verified": return ["ok", `verified: ${ev.message}`];
+    case "error": return ["bad", `${tag}error: ${ev.message}`];
+    case "done": return ["ok", `done: ${ev.message}`];
+    case "note": return ["dim", ev.message];
+    default: return ["", `${ev.type} ${ev.message || ""}`];
+  }
+}
+
+// activity is the short line under a statement's header while it runs.
+function activity(ev) {
+  const a = ev.attempt;
+  switch (ev.type) {
+    case "formalizing": return "formalizing";
+    case "statement_error": return "Lean rejected the statement; formalizing again";
+    case "revising": return "re-formalizing";
+    case "stage": return (ev.message || "").replace(/:.*?effort \S+,\s*/, ": ");
+    case "automation": return ev.message;
+    case "attempt":
+      if (a.stage === "auto") return `closed by automation: ${a.body}`;
+      return `attempt ${a.session}.${a.n} ${a.verified ? "✓" : "✗ " + (a.error_kinds || []).join(", ")}${a.model ? " · " + a.model : ""}`;
+    case "planning": case "planned": case "step_done": case "restarted": case "gave_up": case "timed_out":
+      return ev.message;
+    default: return null;
+  }
+}
+
+// ------------------------------------------------------------------ exchanges
+
+const BADGE = {
+  pending: ["", "waiting"], formalizing: ["run", "formalizing"], proving: ["run", "proving"],
+  confirm: ["warn", "check the statement"], proved: ["ok", "proved"], failed: ["bad", "failed"],
+  rejected: ["bad", "rejected"], canceled: ["bad", "canceled"], unverified: ["warn", "unverified"],
+};
+
+let exchanges = []; // exchanges shown in the thread
+let shownJob = null; // job opened from the list (thread shows only it)
+
+const emptyState = $("#empty");
+
+function clearThread() {
+  for (const x of exchanges) x.abort.abort();
+  exchanges = [];
+  thread.replaceChildren(emptyState);
+  emptyState.hidden = false;
+  shownJob = null;
+  markCurrentJob();
+}
+
+function newExchange(input) {
+  emptyState.hidden = true;
+  const x = {
+    id: null, abort: new AbortController(), stmts: new Map(), t0: null, finished: false,
+    status: el("p", { class: "reply-status" }, "Submitting…"),
+    list: el("div", { class: "reply-body" }),
+    summary: el("span", { class: "summary" }),
+    events: el("ol", { class: "events", hidden: true }),
+  };
+  x.logBtn = el("button", { type: "button", class: "ghost small", "aria-expanded": "false", onclick: () => {
+    x.events.hidden = !x.events.hidden;
+    x.logBtn.setAttribute("aria-expanded", String(!x.events.hidden));
+    x.logBtn.textContent = x.events.hidden ? `Show events (${x.events.children.length})` : "Hide events";
+  } }, "Show events");
+  x.cancelBtn = el("button", { type: "button", class: "ghost small danger", hidden: true, onclick: () => cancelJob(x) }, "Cancel");
+  x.dlBtn = el("button", { type: "button", class: "small", hidden: true }, "Download .lean");
+  x.cards = el("div", { class: "reply-body" });
+  const foot = el("div", { class: "reply-foot" }, x.summary, el("span", { class: "spacer" }), x.cancelBtn, x.logBtn, x.dlBtn);
+  const reply = el("div", { class: "reply" },
+    el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
+    el("div", { class: "reply-body" }, x.status, x.cards, foot, x.events));
+  x.root = el("section", { class: "exchange", "aria-label": "Job" }, el("div", { class: "user-msg" }, input), reply);
+  thread.append(x.root);
+  thread.scrollTop = thread.scrollHeight;
+  exchanges.push(x);
+  return x;
+}
+
+function logEvent(x, ev) {
+  const t = ev.time ? Date.parse(ev.time) : Date.now();
+  if (x.t0 == null) x.t0 = t;
+  const [cls, text] = describe(ev);
+  const li = el("li", {}, el("span", { class: "t" }, Math.round((t - x.t0) / 1000) + "s"), el("span", { class: "msg " + cls }, text));
+  if (settings.feedback && ev.type === "attempt" && !ev.attempt.verified && ev.attempt.feedback) {
+    li.lastChild.append(el("pre", { class: "wrap" }, ev.attempt.feedback));
+  }
+  x.events.append(li);
+  if (x.events.hidden) x.logBtn.textContent = `Show events (${x.events.children.length})`;
+}
+
+function card(x, idx) {
+  let c = x.stmts.get(idx);
+  if (c) return c;
+  c = {
+    badge: el("span", { class: "badge" }),
+    activity: el("span", { class: "activity" }),
+    text: el("p", { class: "text", hidden: true }),
+    sig: el("pre", { class: "wrap", hidden: true }),
+    means: el("p", { class: "means math", hidden: true }),
+    extra: el("div", { class: "reply-body" }),
+  };
+  c.root = el("article", { class: "card stmt" },
+    el("div", { class: "stmt-head" }, el("strong", {}, `stmt_${idx}`), c.badge, c.activity),
+    c.text, c.sig, c.means, c.extra);
+  // keep cards in statement order
+  const after = [...x.stmts.keys()].filter((k) => k > idx).sort((a, b) => a - b)[0];
+  if (after != null) x.cards.insertBefore(c.root, x.stmts.get(after).root); else x.cards.append(c.root);
+  x.stmts.set(idx, c);
+  setBadge(c, "pending");
+  return c;
+}
+
+function setBadge(c, status) {
+  const [cls, label] = BADGE[status] || ["", status];
+  c.badge.className = "badge " + cls;
+  c.badge.textContent = label;
+  c.root.classList.toggle("waiting", status === "confirm");
+}
+
+function fillStatement(c, s) {
+  if (s.text) { c.text.textContent = oneLine(s.text); c.text.hidden = false; }
+  if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
+  if (s.back_translation) { c.means.textContent = "Means: " + oneLine(s.back_translation); c.means.hidden = false; renderMath(c.means); }
+}
+
+async function onEvent(x, ev) {
+  logEvent(x, ev);
+  const wasNear = nearBottom();
+  const c = ev.stmt > 0 ? card(x, ev.stmt) : null;
+  const act = c && activity(ev);
+  if (act) c.activity.textContent = act;
+  switch (ev.type) {
+    case "split": x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
+    case "state":
+      if (["queued", "running"].includes(ev.state) && !x.stmts.size) x.status.textContent = ev.state === "queued" ? "Queued…" : "Working…";
+      if (["done", "failed", "canceled"].includes(ev.state)) x.cancelBtn.hidden = true;
+      break;
+    case "formalizing": setBadge(c, "formalizing"); break;
+    case "formalized": fillStatement(c, ev.statement || {}); setBadge(c, "proving"); break;
+    case "confirm_required":
+      if (ev.proposal) {
+        fillStatement(c, { text: ev.proposal.text, name: ev.proposal.name, signature: ev.proposal.signature, back_translation: ev.proposal.back_translation });
+        // Ask only if it is still pending (a finished job replays its history).
+        try {
+          const job = await api("GET", `/v1/jobs/${encodeURIComponent(x.id)}`);
+          if (job.pending_confirmation?.index === ev.proposal.index) showConfirm(x, c, ev.proposal);
+        } catch {}
+      }
+      break;
+    case "proved": setBadge(c, "proved"); c.activity.textContent = ""; break;
+    case "failed": setBadge(c, "failed"); showError(c, ev.statement?.error); break;
+    case "rejected": setBadge(c, "rejected"); showError(c, ev.message); break;
+    case "error": if (c) showError(c, ev.message); else { x.status.textContent = ev.message; x.status.className = "reply-status bad"; } break;
+    case "verifying": x.summary.textContent = "Re-checking proofs independently…"; break;
+  }
+  keepBottom(wasNear);
+}
+
+function showError(c, msg) {
+  if (!msg) return;
+  c.extra.querySelector(".error")?.remove();
+  c.extra.prepend(el("p", { class: "error" }, msg));
+}
+
+function showConfirm(x, c, p) {
+  setBadge(c, "confirm");
+  c.activity.textContent = "";
+  const correction = el("textarea", { rows: 2, placeholder: "Correction, e.g. x is a real number, not a natural number" });
+  const box = el("div", { class: "confirm-box" });
+  const send = async (decision) => {
+    box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      await api("POST", `/v1/jobs/${encodeURIComponent(x.id)}/confirm`, { stmt: p.index, ...decision });
+      box.remove();
+      setBadge(c, decision.accept ? "proving" : decision.correction ? "formalizing" : "canceled");
+    } catch (e) {
+      box.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      showError(c, e.message);
+    }
+  };
+  if (p.notes) box.append(el("p", { class: "notes" }, "Notes: " + p.notes));
+  box.append(
+    el("div", { class: "actions" },
+      el("button", { type: "button", class: "primary small", onclick: () => send({ accept: true }) }, "Looks right, prove it"),
+      el("button", { type: "button", class: "small", onclick: () => {
+        if (correction.hidden) { correction.hidden = false; correction.focus(); return; }
+        const t = correction.value.trim();
+        if (t) send({ accept: false, correction: t }); else correction.focus();
+      } }, "Correct it…"),
+      el("button", { type: "button", class: "ghost small danger", onclick: () => send({ accept: false }) }, "Skip")),
+    correction);
+  correction.hidden = true;
+  c.extra.append(box);
+  refreshJobs();
+}
+
+function renderFinal(x, job) {
+  x.cancelBtn.hidden = true;
+  for (const s of job.statements || []) {
+    const c = card(x, s.index);
+    fillStatement(c, s);
+    setBadge(c, s.status);
+    c.activity.textContent = s.attempts?.length ? `${s.attempts.length} attempt${s.attempts.length === 1 ? "" : "s"}` : "";
+    c.extra.replaceChildren();
+    if (s.error && s.status !== "proved") c.extra.append(el("p", { class: "error" }, s.error));
+    if (s.formalization_notes) c.extra.append(el("p", { class: "notes" }, "Notes: " + s.formalization_notes));
+    const actions = el("div", { class: "actions" });
+    if (s.proof) {
+      const pre = el("pre", { hidden: true }, s.proof);
+      const btn = el("button", { type: "button", class: "small", "aria-expanded": "false", onclick: () => {
+        pre.hidden = !pre.hidden;
+        btn.textContent = pre.hidden ? "Show proof" : "Hide proof";
+        btn.setAttribute("aria-expanded", String(!pre.hidden));
+      } }, "Show proof");
+      actions.append(btn, copyButton(() => s.proof, "Copy proof"));
+      c.extra.append(actions, pre);
+    }
+    if (s.explanation) {
+      const exp = el("div", { class: "explanation math", hidden: true }, s.explanation);
+      const btn = el("button", { type: "button", class: "small", "aria-expanded": "false", onclick: () => {
+        exp.hidden = !exp.hidden;
+        btn.textContent = exp.hidden ? "Explanation" : "Hide explanation";
+        btn.setAttribute("aria-expanded", String(!exp.hidden));
+      } }, "Explanation");
+      actions.append(btn);
+      if (!s.proof) c.extra.append(actions);
+      c.extra.append(exp);
+      renderMath(exp);
+    }
+    if (s.verification?.ok) {
+      c.extra.append(el("p", { class: "verified" }, `✓ Kernel re-check · axioms: ${(s.verification.axioms || []).join(", ")}`));
+    }
+  }
+  const total = (job.statements || []).length;
+  const proved = (job.statements || []).filter((s) => s.status === "proved").length;
+  const took = job.started && job.finished ? " · " + duration(job.started, job.finished) : "";
+  if (job.state === "done") {
+    const checked = proved && (job.statements || []).every((s) => s.status !== "proved" || s.verification?.ok);
+    x.summary.textContent = `${proved}/${total} proved${checked ? " · kernel re-check ✓" : ""}${took}`;
+    x.summary.className = "summary " + (proved === total && total ? "ok" : "bad");
+  } else {
+    x.summary.textContent = `${job.state}${job.error ? ": " + job.error : ""}${took}`;
+    x.summary.className = "summary bad";
+  }
+  if (job.lean_file) {
+    x.dlBtn.hidden = false;
+    x.dlBtn.onclick = () => {
+      const a = el("a", { href: URL.createObjectURL(new Blob([job.lean_file], { type: "text/plain" })), download: `quod-${job.id}.lean` });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+  }
+}
+
+function copyButton(getText, label) {
+  const b = el("button", { type: "button", class: "ghost small" }, label);
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(getText()); b.textContent = "Copied"; setTimeout(() => (b.textContent = label), 1200); } catch {}
+  });
+  return b;
+}
+
+async function follow(x) {
+  x.cancelBtn.hidden = false;
+  try {
+    await streamEvents(x.id, (ev) => onEvent(x, ev), x.abort.signal,
+      (last) => logEvent(x, { type: "note", message: `stream dropped after event ${last}, reconnecting…` }));
+  } catch (e) {
+    if (!x.abort.signal.aborted) { x.status.textContent = e.message; x.status.className = "reply-status bad"; }
+  }
+  if (x.abort.signal.aborted) return;
+  try {
+    renderFinal(x, await api("GET", `/v1/jobs/${encodeURIComponent(x.id)}${settings.feedback ? "?detail=full" : ""}`));
+  } catch (e) { x.summary.textContent = e.message; x.summary.className = "summary bad"; }
+  refreshJobs(); refreshStatus();
+}
+
+async function cancelJob(x) {
+  try { await api("POST", `/v1/jobs/${encodeURIComponent(x.id)}/cancel`); x.summary.textContent = "Cancel requested…"; }
+  catch (e) { x.summary.textContent = e.message; }
+}
+
+// ------------------------------------------------------------------ submit
+
+function chosen(selectValue, defaults, offered) {
+  if (selectValue && offered.includes(selectValue) && allowed(selectValue)) return selectValue;
+  const def = (defaults || "").split(",").map((m) => m.trim()).filter((m) => m && allowed(m) && offered.includes(m));
+  if (def.length) return def.join(",");
+  return offered.find(allowed) || "";
+}
+
+async function submit(e) {
+  e?.preventDefault();
+  const input = $("#input").value.trim();
+  if (!input) { $("#input").focus(); return; }
+  if (!base() || !accessKey) { openSettings(); return; }
+  if (!models) { await refreshModels(); }
+  if (!models) { alertInThread(input, "The server does not list its models, so this page cannot limit the job to GPT and DeepSeek models. Use the testing page instead."); return; }
+  const prover = chosen($("#prover-model").value, models.default_prover, models.provers || []);
+  const aux = chosen($("#aux-model").value, models.default_aux, models.aux || []);
+  if (!prover || !aux) { alertInThread(input, "This server offers no GPT or DeepSeek model."); return; }
+  const options = { prover_model: prover, aux_model: aux };
+  if ($("#confirm-toggle").checked) options.confirm = true;
+  if (!settings.split) options.no_split = true;
+  if (!settings.explain) options.no_explain = true;
+  if (settings.attempts > 0) options.attempts = Number(settings.attempts);
+  if (settings.parallel > 0) options.parallel = Number(settings.parallel);
+  if (settings.parallelStatements > 0) options.parallel_statements = Number(settings.parallelStatements);
+  if (settings.budget > 0) options.budget_usd = Number(settings.budget);
+  if (settings.plan) options.plan = settings.plan;
+  if (settings.planAttempts > 0) options.plan_attempts = Number(settings.planAttempts);
+
+  if (shownJob) clearThread(); // a job opened from the list: start a new thread
+  const x = newExchange(input);
+  $("#input").value = "";
+  autosize();
+  $("#submit").disabled = true;
+  try {
+    const job = await api("POST", "/v1/jobs", { input, options });
+    x.id = job.id;
+    x.status.textContent = "Queued…";
+    refreshJobs();
+    follow(x);
+  } catch (err) {
+    x.status.textContent = err.message;
+    x.status.className = "reply-status bad";
+  } finally {
+    $("#submit").disabled = false;
+  }
+}
+
+function alertInThread(input, msg) {
+  const x = newExchange(input);
+  x.status.textContent = msg;
+  x.status.className = "reply-status bad";
+}
+
+async function openJob(id) {
+  clearThread();
+  shownJob = id;
+  markCurrentJob();
+  document.body.classList.remove("show-jobs");
+  try {
+    const job = await api("GET", `/v1/jobs/${encodeURIComponent(id)}`);
+    const x = newExchange(job.input);
+    x.id = job.id;
+    x.status.textContent = "Loading…";
+    follow(x);
+  } catch (e) {
+    alertInThread("", e.message);
+  }
+}
+
+// ------------------------------------------------------------------ sidebar, status, models
+
+let jobItems = [];
+
+function markCurrentJob() {
+  for (const b of document.querySelectorAll("#job-list button")) {
+    b.setAttribute("aria-current", String(b.dataset.id === shownJob));
+  }
+}
+
+async function refreshJobs() {
+  const list = $("#job-list"), note = $("#jobs-note");
+  if (!base() || !accessKey) { list.replaceChildren(); note.hidden = false; note.textContent = "Set the server and access key in Settings."; return; }
+  try {
+    const { jobs } = await api("GET", "/v1/jobs?limit=30");
+    jobItems = jobs;
+    note.hidden = jobs.length > 0;
+    note.textContent = "No jobs yet.";
+    list.replaceChildren(...jobs.map((j) => {
+      let sub, cls = "";
+      if (j.awaiting_confirmation || j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
+      else if (j.state === "queued" || j.state === "running") sub = j.state + "…";
+      else if (j.state === "done") { sub = `${j.proved}/${j.total} proved`; cls = j.total && j.proved === j.total ? "ok" : "bad"; }
+      else { sub = j.state; cls = "bad"; }
+      const when = (j.created || "").slice(5, 16).replace("T", " ");
+      return el("li", {}, el("button", { type: "button", "data-id": j.id, title: j.input, onclick: () => openJob(j.id) },
+        el("span", { class: "title" }, oneLine(j.input)),
+        el("span", { class: "sub " + cls }, `${sub} · ${when}`)));
+    }));
+    markCurrentJob();
+  } catch (e) {
+    note.hidden = false;
+    note.textContent = e.message;
+  }
+}
+
+async function refreshStatus() {
+  const s = $("#status");
+  s.className = "status";
+  if (!base()) { s.textContent = "not configured"; return; }
+  try {
+    const st = await api("GET", "/v1/status");
+    const u = st.usage || {};
+    s.textContent = `${st.principal?.name || "connected"} · today ${money(u.spent_today_usd)}`;
+    s.classList.add("ok");
+  } catch (e) {
+    s.textContent = e.code === "unauthorized" ? "access key rejected" : e.message;
+    s.classList.add("bad");
+  }
+}
+
+async function refreshModels() {
+  models = null;
+  if (!base() || !accessKey) { fillModelSelects(); return; }
+  try { models = await api("GET", "/v1/models"); } catch {}
+  fillModelSelects();
+}
+
+function fillModelSelects() {
+  fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");
+  fillSelect($("#aux-model"), models?.aux || [], models?.default_aux || "", "chatAux");
+}
+
+function fillSelect(sel, offered, defaults, key) {
+  const ok = offered.filter(allowed);
+  const def = defaults.split(",").map((m) => m.trim()).filter((m) => m && allowed(m) && offered.includes(m));
+  const defLabel = def.length ? `default (${def.length > 1 ? def.length + " rotating" : def[0]})` : (ok[0] ? `default (${ok[0]})` : "none available");
+  sel.replaceChildren(el("option", { value: "" }, defLabel), ...ok.map((m) => el("option", { value: m }, m)));
+  sel.value = ok.includes(settings[key]) ? settings[key] : "";
+  sel.disabled = !ok.length;
+  sel.onchange = () => { settings[key] = sel.value; saveSettings(settings); };
+}
+
+// ------------------------------------------------------------------ settings dialog
+
+const form = $("#settings-form");
+
+function openSettings() {
+  for (const [k, v] of Object.entries(settings)) {
+    const f = form.elements[k];
+    if (!f || f instanceof RadioNodeList) continue;
+    if (f.type === "checkbox") f.checked = !!v; else f.value = v;
+  }
+  form.elements.key.value = accessKey;
+  form.elements.key.type = "password";
+  $("#toggle-key").textContent = "Show";
+  $("#settings-error").hidden = true;
+  $("#settings").showModal();
+}
+
+function readForm() {
+  const s = { ...settings };
+  for (const k of Object.keys(DEFAULTS)) {
+    const f = form.elements[k];
+    if (!f || f instanceof RadioNodeList) continue;
+    s[k] = f.type === "checkbox" ? f.checked : f.type === "number" ? Number(f.value || 0) : f.value.trim();
+  }
+  s.server = s.server.replace(/\/+$/, "");
+  return s;
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const next = readForm();
+  const key = form.elements.key.value.trim();
+  const err = $("#settings-error");
+  err.hidden = true;
+  if (!/^https?:\/\/[^/]+$/.test(next.server)) {
+    err.textContent = "Server URL must look like https://host[:port] (no path).";
+    err.hidden = false; return;
+  }
+  if (key && !key.startsWith("qk_")) {
+    err.textContent = "Access keys start with qk_.";
+    err.hidden = false; return;
+  }
+  settings = next;
+  accessKey = key;
+  saveSettings(settings);
+  storeKey(key, settings.rememberKey);
+  $("#save-settings").disabled = true;
+  try {
+    await api("GET", "/readyz");
+    if (key) await api("GET", "/v1/status");
+    $("#settings").close();
+    refreshStatus(); refreshJobs(); refreshModels();
+  } catch (e2) {
+    err.textContent = e2.message;
+    err.hidden = false;
+  } finally {
+    $("#save-settings").disabled = false;
+  }
+});
+
+$("#toggle-key").addEventListener("click", () => {
+  const f = form.elements.key;
+  f.type = f.type === "password" ? "text" : "password";
+  $("#toggle-key").textContent = f.type === "password" ? "Show" : "Hide";
+});
+$("#forget-key").addEventListener("click", () => {
+  accessKey = ""; storeKey("", false); form.elements.key.value = "";
+  refreshStatus(); refreshJobs(); refreshModels();
+});
+$("#close-settings").addEventListener("click", () => $("#settings").close());
+$("#open-settings").addEventListener("click", openSettings);
+
+// ------------------------------------------------------------------ wiring
+
+function autosize() {
+  const t = $("#input");
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + "px";
+}
+
+$("#composer").addEventListener("submit", submit);
+$("#input").addEventListener("input", autosize);
+$("#input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
+});
+$("#confirm-toggle").checked = !!settings.confirm;
+$("#confirm-toggle").addEventListener("change", (e) => { settings.confirm = e.target.checked; saveSettings(settings); });
+$("#new-job").addEventListener("click", () => { clearThread(); document.body.classList.remove("show-jobs"); $("#input").focus(); });
+$("#refresh-jobs").addEventListener("click", refreshJobs);
+for (const b of document.querySelectorAll(".example")) {
+  b.addEventListener("click", () => { $("#input").value = b.textContent; autosize(); $("#input").focus(); });
+}
+$("#jobs-toggle").addEventListener("click", () => {
+  const open = document.body.classList.toggle("show-jobs");
+  $("#jobs-toggle").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("show-jobs")) {
+    document.body.classList.remove("show-jobs");
+    $("#jobs-toggle").setAttribute("aria-expanded", "false");
+  }
+});
+
+fillModelSelects();
+if (!base() || !accessKey) openSettings();
+else { refreshStatus(); refreshJobs(); refreshModels(); }

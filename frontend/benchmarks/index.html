@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>quod benchmarks</title>
+  <meta name="description" content="Results of the quod prover on fixed problem sets.">
+  <link rel="stylesheet" href="../site.css">
+  <style>
+    main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; display: grid; gap: 36px; }
+    h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; }
+    h2 { margin: 0; font-size: 21px; }
+    .lead { margin: 0; color: var(--fg-2); max-width: 46em; }
+    section { display: grid; gap: 12px; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+    .section-head span { color: var(--muted); font-size: 14px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    th { color: var(--muted); font-weight: 500; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    td.ok { color: var(--ok); font-weight: 600; }
+    td.bad { color: var(--bad); font-weight: 600; }
+    td .id { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-right: 6px; }
+    .by { color: var(--fg-2); }
+    .problems { min-width: 640px; }
+    .problems td { padding: 7px 14px; }
+    .tier td { background: var(--code-bg); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 6px 14px; }
+    .time { display: flex; align-items: center; gap: 10px; }
+    .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--code-bg); overflow: hidden; min-width: 80px; }
+    .bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+    .bar span.tools { background: var(--warn); }
+    .time b { width: 56px; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; }
+    .note { margin: 0; font-size: 13px; color: var(--muted); }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../prover/">quod <span>prover</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="../prover/">Prover</a>
+      <a href="./" aria-current="page">Benchmarks</a>
+    </nav>
+  </header>
+
+  <main>
+    <div>
+      <h1>Benchmarks</h1>
+      <p class="lead">Runs on fixed problems, one at a time, with full logs in the repository
+        (<code>docs/benchmarks.md</code>). Solved means the proof passed the independent kernel
+        re-check and axiom audit (only <code>propext</code>, <code>Classical.choice</code>,
+        <code>Quot.sound</code>). GPT models ran on a subscription and count as $0.</p>
+    </div>
+
+    <section aria-labelledby="summary">
+      <h2 id="summary">Summary</h2>
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Problem set</th><th scope="col">Prover / aux</th><th scope="col">Result</th><th scope="col" class="num">Time</th><th scope="col">Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Suite tiers 1–4 (20 classic problems)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">20/20</td><td class="num">16m42s</td><td class="by">all in the fast stage</td></tr>
+            <tr><td>Suite tier 5 (IMO 2025 Shortlist)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">5/5</td><td class="num">30m26s</td><td class="by">A2 needed the tools stage; after the speed changes A2 took 3m24s, N5 3m40s</td></tr>
+            <tr><td>IMO 2026 P1 (2 parts)</td><td class="by">Claude Opus 5.5 / DeepSeek Flash</td><td class="ok">2/2</td><td class="num">4m14s–4m37s</td><td class="by">fastest; $0.54–0.87 at list price</td></tr>
+            <tr><td>IMO 2026 P1</td><td class="by">GPT-6.2-sol / various</td><td class="ok">2/2</td><td class="num">7m27s–14m24s</td><td class="by">1/2 with a false formalization in one run</td></tr>
+            <tr><td>IMO 2026 P1</td><td class="by">DeepSeek V4 Pro / DeepSeek Flash</td><td class="bad">0/2</td><td class="num">60m</td><td class="by">timeout; wrong lemma names</td></tr>
+            <tr><td>IMO 2026 P2 (geometry)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">1/1</td><td class="num">37m19s</td><td class="by">tools stage, ~460-line complex-coordinates proof</td></tr>
+            <tr><td>IMO 2026 P2</td><td class="by">Claude Opus 5.5 / Claude Opus 5.5</td><td class="bad">0/1</td><td class="num">stopped</td><td class="by">budget stop and cancels</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="results">
+      <div class="section-head">
+        <h2 id="results">Results</h2>
+        <span>Problem suite, 25 problems in 5 tiers · GPT-6.2-sol for prover and aux · 2026-12-03 · 25/25 in 47m08s</span>
+      </div>
+      <div class="legend" aria-hidden="true"><span><i style="background: var(--accent)"></i>fast stage or automation</span><span><i style="background: var(--warn)"></i>tools stage</span></div>
+      <div class="card table-wrap">
+        <table class="problems">
+          <thead>
+            <tr><th scope="col">Problem</th><th scope="col">Proved by</th><th scope="col" style="width: 42%">Time</th></tr>
+          </thead>
+          <tbody id="problems"></tbody>
+        </table>
+      </div>
+      <p class="note">Times are wall-clock for the whole job: formalizing, automation, proof search and the final re-check. Bars share one scale (longest: 16m07s).</p>
+    </section>
+  </main>
+
+  <script>
+    // Suite results from docs/benchmarks.md: [id, problem, proved by, seconds].
+    const TIERS = [
+      ["Tier 1 · warm-up", [
+        ["t1-01", "Odd sum = n²", "fast, 1st attempt", 33],
+        ["t1-02", "a² + b² ≥ 2ab", "automation", 27],
+        ["t1-03", "7 ∣ 8ⁿ − 1", "fast, 1st attempt", 36],
+        ["t1-04", "Squares mod 4", "fast, 1st attempt", 32],
+        ["t1-05", "n² even ⇒ n even", "fast, 1st attempt", 37]]],
+      ["Tier 2 · AMC, textbook", [
+        ["t2-01", "(a+b)(b+c)(c+a) ≥ 8abc", "fast, 1st attempt", 42],
+        ["t2-02", "30 ∣ n⁵ − n", "fast, 1st attempt", 42],
+        ["t2-03", "n + 1 ∣ n² + 1", "fast, 1st attempt", 43],
+        ["t2-04", "√(x+3) = x + 1", "fast, 1st attempt", 39],
+        ["t2-05", "Σ 1/k² ≤ 2 − 1/n", "fast, 1st attempt", 55]]],
+      ["Tier 3 · easy olympiad", [
+        ["t3-01", "IMO 1959 P1", "fast, 1st attempt", 37],
+        ["t3-02", "IMO 1964 P1(b)", "fast, 1st attempt", 38],
+        ["t3-03", "Nesbitt", "fast, 1st attempt", 50],
+        ["t3-04", "f(x) + 2f(1 − x) = x²", "fast, 1st attempt", 38],
+        ["t3-05", "Three of five integers", "fast, 1st attempt", 66]]],
+      ["Tier 4 · harder olympiad", [
+        ["t4-01", "IMO 1977 P6", "fast, 1st attempt", 75],
+        ["t4-02", "IMO 1988 P6", "fast, 1st attempt", 77],
+        ["t4-03", "IMO 1995 P2", "fast, 1st attempt", 75],
+        ["t4-04", "ISL 2002 A1", "fast, 1st attempt", 64],
+        ["t4-05", "IMO 2005 P4", "fast, 2nd attempt", 92]]],
+      ["Tier 5 · IMO 2025 Shortlist", [
+        ["t5-01", "A1 quadratic solitaire", "fast", 134],
+        ["t5-02", "A2 sunshine cost", "tools stage, attempt 6.8", 967],
+        ["t5-03", "N1", "fast, 1st attempt", 156],
+        ["t5-04", "N4", "fast, 1st attempt", 180],
+        ["t5-05", "N5", "fast, 3rd attempt", 389]]],
+    ];
+    const max = Math.max(...TIERS.flatMap(([, ps]) => ps.map((p) => p[3])));
+    const fmt = (s) => (s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s` : `${s}s`);
+    const body = document.getElementById("problems");
+    const cell = (cls, ...kids) => { const td = document.createElement("td"); if (cls) td.className = cls; td.append(...kids); return td; };
+    for (const [tier, problems] of TIERS) {
+      const tr = document.createElement("tr");
+      tr.className = "tier";
+      const td = cell("", tier); td.colSpan = 3; tr.append(td);
+      body.append(tr);
+      for (const [id, name, by, s] of problems) {
+        const row = document.createElement("tr");
+        const idEl = document.createElement("span"); idEl.className = "id"; idEl.textContent = id;
+        const bar = document.createElement("span"); bar.className = "bar";
+        const fill = document.createElement("span");
+        fill.style.width = Math.max(1, (s / max) * 100).toFixed(1) + "%";
+        if (by.startsWith("tools")) fill.className = "tools";
+        bar.append(fill);
+        const time = document.createElement("div"); time.className = "time";
+        const b = document.createElement("b"); b.textContent = fmt(s);
+        time.append(bar, b);
+        row.append(cell("", idEl, name), cell("by", by), cell("", time));
+        body.append(row);
+      }
+    }
+  </script>
+</body>
+</html>

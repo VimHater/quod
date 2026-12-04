@@ -219,18 +219,25 @@ Pick the server with `-s URL` before the command (for example
 ## Web client
 
 `frontend/` is the GitHub Pages site, one directory per page (plain
-HTML/CSS/JS, no build); `frontend/index.html` links the pages.
-`frontend/testing/` is a temporary testing page that does what `client.sh`
-does. It lets you prove statements with
-live progress, tick the prover and aux models to use (one pins it, several
-rotate, none = server default), confirm or
-correct formalizations, browse your jobs and download the Lean file.
-Settings mirror the `client.sh` options:
+HTML/CSS/JS, no build, shared look in `frontend/site.css`); the site root
+redirects to the prover.
 
-- **Connection:** server URL and access key. The key is kept for the tab
-  only, unless you choose to remember it on the device.
-- **Proving:** confirm, split, explanations, attempts, parallel, budget.
-- **Output:** show Lean feedback (`-v`) and raw output (`--raw`).
+- `frontend/prover/`: the prover as a chat. Your jobs are listed on the left;
+  each job is a message and a reply with one card per statement (live status,
+  Lean statement, meaning, proof, explanation, kernel check), the event log on
+  demand, confirmation in place, and the Lean file to download. It only
+  offers GPT and DeepSeek models: the server's default is narrowed to those,
+  and other models are not listed.
+- `frontend/benchmarks/`: the summary and suite results from
+  `docs/benchmarks.md` (static; update both together).
+- `frontend/testing/`: a temporary testing page that does what `client.sh`
+  does, with every model and option: tick the prover and aux models (one
+  pins it, several rotate, none = server default), and set confirm, split,
+  explanations, attempts, parallel, budget, Lean feedback (`-v`) and raw
+  output (`--raw`).
+
+The prover and the testing page share settings: the server URL and access
+key (kept for the tab only, unless you choose to remember it on the device).
 
 - **Publish:** `.github/workflows/pages.yml` deploys `frontend/` to GitHub Pages
   on every push that touches it. One-time setup: repository Settings → Pages
@@ -240,7 +247,7 @@ Settings mirror the `client.sh` options:
   comma-separated). Pre-flight requests are answered before auth and rate
   limits, and cookies are never allowed. The key travels only in the
   `Authorization` header.
-- **Try it locally:** `python3 -m http.server 8000 -d frontend` (testing page at
+- **Try it locally:** `python3 -m http.server 8000 -d frontend` (prover at `/prover/`, testing page at
   `/testing/`) and run the server
   with `-cors-origins http://localhost:8000`.
 
@@ -314,7 +321,7 @@ lean_env/             Lake project: Mathlib + REPL + Harness
   Harness/Names.lean        #harness_dump_names (name hints)
 scripts/bootstrap.sh  environment setup
 scripts/client.sh     example API client (shell)
-frontend/             GitHub Pages site; testing/ = temporary browser test client
+frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (temporary)
 ```
 
 ## How it works

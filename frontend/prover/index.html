@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>quod prover</title>
+  <meta name="description" content="Natural-language statements in, machine-checked Lean 4 proofs out.">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="prover.css">
+  <!-- Math rendering for back-translations and explanations (optional). -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <button class="ghost jobs-toggle" id="jobs-toggle" type="button" aria-controls="jobs" aria-expanded="false" aria-label="Show jobs">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg>
+    </button>
+    <a class="brand" href="./">quod <span>prover</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="./" aria-current="page">Prover</a>
+      <a href="../benchmarks/">Benchmarks</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="status" id="status" role="status">not configured</span>
+    <button class="ghost" id="open-settings" type="button" aria-haspopup="dialog">Settings</button>
+  </header>
+
+  <div class="layout">
+    <aside class="jobs" id="jobs" aria-label="Jobs">
+      <button type="button" id="new-job" class="new-job">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        New job
+      </button>
+      <div class="jobs-head">
+        <h2>Your jobs</h2>
+        <button type="button" class="ghost small" id="refresh-jobs" aria-label="Refresh jobs">Refresh</button>
+      </div>
+      <ul id="job-list" class="job-list"></ul>
+      <p id="jobs-note" class="muted jobs-note">Set the server and access key in Settings.</p>
+    </aside>
+
+    <main class="chat">
+      <div class="thread" id="thread" aria-live="polite">
+        <div class="empty" id="empty">
+          <h1>What should be proved?</h1>
+          <p class="muted">Write statements in plain language or LaTeX. Several are split and proved in parallel; each proof is checked by Lean.</p>
+          <div class="examples">
+            <button type="button" class="example">For every natural number n, 7 divides 8^n - 1.</button>
+            <button type="button" class="example">For nonnegative reals a and b, a + b ≥ 2√(ab).</button>
+            <button type="button" class="example">1) n^2 is never 2 or 3 mod 4. 2) Hence a sum of two squares is never 3 mod 4.</button>
+          </div>
+        </div>
+      </div>
+
+      <form class="composer" id="composer">
+        <div class="composer-box">
+          <label for="input" class="sr-only">Statements to prove</label>
+          <textarea id="input" rows="2" spellcheck="false" placeholder="State what to prove… (Ctrl/⌘ Enter to send)"></textarea>
+          <div class="composer-row">
+            <label class="pick">Prover <select id="prover-model"></select></label>
+            <label class="pick">Aux <select id="aux-model"></select></label>
+            <label class="check"><input type="checkbox" id="confirm-toggle"> Confirm statements</label>
+            <span class="spacer"></span>
+            <button type="submit" class="primary send" id="submit">Prove</button>
+          </div>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form">
+      <h2>Settings</h2>
+
+      <fieldset>
+        <legend>Connection</legend>
+        <label>Server URL
+          <input name="server" type="url" placeholder="https://your-server.example" required autocomplete="url">
+        </label>
+        <label>Access key
+          <span class="row">
+            <input name="key" type="password" placeholder="qk_…" autocomplete="off" spellcheck="false">
+            <button type="button" class="ghost" id="toggle-key">Show</button>
+          </span>
+        </label>
+        <label class="check"><input name="rememberKey" type="checkbox"> Remember the key on this device</label>
+        <p class="note">Without “remember”, the key is kept only for this tab. A remembered key sits in this
+          browser’s storage for this site, which every page under the same <code>*.github.io</code> origin can read;
+          only remember it on your own device.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Proving</legend>
+        <label class="check"><input name="split" type="checkbox"> Split input into separate statements</label>
+        <label class="check"><input name="explain" type="checkbox"> Write plain-language explanations</label>
+        <div class="grid3">
+          <label>Attempts <input name="attempts" type="number" min="0" max="12" step="1"><small>0 = server ladder</small></label>
+          <label>Sessions <input name="parallel" type="number" min="0" max="4" step="1"><small>0 = server ladder</small></label>
+          <label>Statements at once <input name="parallelStatements" type="number" min="0" max="3" step="1"><small>0 = server default</small></label>
+        </div>
+        <div class="grid3">
+          <label>Outlines <select name="plan">
+              <option value="">server default</option>
+              <option value="after">after the ladder fails</option>
+              <option value="first">first</option>
+              <option value="off">off</option>
+            </select></label>
+          <label>Outline attempts <input name="planAttempts" type="number" min="0" max="5" step="1"><small>0 = default (3)</small></label>
+          <label>Budget $ <input name="budget" type="number" min="0" max="1" step="0.05"><small>0 = server default</small></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Output</legend>
+        <label class="check"><input name="feedback" type="checkbox"> Show Lean feedback for failed attempts in the event log</label>
+      </fieldset>
+
+      <p class="error" id="settings-error" hidden></p>
+      <div class="row">
+        <button type="button" class="ghost danger" id="forget-key">Forget key</button>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" id="close-settings">Close</button>
+        <button type="submit" class="primary" id="save-settings">Save &amp; test</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
