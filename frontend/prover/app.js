@@ -263,8 +263,8 @@ async function newSession() {
   return json.token;
 }
 
-// solveChallenge runs Cloudflare Turnstile in #challenge. It stays invisible
-// unless Cloudflare wants the visitor to click.
+// solveChallenge runs Cloudflare Turnstile in #challenge, shown while the
+// check runs (a click only if Cloudflare asks for one).
 let widget = null;
 let waiters = [];
 function solveChallenge() {
@@ -280,8 +280,9 @@ function solveChallenge() {
       $("#challenge").hidden = false;
       if (widget == null) {
         widget = ts.render("#challenge", {
-          sitekey: CONFIG.turnstileSiteKey, appearance: "interaction-only", action: "session",
-          callback: (t) => { $("#challenge").hidden = true; settle((x) => x.resolve(t)); },
+          sitekey: CONFIG.turnstileSiteKey, appearance: "always", action: "session",
+          // Leave the "Success" state on screen for a moment before hiding it.
+          callback: (t) => { setTimeout(() => { $("#challenge").hidden = true; }, 1500); settle((x) => x.resolve(t)); },
           "error-callback": () => { settle((x) => x.reject(new ApiError(0, "challenge", "The bot check failed. Reload the page to try again."))); return true; },
         });
       } else {
