@@ -22,7 +22,7 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 | Problem set | Prover / aux | Result | Time | Notes |
 |---|---|---|---|---|
 | Suite tiers 1-4 (20 classic problems) | GPT-6.2-sol / GPT-6.2-sol | **20/20** | 16m42s | all in the `fast` stage, no reasoning tokens |
-| Suite tier 5 (IMO 2025 Shortlist, 5 problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 30m26s | A2 needed the `tools` stage (16 min) |
+| Suite tier 5 (IMO 2025 Shortlist, 5 problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 30m26s | A2 needed the `tools` stage (16 min); after bb59608 A2 took 3m24s and N5 3m40s |
 | IMO 2026 P1 (2 parts) | Claude Opus 5.5 / DeepSeek Flash | **2/2** | 4m14s-4m37s | fastest; $0.54-0.87 at list price |
 | IMO 2026 P1 | GPT-6.2-sol / various | **2/2** (1/2 with a false formalization) | 7m27s-14m24s | GPT-6.1-sol: 2/2 in 20m26s |
 | IMO 2026 P1 | DeepSeek V4 Pro / DeepSeek Flash | 0/2 | 60m (timeout) | wrong lemma names |
@@ -139,6 +139,29 @@ unsuitable input; no effect on these problems). Logs, one file per tier:
 - **Ranking.** The suite is a regression check for GPT-6.2-sol, not a
   ranking. Ranking strong provers needs geometry and problems it fails;
   weaker provers (DeepSeek V4 Pro) have not been run on it yet.
+
+#### Rerun of A2 and N5 after the speed changes (2026-12-04)
+
+Same setup, server at bb59608. Since 83e988f: the `fast` stage is 6
+sessions × 2 attempts instead of 4 × 3; empty replies are retried;
+forbidden syntax counts as a stuck attempt; and the next stage starts once
+every session of the current one has failed its first attempt. Log:
+[`t5-rerun-bb59608-gpt-6.2-sol.log`](benchmarks/2026-12-03-suite/t5-rerun-bb59608-gpt-6.2-sol.log).
+
+| Problem | Before (83e988f) | After (bb59608) | Proved by | LLM calls |
+|---|---|---|---|---|
+| t5-02 A2 | 16m07s, `tools`, 46 calls | **3m24s** | fast, session 2's 1st attempt (2 other first attempts failed) | 6 |
+| t5-05 N5 | 6m29s, fast 3rd attempt, 12 calls | **3m40s** | fast, session 5's 1st attempt | 4 |
+
+- Both were won in the first `fast` round. Six first attempts instead of
+  four gave A2 a winner where all four failed before; one run each, so
+  part of the gain may be luck.
+- The overlapping stages, the empty-reply retry and the forbidden-syntax
+  restart were not exercised: no stage reached a second round.
+- LLM calls count completed calls only; the sessions canceled when the
+  proof was found are not included.
+- Formalizing plus automation took 49 s (A2) and 69 s (N5) before the
+  `fast` stage started.
 
 ### IMO 2026 Problem 1 (2026-12-01)
 
