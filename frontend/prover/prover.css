@@ -180,3 +180,22 @@ fieldset input[type="number"], fieldset select {
 .read-status { margin: 0; font-size: 13px; color: var(--muted); }
 .read-status.bad { color: var(--bad); }
 .composer-box.dragging { border-color: var(--accent); border-style: dashed; }
+.attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 4px; }
+.att { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--code-bg); }
+.att img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.att.reading img { opacity: .55; }
+.att.error { border-color: var(--bad); }
+.att.error img { opacity: .4; }
+.att-spin { display: none; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / .6); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.att.reading .att-spin { display: block; }
+.att.done::after { content: "✓"; position: absolute; left: 4px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--ok); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+.att.error::after { content: "!"; position: absolute; left: 4px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.att-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border-radius: 50%; justify-content: center;
+  font-size: 14px; line-height: 1; background: rgb(0 0 0 / .6); color: #fff; border: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .att-spin { animation-duration: 2.4s; } }
+.user-images { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 85%; }
+.user-images img { max-width: 220px; max-height: 160px; border-radius: 12px; border: 1px solid var(--line); object-fit: cover; }

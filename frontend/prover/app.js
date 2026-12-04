@@ -425,7 +425,7 @@ function clearThread() {
   markCurrentJob();
 }
 
-function newExchange(input) {
+function newExchange(input, images = []) {
   emptyState.hidden = true;
   const x = {
     id: null, abort: new AbortController(), stmts: new Map(), t0: null, finished: false,
@@ -446,7 +446,10 @@ function newExchange(input) {
   const reply = el("div", { class: "reply" },
     el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
     el("div", { class: "reply-body" }, x.status, x.cards, foot, x.events));
-  x.root = el("section", { class: "exchange", "aria-label": "Job" }, richText(el("div", { class: "user-msg" }), input), reply);
+  const user = [];
+  if (images.length) user.push(el("div", { class: "user-images" }, images.map((u) => el("img", { src: u, alt: "Image sent with the message" }))));
+  user.push(richText(el("div", { class: "user-msg" }), input));
+  x.root = el("section", { class: "exchange", "aria-label": "Job" }, ...user, reply);
   thread.append(x.root);
   thread.scrollTop = thread.scrollHeight;
   exchanges.push(x);
@@ -702,8 +705,9 @@ async function submit(e) {
   if (settings.plan) options.plan = settings.plan;
   if (settings.planAttempts > 0) options.plan_attempts = Number(settings.planAttempts);
 
+  if (readsInFlight) return; // the Prove button says "Reading…" meanwhile
   if (shownJob) clearThread(); // a job opened from the list: start a new thread
-  const x = newExchange(input);
+  const x = newExchange(input, takeAttachments());
   $("#input").value = "";
   autosize();
   $("#submit").disabled = true;
@@ -915,33 +919,87 @@ async function imageDataURL(file) {
   return canvas.toDataURL("image/jpeg", 0.9);
 }
 
-let reading = false;
+// Attachments show at once as thumbnails in the composer, with a spinner
+// while the vision model reads them; the text then lands in the input box.
+// Thumbnails go with the message into the thread (this session only; the
+// history keeps text).
+let attachments = []; // { url, el, state: "reading" | "done" | "error" }
+let readsInFlight = 0;
+
+function attachmentChip(a) {
+  const remove = el("button", { type: "button", class: "att-x", "aria-label": "Remove image", onclick: () => {
+    a.removed = true;
+    attachments = attachments.filter((x) => x !== a);
+    a.el.remove();
+    URL.revokeObjectURL(a.url);
+    updateComposer();
+  } }, "×");
+  a.el = el("div", { class: "att reading", title: "Reading the image…" },
+    el("img", { src: a.url, alt: "Attached image" }),
+    el("span", { class: "att-spin", "aria-hidden": "true" }),
+    remove);
+  $("#attachments").append(a.el);
+}
+
+function setAttachment(a, state, title) {
+  a.state = state;
+  a.el.className = "att " + state;
+  a.el.title = title;
+}
+
+function updateComposer() {
+  const busy = readsInFlight > 0;
+  $("#attachments").hidden = !attachments.length;
+  $("#submit").disabled = busy;
+  $("#submit").textContent = busy ? "Reading…" : "Prove";
+}
+
 async function readImages(files) {
-  files = [...files].filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type)).slice(0, 4);
+  files = [...files].filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
   const st = $("#read-status");
   if (!files.length) return;
   if (!models?.vision_model) { st.hidden = false; st.className = "read-status bad"; st.textContent = "This server does not read images."; return; }
-  if (reading) return;
-  reading = true;
-  $("#attach").disabled = true;
-  st.hidden = false;
-  st.className = "read-status";
-  st.textContent = `Reading ${files.length > 1 ? files.length + " images" : "the image"}…`;
+  const room = 4 - attachments.length;
+  if (room <= 0) { st.hidden = false; st.className = "read-status bad"; st.textContent = "At most 4 images at a time."; return; }
+  const batch = files.slice(0, room).map((f) => ({ file: f, url: URL.createObjectURL(f), state: "reading" }));
+  for (const a of batch) { attachments.push(a); attachmentChip(a); }
+  st.hidden = true;
+  readsInFlight++;
+  updateComposer();
   try {
-    const images = await Promise.all(files.map(imageDataURL));
+    const images = await Promise.all(batch.map((a) => imageDataURL(a.file)));
     const { text } = await api("POST", "/v1/transcribe", { images });
-    const box = $("#input");
-    box.value = box.value.trim() ? box.value.trimEnd() + "\n\n" + text : text;
-    autosize();
-    box.focus();
-    st.textContent = "Read from the image: check the text, then press Prove.";
+    const kept = batch.filter((a) => !a.removed);
+    for (const a of kept) setAttachment(a, "done", "Read into the text box");
+    if (kept.length) {
+      const box = $("#input");
+      box.value = box.value.trim() ? box.value.trimEnd() + "\n\n" + text : text;
+      autosize();
+      box.focus();
+      st.hidden = false;
+      st.className = "read-status";
+      st.textContent = "Read from the image: check the text, then press Prove.";
+    }
   } catch (e) {
+    for (const a of batch) if (!a.removed) setAttachment(a, "error", "Could not read this image");
+    st.hidden = false;
     st.className = "read-status bad";
     st.textContent = e.code === "no_problem" ? "No mathematical statement found in the image." : e.message;
   } finally {
-    reading = false;
-    $("#attach").disabled = false;
+    readsInFlight--;
+    updateComposer();
   }
+}
+
+// takeAttachments hands the read images to the message being sent.
+function takeAttachments() {
+  const urls = attachments.filter((a) => a.state === "done").map((a) => a.url);
+  for (const a of attachments) if (a.state !== "done") URL.revokeObjectURL(a.url);
+  attachments = [];
+  $("#attachments").replaceChildren();
+  $("#read-status").hidden = true;
+  updateComposer();
+  return urls;
 }
 
 // ------------------------------------------------------------------ wiring
@@ -968,7 +1026,7 @@ composerBox.addEventListener("drop", (e) => {
   composerBox.classList.remove("dragging");
   if (e.dataTransfer.files.length) { e.preventDefault(); readImages(e.dataTransfer.files); }
 });
-$("#input").addEventListener("input", () => { if (!reading) $("#read-status").hidden = true; });
+$("#input").addEventListener("input", () => { if (!readsInFlight) $("#read-status").hidden = true; });
 $("#input").addEventListener("input", autosize);
 $("#input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
