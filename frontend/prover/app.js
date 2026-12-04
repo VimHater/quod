@@ -851,11 +851,14 @@ function fillModelSelects() {
   fillSelect($("#aux-model"), models?.aux || [], models?.default_aux || "", "chatAux");
 }
 
+// modelLabel drops the provider route: "9router:cx/gpt-6.2-sol" -> "gpt-6.2-sol".
+const modelLabel = (m) => m.replace(/^.*[:/]/, "");
+
 function fillSelect(sel, offered, defaults, key) {
   const ok = offered.filter(allowed);
   const def = defaults.split(",").map((m) => m.trim()).filter((m) => m && allowed(m) && offered.includes(m));
-  const defLabel = def.length ? `default (${def.length > 1 ? def.length + " rotating" : def[0]})` : (ok[0] ? `default (${ok[0]})` : "none available");
-  sel.replaceChildren(el("option", { value: "" }, defLabel), ...ok.map((m) => el("option", { value: m }, m)));
+  const defLabel = def.length ? `default (${def.length > 1 ? def.map(modelLabel).join(" + ") : modelLabel(def[0])})` : (ok[0] ? `default (${modelLabel(ok[0])})` : "none available");
+  sel.replaceChildren(el("option", { value: "" }, defLabel), ...ok.map((m) => el("option", { value: m, title: m }, modelLabel(m))));
   sel.value = ok.includes(settings[key]) ? settings[key] : "";
   sel.disabled = !ok.length;
   sel.onchange = () => { settings[key] = sel.value; saveSettings(settings); };
