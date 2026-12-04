@@ -51,7 +51,14 @@ type ForbiddenError struct {
 }
 
 func (e *ForbiddenError) Error() string {
-	return fmt.Sprintf("forbidden construct %q on line %d", e.Token, e.Line)
+	msg := fmt.Sprintf("forbidden construct %q on line %d", e.Token, e.Line)
+	switch e.Token {
+	case "set_option":
+		msg += "; options such as maxHeartbeats cannot be changed. If a tactic times out, split the proof into smaller `have` steps or name the lemmas instead of searching"
+	case "native_decide":
+		msg += "; use decide, norm_num or a proof"
+	}
+	return msg
 }
 
 // CheckForbidden scans Lean text (comments and string literals ignored).

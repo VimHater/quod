@@ -413,6 +413,12 @@ func (c *Client) once(ctx context.Context, body []byte, onProgress func(Progress
 	case "length":
 		return r, 0, ErrTruncated
 	}
+	if r.Content == "" && len(r.ToolCalls) == 0 && r.FinishReason != "content_filter" {
+		// Seen from proxies after an upstream stall: a normal end of stream
+		// with nothing in it. Counting it as the model's answer wastes an
+		// attempt on a "parse" error, so retry.
+		return nil, 0, &APIError{Message: "empty reply (finish_reason=" + r.FinishReason + ")", Retryable: true}
+	}
 	return r, 0, nil
 }
 

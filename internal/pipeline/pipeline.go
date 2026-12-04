@@ -87,7 +87,10 @@ type Stage struct {
 }
 
 // StagePresets are the named stages for model. "fast" is many cheap,
-// non-thinking attempts (Lean's fast feedback does the checking); "tools"
+// non-thinking attempts (Lean's fast feedback does the checking), wide
+// rather than deep: in the 25-problem suite 21 of 24 fast-stage proofs were
+// a session's first attempt, so more sessions with fewer rounds each finish
+// a failing stage sooner for the same number of calls; "tools"
 // lets a non-thinking model look up lemmas and test proofs in Lean; "think"
 // and "deep" are slower, deliberate attempts ("deep" with tools too).
 // Measured on easy Mathlib goals, thinking time is dominated by the model
@@ -100,7 +103,7 @@ func StagePresets(model string) map[string]Stage {
 	fast := spec(llm.EffortNone)
 	fast.MaxTokens = 4096
 	return map[string]Stage{
-		"fast":       {Name: "fast", Spec: fast, Sessions: 4, Attempts: 3},
+		"fast":       {Name: "fast", Spec: fast, Sessions: 6, Attempts: 2},
 		"tools":      {Name: "tools", Spec: spec(llm.EffortNone), Sessions: 2, Attempts: 3, Tools: true},
 		"tools-low":  {Name: "tools-low", Spec: spec(llm.EffortLow), Sessions: 2, Attempts: 3, Tools: true},
 		"think":      {Name: "think", Spec: spec(llm.EffortLow), Sessions: 2, Attempts: 3},
@@ -838,7 +841,10 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		// Nearly the same proof failing the same way = stuck; a small edit
 		// that changes the errors is progress. A proof that leaves a sorry
 		// is the model giving up on a step, which also counts.
-		if (last != nil && similarity(last.Body, body) >= nearDuplicate && sameKinds(last.ErrorKinds, rec.ErrorKinds)) || givesUp(body) {
+		// So does forbidden syntax (e.g. set_option to dodge a timeout):
+		// models tend to retry it with only the rest of the proof changed.
+		if (last != nil && similarity(last.Body, body) >= nearDuplicate && sameKinds(last.ErrorKinds, rec.ErrorKinds)) ||
+			givesUp(body) || hasKind(rec.ErrorKinds, lean.KindForbidden) {
 			stuck++
 		}
 		tried = append(tried, rec)

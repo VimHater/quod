@@ -109,6 +109,21 @@ func TestChatGivesUpAfterMaxRetries(t *testing.T) {
 	}
 }
 
+func TestChatEmptyReplyRetried(t *testing.T) {
+	var n atomic.Int32
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if n.Add(1) == 1 {
+			io.WriteString(w, strings.Replace(okBody, `"content":"hello"`, `"content":""`, 1))
+			return
+		}
+		io.WriteString(w, okBody)
+	})
+	resp, err := c.Chat(context.Background(), Request{Model: ModelFlash, Messages: []Message{User("x")}})
+	if err != nil || resp.Content != "hello" || n.Load() != 2 {
+		t.Fatalf("err=%v calls=%d", err, n.Load())
+	}
+}
+
 func TestChatTruncatedNotRetried(t *testing.T) {
 	var n atomic.Int32
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {

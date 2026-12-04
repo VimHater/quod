@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"mathprover/internal/lean"
 )
 
 // Anti-repetition (A4). A model that keeps resubmitting the same failing
@@ -15,7 +17,7 @@ import (
 //     the same as the previous failed one AND fail with the same error kinds
 //     (a small edit that changes the errors is progress, not stuck),
 //   - also counts attempts that leave a `sorry`/`admit` (the model gave up
-//     on a step) as stuck,
+//     on a step) or use forbidden syntax (e.g. set_option) as stuck,
 //   - after stuckLimit stuck attempts restarts the conversation with a
 //     summary of what failed and a concrete different direction
 //     (at most maxRestarts times per session),
@@ -76,6 +78,15 @@ func similarity(a, b string) float64 {
 		prev, cur = cur, prev
 	}
 	return 1 - float64(prev[len(tb)])/float64(n)
+}
+
+func hasKind(kinds []string, k lean.ErrorKind) bool {
+	for _, x := range kinds {
+		if x == string(k) {
+			return true
+		}
+	}
+	return false
 }
 
 func sameKinds(a, b []string) bool {

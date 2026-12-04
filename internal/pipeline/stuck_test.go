@@ -137,6 +137,27 @@ func TestStuckSessionGivesUp(t *testing.T) {
 	}
 }
 
+func TestRepeatedForbiddenSyntaxIsStuck(t *testing.T) {
+	// Different proofs that each raise maxHeartbeats: stuck after two, so the
+	// conversation restarts at once instead of spending more attempts.
+	fl := &fakeLLM{formal: []string{formal("stmt_1", ": 1 = 1")}, proofs: []string{
+		proof("set_option maxHeartbeats 400000 in\nnlinarith [sq_nonneg x]"),
+		proof("set_option maxHeartbeats 800000 in\npositivity"),
+		proof("good"),
+	}}
+	res, err, _ := run(t, fl, &fakeLean{}, Options{SkipSplit: true, NoExplain: true, MaxProofAttempts: 5}, Hooks{}, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Statements[0]
+	if s.Status != StatusProved || s.Restarts != 1 {
+		t.Fatalf("status=%s restarts=%d", s.Status, s.Restarts)
+	}
+	if fb := s.Attempts[0].Feedback; !strings.Contains(fb, "maxHeartbeats cannot be changed") {
+		t.Errorf("feedback lacks the set_option hint: %q", fb)
+	}
+}
+
 func TestGivesUp(t *testing.T) {
 	for body, want := range map[string]bool{
 		"intro x\nsorry":             true,

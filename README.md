@@ -334,7 +334,7 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
 
   | stage | effort | tools | sessions × attempts |
   |---|---|---|---|
-  | `fast` | `none` | – | 4 × 3 |
+  | `fast` | `none` | – | 6 × 2 |
   | `tools` | `none` | ✓ | 2 × 3 (≤ 16 tool calls each) |
   | `deep-tools` | `high` | ✓ | 2 × 3 |
 
@@ -347,8 +347,9 @@ temp_web_testing_tool/ temporary browser test client (GitHub Pages)
     session, not charged as an attempt (shown as `repeated (free)`);
   - an attempt is *stuck* if it is an exact repeat, nearly the same proof
     as the previous one (≥ 80% of tokens) failing with the same error
-    kinds, or a proof that leaves a `sorry`/`admit` (the model gave up on
-    a step);
+    kinds, a proof that leaves a `sorry`/`admit` (the model gave up on
+    a step), or one that uses forbidden syntax (e.g. `set_option
+    maxHeartbeats` to get around a timeout);
   - after 2 stuck attempts the conversation restarts with a summary of the
     approaches tried and a different direction (e.g. "they all relied on
     `nlinarith`; ..."), at most twice per session (`restarted` event);

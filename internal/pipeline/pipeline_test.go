@@ -98,6 +98,10 @@ func (f *fakeLean) CheckProof(_ context.Context, base *lean.Snapshot, s lean.Sta
 	f.bases = append(f.bases, base.Code())
 	f.mu.Unlock()
 	a := lean.NewAttempt(s, body)
+	if err := lean.CheckForbidden(a.Body); err != nil {
+		d := lean.Diagnostic{Message: lean.Message{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: err.Error()}, Kind: lean.KindForbidden}
+		return &lean.Outcome{Attempt: a, Verdict: lean.Verdict{Errors: []lean.Diagnostic{d}}}, nil
+	}
 	ok := a.Body == "good"
 	if dep, found := strings.CutPrefix(a.Body, "use_"); found {
 		ok = strings.Contains(base.Code(), "theorem "+dep+" ")
