@@ -66,8 +66,8 @@ func TestDisproveFalseStatement(t *testing.T) {
 }
 
 func TestTrueStatementStopsDisproof(t *testing.T) {
-	// The negation's attempt never returns: once the first stage has ended
-	// the disproof is stopped, and a later stage proves the statement.
+	// The negation's attempt never returns; a later stage proves the
+	// statement, which stops the disproof.
 	var neg atomic.Int32
 	c := &byName{prove: map[string]func(context.Context, llm.Request) (string, error){
 		"stmt_1": func(_ context.Context, r llm.Request) (string, error) {
@@ -87,7 +87,7 @@ func TestTrueStatementStopsDisproof(t *testing.T) {
 		t.Fatalf("stmt = %+v", s)
 	}
 	if n := neg.Load(); n != 1 {
-		t.Errorf("negation requests = %d, want 1 (stopped with the first stage)", n)
+		t.Errorf("negation requests = %d, want 1 (stopped when proved)", n)
 	}
 }
 
@@ -117,6 +117,26 @@ func TestPlausibleHint(t *testing.T) {
 	}
 	if !noted {
 		t.Error("no plausible event")
+	}
+}
+
+func TestDisproofOutlivesQuickFirstStage(t *testing.T) {
+	// The first stage fails at once; the disproof still gets all its
+	// attempts and its third one finds the counterexample.
+	var neg atomic.Int32
+	c := &byName{prove: map[string]func(context.Context, llm.Request) (string, error){
+		"stmt_1": func(context.Context, llm.Request) (string, error) { return "bad", nil },
+		"stmt_1_false": func(context.Context, llm.Request) (string, error) {
+			if neg.Add(1) < 3 {
+				time.Sleep(20 * time.Millisecond)
+				return "nope", nil
+			}
+			return "counter", nil
+		},
+	}}
+	res, _ := runDisprove(t, c, &fakeLean{}, Options{Stages: []Stage{{Name: "test", Sessions: 1, Attempts: 1}}})
+	if s := res.Statements[0]; s.Status != StatusDisproved || neg.Load() != 3 {
+		t.Fatalf("status %s after %d negation attempts", s.Status, neg.Load())
 	}
 }
 

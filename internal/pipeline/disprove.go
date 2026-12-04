@@ -13,7 +13,7 @@ import (
 )
 
 // Disproof. A false statement can never be proved, so the proof search
-// would run until its time limit. Alongside the first stage the pipeline
+// would run until its time limit. Alongside the proof search the pipeline
 // therefore also tries to prove the statement's negation,
 // `theorem <name>_false : ¬ (∀ <binders>, <prop>)`:
 //   - Mathlib's `plausible` first tests the statement on random small values;
@@ -22,7 +22,9 @@ import (
 //   - a few automation tactics try the negation directly;
 //   - then disproofSessions sessions of the first stage's model (one more
 //     with a counterexample hint) ask for an explicit counterexample.
-// It stops when the first stage ends. If it succeeds, the statement is
+// It uses up its own attempts (a fixed, small cost) and stops early only if
+// the statement is proved: tying it to the first stage starved it whenever
+// that stage was quick. If it succeeds, the statement is
 // disproved: the proof search is canceled and the negation's proof is the
 // result, re-checked independently like any proof.
 
@@ -30,7 +32,7 @@ const (
 	negSuffix         = "_false"
 	disproofSessions  = 1
 	disproofAttempts  = 3
-	plausibleTimeout  = 20 * time.Second
+	plausibleTimeout  = 10 * time.Second
 	disproofStageName = "disprove"
 )
 
@@ -45,22 +47,21 @@ Typical shape: ` + "`push_neg`" + ` (or ` + "`intro h`" + ` then specialize h), 
 type disproofRun struct {
 	cancel   context.CancelFunc
 	stopOnce sync.Once
-	stopCh   chan struct{} // closed: end after the current attempts
+	stopCh   chan struct{} // closed: stop before starting the model sessions
 	won      chan struct{} // closed: the negation was proved
 	done     chan struct{}
 	o        *lean.Outcome
 	err      error
 }
 
-func (d *disproofRun) firstStageDone() {
-	if d != nil {
-		d.stopOnce.Do(func() { close(d.stopCh) })
-	}
-}
+// firstStageDone is called when the proof search's first stage ends. The
+// disproof keeps going: it has its own attempt budget.
+func (d *disproofRun) firstStageDone() {}
 
+// stop ends the disproof (the statement was proved, or a fatal error).
 func (d *disproofRun) stop() {
 	if d != nil {
-		d.firstStageDone()
+		d.stopOnce.Do(func() { close(d.stopCh) })
 		d.cancel()
 	}
 }
@@ -118,7 +119,7 @@ func (j *job) disprove(ctx context.Context, stop <-chan struct{}, sr *StatementR
 	}
 	select {
 	case <-stop:
-		return nil, nil // the first stage already ended
+		return nil, nil // stopped
 	default:
 	}
 
@@ -132,7 +133,7 @@ func (j *job) disprove(ctx context.Context, stop <-chan struct{}, sr *StatementR
 		extra += "\nA random test of the original statement found this counterexample:\n" + hint
 	}
 	in := llm.ProveInput{Name: neg.Name, Signature: neg.Signature, Text: "the negation of: " + sr.Text, Context: lemmas, Extra: extra}
-	j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("disproof alongside the first stage: %s, %d session(s) × %d attempt(s)",
+	j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("disproof alongside the proof search: %s, %d session(s) × %d attempt(s)",
 		st.Spec.Model, st.Sessions, st.Attempts)})
 
 	sctx, cancel := context.WithCancel(ctx)
@@ -147,7 +148,7 @@ func (j *job) disprove(ctx context.Context, stop <-chan struct{}, sr *StatementR
 	n := 0
 	o, err := j.runStage(sctx, sr, dtgt, in, st, &n, &failedSet{m: map[string]string{}}, nil)
 	if o == nil && sctx.Err() != nil && ctx.Err() == nil {
-		return nil, nil // stopped with the first stage
+		return nil, nil // stopped: the statement was proved
 	}
 	return o, err
 }

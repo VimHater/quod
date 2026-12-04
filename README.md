@@ -380,13 +380,13 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   information, statements run in order and each sees every earlier one.
 
 - **Disproof.** A false statement can never be proved, so alongside the
-  first stage the pipeline also tries to prove its negation, `theorem
+  proof search the pipeline also tries to prove its negation, `theorem
   stmt_k_false : ¬ (∀ <binders>, <prop>)`: Mathlib's `plausible` tests the
   statement on random small values (a counterexample it finds becomes a hint
   and adds a session), a few tactics (`decide`, `norm_num`, `push_neg;
   norm_num`, ...) try the negation, then one session of the first stage's
-  model (3 attempts) asks for an explicit counterexample. It stops when the
-  first stage ends. If it succeeds the statement is `disproved` (event
+  model (3 attempts) asks for an explicit counterexample. It uses up those
+  attempts unless the statement is proved first. If it succeeds the statement is `disproved` (event
   `disproved`): the proof search stops, `negation` holds the negated
   signature and `proof` its proof, which is re-checked independently and
   included in the Lean file; the explanation says why the statement is false,
