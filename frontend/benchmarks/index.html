@@ -63,6 +63,8 @@
             <tr><th scope="col">Problem set</th><th scope="col">Prover / aux</th><th scope="col">Result</th><th scope="col" class="num">Time</th><th scope="col">Notes</th></tr>
           </thead>
           <tbody>
+            <tr><td>Baseline on fixed Lean statements, tiers 1–5 (25)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">25/25</td><td class="num">32m06s</td><td class="by">proof search only; all but A2 in the fast stage</td></tr>
+            <tr><td>Baseline, geometry tiers g1–g3 (6)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">5/6</td><td class="num">68m</td><td class="by">classic geometry in under 2.5 min each; IMO 2026 P2 failed at the 50-min limit</td></tr>
             <tr><td>Suite tiers 1–4 (20 classic problems)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">20/20</td><td class="num">16m42s</td><td class="by">all in the fast stage</td></tr>
             <tr><td>Suite tier 5 (IMO 2025 Shortlist)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">5/5</td><td class="num">30m26s</td><td class="by">A2 needed the tools stage; after the speed changes A2 took 3m24s, N5 3m40s</td></tr>
             <tr><td>IMO 2026 P1 (2 parts)</td><td class="by">Claude Opus 5.5 / DeepSeek Flash</td><td class="ok">2/2</td><td class="num">4m14s–4m37s</td><td class="by">fastest; $0.54–0.87 at list price</td></tr>
@@ -78,7 +80,7 @@
     <section aria-labelledby="results">
       <div class="section-head">
         <h2 id="results">Results</h2>
-        <span>Problem suite, 25 problems in 5 tiers · GPT-6.2-sol for prover and aux · 2026-12-03 · 25/25 in 47m08s</span>
+        <span>Baseline on fixed Lean statements · GPT-6.2-sol for prover and aux · 2026-12-04 · 30/31</span>
       </div>
       <div class="legend" aria-hidden="true"><span><i style="background: var(--accent)"></i>fast stage or automation</span><span><i style="background: var(--warn)"></i>tools stage</span></div>
       <div class="card table-wrap">
@@ -89,45 +91,60 @@
           <tbody id="problems"></tbody>
         </table>
       </div>
-      <p class="note">Times are wall-clock for the whole job: formalizing, automation, proof search and the final re-check. Bars share one scale (longest: 16m07s).</p>
+      <p class="note">Each problem was given as a fixed Lean statement (<code>bench/problems_in_lean/</code>), so there is no formalizing: times are wall-clock for automation, proof search and the final re-check. Bars share one scale (longest: 7m26s). Tier g4 was added after this run.</p>
     </section>
   </main>
 
   <script>
-    // Suite results from docs/benchmarks.md: [id, problem, proved by, seconds].
+    // Baseline from docs/benchmarks.md: [id, problem, proved by, seconds];
+    // seconds null = not proved, by says why.
     const TIERS = [
       ["Tier 1 · warm-up", [
-        ["t1-01", "Odd sum = n²", "fast, 1st attempt", 33],
-        ["t1-02", "a² + b² ≥ 2ab", "automation", 27],
-        ["t1-03", "7 ∣ 8ⁿ − 1", "fast, 1st attempt", 36],
-        ["t1-04", "Squares mod 4", "fast, 1st attempt", 32],
-        ["t1-05", "n² even ⇒ n even", "fast, 1st attempt", 37]]],
+        ["t1-01", "Odd sum = n²", "fast, 1st attempt", 27],
+        ["t1-02", "a² + b² ≥ 2ab", "automation", 24],
+        ["t1-03", "7 ∣ 8ⁿ − 1", "fast, 1st attempt", 30],
+        ["t1-04", "Squares mod 4", "fast, 1st attempt", 25],
+        ["t1-05", "n² even ⇒ n even", "fast, 1st attempt", 29]]],
       ["Tier 2 · AMC, textbook", [
-        ["t2-01", "(a+b)(b+c)(c+a) ≥ 8abc", "fast, 1st attempt", 42],
-        ["t2-02", "30 ∣ n⁵ − n", "fast, 1st attempt", 42],
-        ["t2-03", "n + 1 ∣ n² + 1", "fast, 1st attempt", 43],
-        ["t2-04", "√(x+3) = x + 1", "fast, 1st attempt", 39],
-        ["t2-05", "Σ 1/k² ≤ 2 − 1/n", "fast, 1st attempt", 55]]],
+        ["t2-01", "(a+b)(b+c)(c+a) ≥ 8abc", "fast, 1st attempt", 34],
+        ["t2-02", "30 ∣ n⁵ − n", "fast, 1st attempt", 34],
+        ["t2-03", "n + 1 ∣ n² + 1", "fast, 1st attempt", 33],
+        ["t2-04", "√(x+3) = x + 1", "fast, 1st attempt", 29],
+        ["t2-05", "Σ 1/k² ≤ 2 − 1/n", "fast, 1st attempt", 48]]],
       ["Tier 3 · easy olympiad", [
-        ["t3-01", "IMO 1959 P1", "fast, 1st attempt", 37],
-        ["t3-02", "IMO 1964 P1(b)", "fast, 1st attempt", 38],
-        ["t3-03", "Nesbitt", "fast, 1st attempt", 50],
-        ["t3-04", "f(x) + 2f(1 − x) = x²", "fast, 1st attempt", 38],
-        ["t3-05", "Three of five integers", "fast, 1st attempt", 66]]],
+        ["t3-01", "IMO 1959 P1", "fast, 1st attempt", 31],
+        ["t3-02", "IMO 1964 P1(b)", "fast, 1st attempt", 31],
+        ["t3-03", "Nesbitt", "fast, 1st attempt", 44],
+        ["t3-04", "f(x) + 2f(1 − x) = x²", "fast, 1st attempt", 29],
+        ["t3-05", "Three of five integers", "fast, 1st attempt", 53]]],
       ["Tier 4 · harder olympiad", [
-        ["t4-01", "IMO 1977 P6", "fast, 1st attempt", 75],
-        ["t4-02", "IMO 1988 P6", "fast, 1st attempt", 77],
-        ["t4-03", "IMO 1995 P2", "fast, 1st attempt", 75],
-        ["t4-04", "ISL 2002 A1", "fast, 1st attempt", 64],
-        ["t4-05", "IMO 2005 P4", "fast, 2nd attempt", 92]]],
+        ["t4-01", "IMO 1977 P6", "fast, 1st attempt", 55],
+        ["t4-02", "IMO 1988 P6", "fast, 1st attempt", 72],
+        ["t4-03", "IMO 1995 P2", "fast, 1st attempt", 71],
+        ["t4-04", "ISL 2002 A1", "fast, 1st attempt", 44],
+        ["t4-05", "IMO 2005 P4", "fast, 2nd attempt", 85]]],
       ["Tier 5 · IMO 2025 Shortlist", [
-        ["t5-01", "A1 quadratic solitaire", "fast", 134],
-        ["t5-02", "A2 sunshine cost", "tools stage, attempt 6.8", 967],
-        ["t5-03", "N1", "fast, 1st attempt", 156],
-        ["t5-04", "N4", "fast, 1st attempt", 180],
-        ["t5-05", "N5", "fast, 3rd attempt", 389]]],
+        ["t5-01", "A1 quadratic solitaire", "fast, 2nd attempt", 109],
+        ["t5-02", "A2 sunshine cost", "tools stage, attempt 7.5", 446],
+        ["t5-03", "N1", "fast, 1st attempt", 138],
+        ["t5-04", "N4", "fast, 1st attempt", 150],
+        ["t5-05", "N5", "fast, 2nd attempt", 234]]],
+      ["Geometry g1–g2 · one step, classic facts", [
+        ["g1-01", "Midline MN = BC/2", "fast, 1st attempt", 49],
+        ["g1-02", "Thales", "fast, 1st attempt", 69],
+        ["g2-01", "Median length", "fast, 1st attempt", 53],
+        ["g2-02", "Orthocenter reflection", "fast, 1st attempt", 148]]],
+      ["Geometry g3 · hard", [
+        ["g3-01", "Nine-point circle", "fast, 1st attempt", 108],
+        ["g3-02", "IMO 2026 P2", "not proved: 50-min limit, 96 attempts", null]]],
+      ["Geometry g4 · IMO geometry (added after this run)", [
+        ["g4-01", "IMO 2008 P1", "not run yet", null],
+        ["g4-02", "IMO 2009 P2", "not run yet", null],
+        ["g4-03", "IMO 2012 P5", "not run yet", null],
+        ["g4-04", "IMO 2013 P4", "not run yet", null],
+        ["g4-05", "IMO 2014 P4", "not run yet", null]]],
     ];
-    const max = Math.max(...TIERS.flatMap(([, ps]) => ps.map((p) => p[3])));
+    const max = Math.max(...TIERS.flatMap(([, ps]) => ps.map((p) => p[3] || 0)));
     const fmt = (s) => (s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s` : `${s}s`);
     const body = document.getElementById("problems");
     const cell = (cls, ...kids) => { const td = document.createElement("td"); if (cls) td.className = cls; td.append(...kids); return td; };
@@ -139,6 +156,11 @@
       for (const [id, name, by, s] of problems) {
         const row = document.createElement("tr");
         const idEl = document.createElement("span"); idEl.className = "id"; idEl.textContent = id;
+        if (s == null) {
+          row.append(cell("", idEl, name), cell(by.startsWith("not proved") ? "bad" : "by", by), cell("by", "—"));
+          body.append(row);
+          continue;
+        }
         const bar = document.createElement("span"); bar.className = "bar";
         const fill = document.createElement("span");
         fill.style.width = Math.max(1, (s / max) * 100).toFixed(1) + "%";

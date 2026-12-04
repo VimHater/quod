@@ -1,0 +1,223 @@
+# HTTP server, web client and deployment
+
+Back to the [README](../README.md).
+
+## HTTP server
+
+```sh
+./bin/server -addr 127.0.0.1:8080        # loads Lean once, then serves jobs
+```
+
+| Endpoint | |
+|---|---|
+| `POST /v1/jobs` | `{"input": "...", "options": {...}}` → 202 + job view |
+| `GET /v1/jobs` | job summaries, newest first |
+| `GET /v1/jobs/{id}` | full job state (`?detail=full` adds Lean feedback) |
+| `GET /v1/jobs/{id}/events` | SSE progress stream; resume with `Last-Event-ID` or `?after=N` |
+| `POST /v1/jobs/{id}/confirm` | `{"stmt": 1, "accept": true}` or `{"stmt": 1, "correction": "..."}` |
+| `POST /v1/jobs/{id}/cancel` | cancel a queued or running job |
+| `GET /v1/status` | your key's usage today (spend, remaining budget, active jobs) and server load |
+| `GET /v1/models` | the default prover and aux models and the others a job may choose (and `vision_model` if this caller may send images) |
+| `POST /v1/transcribe` | `{"images": ["data:image/png;base64,..."]}` (1-4 PNG/JPEG/WebP/GIF, 5 MB each) → `{"text": ...}`: the problem in the images as Markdown with LaTeX, for the client to check and send as a job; 422 `no_problem` if there is none. Needs `-vision-model` (or `VISION_MODEL`), e.g. `9router:cx/gpt-6.2-sol`; charged like a job's LLM calls, and a key with a daily job cap gets 3 readings per job |
+| `GET /healthz`, `GET /readyz` | public; liveness and readiness only (`{"ready": true}`), no stats |
+
+Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `parallel_statements`, `no_split`, `no_explain`,
+`prover_model`, `aux_model`, and for proof outlines `plan` (`after` = when
+the ladder fails, `first`, `off`; empty = server default, `after` unless the
+server runs with `-no-plan`), `plan_attempts` (clamped to 5),
+`step_attempts` (clamped like `attempts`) and `step_model` (one of the
+offered provers, or a list to rotate). `GET /v1/models` also reports
+`default_plan` and the limits.
+
+Clients may pick a job's prover and aux model only from what the operator
+offers: the defaults (`PROVER_MODEL`, `AUX_MODEL`) plus
+`-allowed-provers` / `-allowed-aux` (or `ALLOWED_PROVERS` / `ALLOWED_AUX`),
+comma-separated single models, e.g.
+`-allowed-provers anthropic:claude-opus-5-5,deepseek-v4-pro`. The models of
+a rotating default are offered individually. A job may ask for one offered
+model or a comma-separated list of them to rotate through (prover: one per
+proof session; aux: one per call). Anything else is rejected with 400. Models whose prices are unknown count as $0, so job
+and daily budgets do not limit them; the server warns at startup.
+Job states: `queued → running ⇄ awaiting_confirmation → done | failed | canceled`.
+
+```sh
+ID=$(curl -s localhost:8080/v1/jobs -H 'Content-Type: application/json' \
+  -d '{"input": "For all real x, x^2 >= 0."}' | jq -r .id)
+curl -N localhost:8080/v1/jobs/$ID/events      # live progress
+curl -s localhost:8080/v1/jobs/$ID | jq        # result
+```
+
+Example client (bash + curl + jq) with live progress, confirmations at the
+terminal, reconnect on dropped streams, and Ctrl-C to cancel:
+
+```sh
+scripts/client.sh prove "For all real x, x^2 >= 0."
+scripts/client.sh prove --confirm -v "1) ... 2) ..."
+scripts/client.sh models                                  # models you may choose
+scripts/client.sh prove --prover anthropic:claude-opus-5-5 --aux deepseek-v4-pro "..."
+scripts/client.sh prove --prover claude-cli:opus,deepseek-v4-pro "..."   # rotate two provers
+scripts/client.sh prove --plan first --step-model deepseek-v4-flash "..."  # outline first, cheap steps
+scripts/client.sh list | watch ID | result ID | status ID | cancel ID
+scripts/client.sh -r prove "..." | jq -c 'select(.type=="attempt")'   # --raw: server JSON as-is
+```
+
+With `-r`/`--raw`, each command prints the server's JSON unchanged.
+`prove` and `watch` print one JSON object per line: the submitted job,
+every event, then the final job. Error bodies go to stderr, with exit
+status 1.
+
+Pick the server with `-s URL` before the command (for example
+`scripts/client.sh -s http://127.0.0.1:18080 list`) or with `PROVER_URL`
+(default `http://127.0.0.1:8080`). The access key is read from `QUOD_KEY`,
+`-k FILE`, or `~/.config/quod/key`.
+
+- **Limits:** `-max-running`, `-max-queued` (429 when full), `-job-budget`,
+  `-max-job-budget`, `-daily-budget`, `-job-timeout`, `-stmt-timeout`. Input is capped at 8 KB
+  and 10 statements. Per client:
+
+  | limit | default | flag |
+  |---|---|---|
+  | requests without a valid key, per client IP | 20/min, burst 10; once exhausted, keys are not checked | `-rate-unauth` |
+  | requests per key | 120/min, burst 30 | `-rate-key` |
+  | queued + running jobs per key | 2 | `-max-jobs-per-key` |
+  | open event streams per key | 8 | `-max-streams-per-key` |
+
+  A limited request gets 429 with `Retry-After`.
+- **Behind a reverse proxy** (e.g. Cloudflare Tunnel), set
+  `-trusted-proxies 127.0.0.1,::1`. The client IP is then taken from
+  `CF-Connecting-IP` or `X-Forwarded-For`, but only when the direct peer is a
+  trusted proxy; otherwise those headers are ignored so clients cannot spoof
+  them. Each request is logged with a request id (also returned as
+  `X-Request-ID`), client IP and key name, never the key itself.
+  Server-wide stats are logged once a minute.
+- **Auth off only locally:** `-auth none` refuses to start on anything but a
+  loopback address.
+- **Access keys** (`-auth keys`, the default): every `/v1` request needs
+  `Authorization: Bearer qk_...`, a key issued by the server's admin.
+  - Clients never handle the DeepSeek key; the service pays for LLM calls.
+  - Each key sees and controls only its own jobs; other jobs look like 404.
+  - A key can have its own daily budget, a daily job cap (429
+    `daily_job_limit`) and a model allowlist: name patterns such as
+    `gpt,deepseek`. A restricted key's `/v1/models` lists only its models,
+    a job without models gets the server defaults narrowed to them, and a
+    job naming another model gets 403 `model_not_allowed`. Spending and job
+    counts are kept in memory, so a restart resets them.
+  - A key can be locked to browser origins (`--origins
+    https://user.github.io`): requests whose `Origin` header does not match
+    get 403 `origin_not_allowed`, so other sites cannot use it from their
+    visitors' browsers. Scripts outside a browser can send any `Origin`, so
+    this is a speed bump, not a secret.
+  - **Sessions for a public page** (`-session-key web`, with the Cloudflare
+    Turnstile secret key in `QUOD_TURNSTILE_SECRET`): `POST /v1/session
+    {"turnstile_token": ...}` checks the token with Cloudflare and returns
+    `{"token": "qs_...", "expires_at": ...}`, valid for `-session-ttl`
+    (1 h). A session acts as the key named by `-session-key`: its limits,
+    origins and jobs, looked up on every request, so revoking that key ends
+    its sessions at once. The key's own secret is never handed out. The
+    check must be solved on a page of one of the key's origins. Sessions
+    live in memory (a restart ends them; the page asks again) and each try
+    counts against the client IP's unauthenticated rate limit.
+  - Keys live in a SQLite database (`-db`, default `quod.db`, mode 0600) as
+    SHA-256 hashes only. Every request is checked against the database, so
+    a created or revoked key takes effect on the next request, without a
+    restart. `quod-admin` and the server can use the database at the same
+    time.
+  - `-auth none` disables authentication, for local development only.
+  - Login (OAuth) can be added later as another authenticator; jobs and
+    budgets only see the caller's identity.
+
+  ```sh
+  go build -o bin/quod-admin ./cmd/quod-admin
+  bin/quod-admin keys create --name alice --daily-budget 2   # prints the key once
+  bin/quod-admin keys create --name web --models gpt,deepseek --daily-budget 10 --daily-jobs 30 \
+    --origins https://user.github.io > /dev/null   # sessions only: nobody needs the secret
+  bin/quod-admin keys list
+  bin/quod-admin keys revoke alice
+  bin/quod-admin db backup quod-backup.db    # consistent copy while the server runs (mode 0600)
+  ```
+- **Storage:** jobs live in memory, are kept for 24 h, and are lost on restart.
+- **Shutdown:** on Ctrl-C or SIGTERM the server stops accepting jobs, waits
+  `-grace` for running ones, cancels the rest, then exits.
+
+## Web client
+
+`frontend/` is the GitHub Pages site, published at
+https://vimhater.github.io/quod/, one directory per page (plain HTML/CSS/JS,
+no build, shared look in `frontend/site.css`); the site root redirects to
+the prover.
+
+- `frontend/prover/`: the prover as a chat, with no connection settings and
+  no key. `frontend/prover/config.js` holds the server and the public
+  Turnstile site key; the page passes the (usually invisible) bot check and
+  gets an hour-long session acting as the server's `web` key (GPT and
+  DeepSeek only, $10 and 30 jobs per day, this origin only). Visitors share
+  that key's limits and jobs, so the sidebar lists only the jobs started from
+  this browser. Jobs are listed on the left;
+  each job is a message and a reply with one card per statement (live status,
+  Lean statement, meaning, proof, explanation, kernel check), the event log on
+  demand, confirmation in place, and the Lean file to download. Messages,
+  back-translations and explanations render as Markdown with LaTeX
+  (marked + DOMPurify + KaTeX; the explain and back-translation prompts ask
+  for that format). The chat history is kept in the browser (localStorage,
+  up to 100 jobs): finished jobs reopen from there after the server has
+  forgotten them. Each entry is named by a short title the splitter gives
+  the input (`title` on the job), and can be deleted with its trash icon. A picture of the problem can be attached, pasted or
+  dropped on the input box (when the server has a vision model): it is
+  scaled down, read on the server into text, and put in the box to check
+  and edit before proving. Images are not kept.
+- `frontend/benchmarks/`: the summary and suite results from
+  `docs/benchmarks.md` (static; update both together).
+- `frontend/testing/`: a temporary testing page that does what `client.sh`
+  does, with every model and option: tick the prover and aux models (one
+  pins it, several rotate, none = server default), and set confirm, split,
+  explanations, attempts, parallel, budget, Lean feedback (`-v`) and raw
+  output (`--raw`).
+
+The testing page asks for the server URL and your own access key (kept for
+the tab only, unless you choose to remember it on the device).
+
+- **Publish:** `.github/workflows/pages.yml` deploys `frontend/` to GitHub Pages
+  on every push that touches it. One-time setup: repository Settings → Pages
+  → Source: GitHub Actions.
+- **Allow the page's origin on the server**, or the browser blocks its
+  requests: `-cors-origins https://<user>.github.io` (exact origins,
+  comma-separated). Pre-flight requests are answered before auth and rate
+  limits, and cookies are never allowed. The key travels only in the
+  `Authorization` header.
+- **Try it locally:** `python3 -m http.server 8000 -d frontend` (prover at `/prover/`, testing page at
+  `/testing/`) and run the server
+  with `-cors-origins http://localhost:8000`.
+
+## Running as a service
+
+`deploy/quod-server.service` is a systemd **user** unit. It assumes the
+checkout is at `~/quod-server` and starts at boot (lingering), restarting
+on failure:
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp deploy/quod-server.service ~/.config/systemd/user/
+echo 'QUOD_ADDR=100.x.y.z:8080' > ~/.config/quod-server.env   # optional; default 127.0.0.1:8080
+loginctl enable-linger "$USER"
+systemctl --user daemon-reload
+systemctl --user enable --now quod-server
+```
+
+```sh
+systemctl --user start|stop|restart|status quod-server
+journalctl --user -u quod-server -f          # logs
+systemctl --user disable --now quod-server   # stop and don't start at boot
+```
+
+Update: `git pull && scripts/bootstrap.sh && go build -o bin/server ./cmd/server && systemctl --user restart quod-server`.
+
+
+```sh
+go test ./internal/...                                          # unit tests (no Lean, no API)
+LEAN_INTEGRATION=1 go test -v ./internal/lean/                  # real Lean: REPL, sandbox escapes, verifier vs. cheats (~8 min)
+LEAN_INTEGRATION=1 LEAN_SANDBOX_MEMTEST=1 go test -v -run TestSandbox ./internal/lean/   # + memory bomb (needs >10 GB free)
+DEEPSEEK_LIVE=1 go test -v -run TestLive ./internal/llm/        # real API (< $0.01)
+ANTHROPIC_LIVE=1 go test -v -run TestAnthropicLive ./internal/llm/   # Claude API (needs ANTHROPIC_API_KEY)
+CLAUDE_LIVE=1 go test -v -run TestClaudeCLILive ./internal/llm/      # claude CLI subscription
+OPENAI_LIVE=1 go test -v -run TestOpenAILive ./internal/llm/         # OpenAI API: efforts, JSON, tool call (OPENAI_LIVE_MODEL, default gpt-5.4-nano)
+```

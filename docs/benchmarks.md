@@ -7,7 +7,7 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 
 - **Prover** is the model that searches for proofs; **aux** is the model
   that splits the input, formalizes it in Lean, back-translates and explains
-  (`PROVER_MODEL` / `AUX_MODEL`, see the README).
+  (`PROVER_MODEL` / `AUX_MODEL`, see [models](models.md)).
 - **Solved** means the proof passed the independent re-check (kernel
   re-check + axiom audit: only `propext`, `Classical.choice`, `Quot.sound`).
 - **Cost** is what the harness counted. DeepSeek models are billed per call.
@@ -311,7 +311,7 @@ same theorem. This is the main caveat of these runs.
   `check_proof`; up to 14 calls per attempt) through native tool calls.
   Run 1 never reached a tools stage; in that setup Claude's tools would
   have been described in the prompt rather than passed natively (see
-  README).
+  [models](models.md)).
 - **Effort.** `effort none` maps to `low` on Claude (thinking cannot be
   turned off), so Claude Opus 5.5's "fast" attempts still thought 4-9k
   tokens; for GPT the effort field is omitted for `none`, so it used its
