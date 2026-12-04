@@ -120,7 +120,8 @@ Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/bench
 | `POST /v1/jobs/{id}/confirm` | `{"stmt": 1, "accept": true}` or `{"stmt": 1, "correction": "..."}` |
 | `POST /v1/jobs/{id}/cancel` | cancel a queued or running job |
 | `GET /v1/status` | your key's usage today (spend, remaining budget, active jobs) and server load |
-| `GET /v1/models` | the default prover and aux models and the others a job may choose |
+| `GET /v1/models` | the default prover and aux models and the others a job may choose (and `vision_model` if this caller may send images) |
+| `POST /v1/transcribe` | `{"images": ["data:image/png;base64,..."]}` (1-4 PNG/JPEG/WebP/GIF, 5 MB each) → `{"text": ...}`: the problem in the images as Markdown with LaTeX, for the client to check and send as a job; 422 `no_problem` if there is none. Needs `-vision-model` (or `VISION_MODEL`), e.g. `9router:cx/gpt-6.2-sol`; charged like a job's LLM calls, and a key with a daily job cap gets 3 readings per job |
 | `GET /healthz`, `GET /readyz` | public; liveness and readiness only (`{"ready": true}`), no stats |
 
 Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `parallel_statements`, `no_split`, `no_explain`,
@@ -262,7 +263,10 @@ the prover.
   (marked + DOMPurify + KaTeX; the explain and back-translation prompts ask
   for that format). The chat history is kept in the browser (localStorage,
   up to 100 jobs): finished jobs reopen from there after the server has
-  forgotten them.
+  forgotten them. A picture of the problem can be attached, pasted or
+  dropped on the input box (when the server has a vision model): it is
+  scaled down, read on the server into text, and put in the box to check
+  and edit before proving. Images are not kept.
 - `frontend/benchmarks/`: the summary and suite results from
   `docs/benchmarks.md` (static; update both together).
 - `frontend/testing/`: a temporary testing page that does what `client.sh`

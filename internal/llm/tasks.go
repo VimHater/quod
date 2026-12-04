@@ -38,6 +38,29 @@ func DefaultModels() Models {
 	}
 }
 
+// ErrNoProblem means a transcribed image held no mathematical statement.
+var ErrNoProblem = errors.New("llm: no mathematical statement in the image")
+
+// Transcribe turns images of a problem into Markdown text with LaTeX math,
+// using spec (a vision model). It returns ErrNoProblem (wrapped with the
+// model's reason) when the images hold no statement.
+func (a *Agent) Transcribe(ctx context.Context, spec ModelSpec, images []string) (string, error) {
+	msg := User("Transcribe the mathematical statement(s) in the image(s).")
+	msg.Images = images
+	resp, err := a.call(ctx, spec, false, System(transcribeSystem), msg)
+	if err != nil {
+		return "", err
+	}
+	text := strings.TrimSpace(resp.Content)
+	if reason, ok := strings.CutPrefix(text, "NO_PROBLEM:"); ok {
+		return "", fmt.Errorf("%w: %s", ErrNoProblem, strings.TrimSpace(reason))
+	}
+	if text == "" {
+		return "", errors.New("llm: empty transcription")
+	}
+	return text, nil
+}
+
 // ErrBudget is returned when the spending limit has been reached.
 var ErrBudget = errors.New("llm: budget exhausted")
 

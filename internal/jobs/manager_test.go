@@ -144,3 +144,37 @@ func TestDailyJobs(t *testing.T) {
 		t.Errorf("another key is not capped: %v", err)
 	}
 }
+
+func TestTranscribe(t *testing.T) {
+	const img = "data:image/png;base64,iVBORw0KGgo="
+	m := NewManager(Deps{Chatter: failingChat{}, Checkers: noLean, Models: llm.DefaultModels()},
+		Config{VisionModel: "9router:cx/gpt-6.2-sol"})
+	web := &auth.Principal{ID: "key:web", Name: "web", AllowedModels: []string{"gpt"}, DailyJobs: 1}
+	if c := m.ModelsFor(web); c.VisionModel != "9router:cx/gpt-6.2-sol" {
+		t.Errorf("vision model = %q", c.VisionModel)
+	}
+	for i := range readsPerJob {
+		if text, err := m.Transcribe(context.Background(), []string{img}, web); err != nil || text != "not json" {
+			t.Fatalf("read %d: %q %v", i+1, text, err)
+		}
+	}
+	if _, err := m.Transcribe(context.Background(), []string{img}, web); !errors.Is(err, ErrDailyJobs) {
+		t.Errorf("over the cap: %v", err)
+	}
+	me := &auth.Principal{ID: "key:me", Name: "me"}
+	for _, imgs := range [][]string{nil, {"https://x/y.png"}, {"data:image/svg+xml;base64,AAAA"}, {img, img, img, img, img}} {
+		if _, err := m.Transcribe(context.Background(), imgs, me); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%d images %.30v: %v", len(imgs), imgs, err)
+		}
+	}
+	if _, err := m.Transcribe(context.Background(), []string{img}, &auth.Principal{ID: "key:ds", AllowedModels: []string{"deepseek"}}); !errors.Is(err, ErrModelNotAllowed) {
+		t.Errorf("vision model not allowed: %v", err)
+	}
+	if c := m.ModelsFor(&auth.Principal{ID: "key:ds", AllowedModels: []string{"deepseek"}}); c.VisionModel != "" {
+		t.Errorf("deepseek-only key sees vision model %q", c.VisionModel)
+	}
+	off := NewManager(Deps{Chatter: failingChat{}, Checkers: noLean, Models: llm.DefaultModels()}, Config{})
+	if _, err := off.Transcribe(context.Background(), []string{img}, me); !errors.Is(err, ErrNoVision) {
+		t.Errorf("no vision model: %v", err)
+	}
+}

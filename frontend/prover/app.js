@@ -847,6 +847,7 @@ async function refreshModels() {
 }
 
 function fillModelSelects() {
+  $("#attach").hidden = !models?.vision_model;
   fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");
   fillSelect($("#aux-model"), models?.aux || [], models?.default_aux || "", "chatAux");
 }
@@ -892,6 +893,57 @@ form.addEventListener("submit", (e) => {
 $("#close-settings").addEventListener("click", () => $("#settings").close());
 $("#open-settings").addEventListener("click", openSettings);
 
+// ------------------------------------------------------------------ images
+
+// An image of the problem is read on the server into text (Markdown with
+// LaTeX), which goes into the input box for the user to check and edit
+// before proving: the job itself stays text. Images are scaled down first
+// and never stored.
+const MAX_SIDE = 2000;
+
+async function imageDataURL(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#fff"; // transparent screenshots read better on white
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
+
+let reading = false;
+async function readImages(files) {
+  files = [...files].filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type)).slice(0, 4);
+  const st = $("#read-status");
+  if (!files.length) return;
+  if (!models?.vision_model) { st.hidden = false; st.className = "read-status bad"; st.textContent = "This server does not read images."; return; }
+  if (reading) return;
+  reading = true;
+  $("#attach").disabled = true;
+  st.hidden = false;
+  st.className = "read-status";
+  st.textContent = `Reading ${files.length > 1 ? files.length + " images" : "the image"}…`;
+  try {
+    const images = await Promise.all(files.map(imageDataURL));
+    const { text } = await api("POST", "/v1/transcribe", { images });
+    const box = $("#input");
+    box.value = box.value.trim() ? box.value.trimEnd() + "\n\n" + text : text;
+    autosize();
+    box.focus();
+    st.textContent = "Read from the image: check the text, then press Prove.";
+  } catch (e) {
+    st.className = "read-status bad";
+    st.textContent = e.code === "no_problem" ? "No mathematical statement found in the image." : e.message;
+  } finally {
+    reading = false;
+    $("#attach").disabled = false;
+  }
+}
+
 // ------------------------------------------------------------------ wiring
 
 function autosize() {
@@ -901,6 +953,22 @@ function autosize() {
 }
 
 $("#composer").addEventListener("submit", submit);
+$("#attach").addEventListener("click", () => $("#image-input").click());
+$("#image-input").addEventListener("change", (e) => { readImages(e.target.files); e.target.value = ""; });
+$("#input").addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.some((f) => f.type.startsWith("image/"))) { e.preventDefault(); readImages(files); }
+});
+const composerBox = document.querySelector(".composer-box");
+composerBox.addEventListener("dragover", (e) => {
+  if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) { e.preventDefault(); composerBox.classList.add("dragging"); }
+});
+composerBox.addEventListener("dragleave", () => composerBox.classList.remove("dragging"));
+composerBox.addEventListener("drop", (e) => {
+  composerBox.classList.remove("dragging");
+  if (e.dataTransfer.files.length) { e.preventDefault(); readImages(e.dataTransfer.files); }
+});
+$("#input").addEventListener("input", () => { if (!reading) $("#read-status").hidden = true; });
 $("#input").addEventListener("input", autosize);
 $("#input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }

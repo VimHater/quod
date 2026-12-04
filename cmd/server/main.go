@@ -55,6 +55,7 @@ func main() {
 		allowCLI    = flag.Bool("allow-claude-cli", false, "allow claude-cli: models (the logged-in Claude Code subscription of the account running the server); personal use only: never on a server other people have keys for")
 		claudeBin   = flag.String("claude-bin", "claude", "Claude Code CLI for claude-cli: models")
 		allowProver = flag.String("allowed-provers", "", "extra prover models clients may choose per job, comma-separated (default: ALLOWED_PROVERS; the default prover is always allowed)")
+		visionModel = flag.String("vision-model", "", "model that reads images of problems (POST /v1/transcribe), e.g. 9router:cx/gpt-6.2-sol (default: VISION_MODEL; empty = off)")
 		allowAux    = flag.String("allowed-aux", "", "extra aux models clients may choose per job, comma-separated (default: ALLOWED_AUX; the default aux model is always allowed)")
 		effort      = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
 		stagesArg   = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
@@ -279,6 +280,7 @@ func main() {
 		Stages:            stages,
 		AllowedProvers:    allowedProvers,
 		AllowedAux:        allowedAux,
+		VisionModel:       firstNonEmpty(*visionModel, os.Getenv("VISION_MODEL")),
 		NoAutomation:      *noAuto,
 	})
 	srv.SetManager(mgr)

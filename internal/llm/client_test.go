@@ -325,3 +325,19 @@ func TestOutOfQuotaNotRetried(t *testing.T) {
 		t.Fatalf("err = %v after %d calls; want one call", err, calls.Load())
 	}
 }
+
+func TestMessageWithImages(t *testing.T) {
+	m := User("read this")
+	m.Images = []string{"data:image/png;base64,AAAA"}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"role":"user","content":[{"type":"text","text":"read this"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]}`
+	if string(b) != want {
+		t.Errorf("got  %s\nwant %s", b, want)
+	}
+	if b, _ := json.Marshal(User("plain")); string(b) != `{"role":"user","content":"plain"}` {
+		t.Errorf("plain message: %s", b)
+	}
+}

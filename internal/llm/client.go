@@ -52,6 +52,33 @@ type Message struct {
 	// Response.Native), replayed as is by providers that understand it, e.g.
 	// to keep Claude's thinking blocks across tool calls.
 	Native any `json:"-"`
+	// Images are data URLs (data:image/png;base64,...) sent with a user
+	// message, for vision models on OpenAI-compatible providers.
+	Images []string `json:"-"`
+}
+
+// MarshalJSON sends a message with images as OpenAI content parts.
+func (m Message) MarshalJSON() ([]byte, error) {
+	type plain Message
+	if len(m.Images) == 0 {
+		return json.Marshal(plain(m))
+	}
+	type imageURL struct {
+		URL string `json:"url"`
+	}
+	type part struct {
+		Type     string    `json:"type"`
+		Text     string    `json:"text,omitempty"`
+		ImageURL *imageURL `json:"image_url,omitempty"`
+	}
+	parts := []part{{Type: "text", Text: m.Content}}
+	for _, u := range m.Images {
+		parts = append(parts, part{Type: "image_url", ImageURL: &imageURL{URL: u}})
+	}
+	return json.Marshal(struct {
+		Role    string `json:"role"`
+		Content []part `json:"content"`
+	}{m.Role, parts})
 }
 
 // Tool describes a function the model may call (OpenAI-compatible).

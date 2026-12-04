@@ -55,6 +55,11 @@ func (f *fakeLLM) Chat(ctx context.Context, r llm.Request) (*llm.Response, error
 		return &llm.Response{Content: "```lean\ntheorem " + name + " : 1 = 1 := by sorry\n```"}, nil
 	case strings.Contains(sys, "say in plain mathematical English"):
 		return &llm.Response{Content: "one equals one"}, nil
+	case strings.Contains(sys, "transcribe the statements"):
+		if strings.Contains(r.Messages[1].Images[0], "Q0FU") { // "CAT"
+			return &llm.Response{Content: "NO_PROBLEM: a cat"}, nil
+		}
+		return &llm.Response{Content: "Prove \\(1 = 1\\)."}, nil
 	case strings.Contains(sys, "proof OUTLINE"):
 		f.mu.Lock()
 		f.outlines++
@@ -931,5 +936,43 @@ func TestSessionsEndpoint(t *testing.T) {
 	srv.Challenge = fakeChallenge{host: "evil.example"}
 	if code := call("POST", "/v1/session", "https://me.github.io", "", `{"turnstile_token":"ok"}`, &e); code != 403 || e.Error.Code != "challenge_failed" {
 		t.Errorf("other host: %d %+v", code, e)
+	}
+}
+
+func TestTranscribeEndpoint(t *testing.T) {
+	for _, vision := range []string{"", "9router:cx/gpt-6.2-sol"} {
+		mgr := jobs.NewManager(jobs.Deps{Chatter: &fakeLLM{}, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: llm.DefaultModels()},
+			jobs.Config{VisionModel: vision})
+		srv := &Server{Log: discardLogger()}
+		srv.SetManager(mgr)
+		ts := httptest.NewServer(srv.Handler())
+		post := func(body string, out any) int {
+			resp, err := http.Post(ts.URL+"/v1/transcribe", "application/json", strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			json.NewDecoder(resp.Body).Decode(out)
+			return resp.StatusCode
+		}
+		var e errorBody
+		if vision == "" {
+			if code := post(`{"images":["data:image/png;base64,AAAA"]}`, &e); code != 404 || e.Error.Code != "no_vision" {
+				t.Errorf("no vision: %d %+v", code, e)
+			}
+		} else {
+			var out struct{ Text string }
+			if code := post(`{"images":["data:image/png;base64,AAAA"]}`, &out); code != 200 || out.Text != `Prove \(1 = 1\).` {
+				t.Errorf("transcribe: %d %+v", code, out)
+			}
+			if code := post(`{"images":["data:image/png;base64,Q0FU"]}`, &e); code != 422 || e.Error.Code != "no_problem" || e.Error.Message != "a cat" {
+				t.Errorf("no problem: %d %+v", code, e)
+			}
+			if code := post(`{"images":["https://example.com/x.png"]}`, &e); code != 400 {
+				t.Errorf("bad image: %d %+v", code, e)
+			}
+		}
+		ts.Close()
+		mgr.Shutdown(context.Background())
 	}
 }

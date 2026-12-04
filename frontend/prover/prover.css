@@ -108,7 +108,7 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-2); }
 .pick select {
   font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--card); color: var(--fg); max-width: 210px;
+  background: var(--card); color: var(--fg); max-width: 180px;
 }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-2); }
 .send { border-radius: 999px; padding: 8px 18px; }
@@ -174,3 +174,9 @@ fieldset input[type="number"], fieldset select {
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .clear-history { align-self: flex-start; margin: 4px; }
 .user-msg.md { white-space: normal; }
+
+/* images */
+.attach { padding: 5px 8px; border-radius: 999px; }
+.read-status { margin: 0; font-size: 13px; color: var(--muted); }
+.read-status.bad { color: var(--bad); }
+.composer-box.dragging { border-color: var(--accent); border-style: dashed; }

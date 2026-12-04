@@ -88,6 +88,12 @@ Rules:
 ` + replyFormat + `
 When you get feedback about steps that could not be proved, keep the proved steps word for word, and split, weaken, correct or replace the others.`
 
+const transcribeSystem = `You read photos or screenshots of mathematics and transcribe the statements to be proved.
+Write exactly what the image says, in the same language: do not solve, simplify, correct, complete or add anything. Keep the numbering of parts ((a), (b), 1., 2., ...) and every condition.
+Format: Markdown, with all mathematics in LaTeX: inline as \( ... \), displayed as \[ ... \]. No commentary before or after.
+If a symbol or word is unreadable, write [unreadable] in its place.
+If the image contains no mathematical statement, reply with the single line NO_PROBLEM: <one-sentence reason>.`
+
 const explainSystem = `You explain a formally verified proof to a reader who knows mathematics but not Lean.
 Give the key idea and main steps in plain mathematical language, concisely (a short paragraph or a few bullet points).
 Do not mention Lean syntax or tactic names unless it helps understanding.

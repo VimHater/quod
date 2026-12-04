@@ -6,6 +6,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -68,6 +69,8 @@ type Config struct {
 	// (Options.ProverModel / AuxModel) besides the defaults in Deps.Models.
 	AllowedProvers []string
 	AllowedAux     []string
+	// VisionModel reads images of problems (Transcribe); "" turns it off.
+	VisionModel string
 }
 
 // ModelChoices is what clients may pick. Defaults may be rotation lists
@@ -84,6 +87,8 @@ type ModelChoices struct {
 	DefaultPlan     string `json:"default_plan"`
 	MaxPlanAttempts int    `json:"max_plan_attempts"`
 	MaxAttempts     int    `json:"max_attempts"`
+	// VisionModel is set when this caller may transcribe images.
+	VisionModel string `json:"vision_model,omitempty"`
 }
 
 // ModelsFor returns the models p may choose: Models narrowed to p's
@@ -113,6 +118,9 @@ func (m *Manager) ModelsFor(p *auth.Principal) ModelChoices {
 		return ""
 	}
 	c.Provers, c.Aux = keep(c.Provers), keep(c.Aux)
+	if !p.ModelAllowed(c.VisionModel) {
+		c.VisionModel = ""
+	}
 	c.DefaultProver, c.DefaultAux = narrow(c.DefaultProver, c.Provers), narrow(c.DefaultAux, c.Aux)
 	return c
 }
@@ -126,7 +134,8 @@ func (m *Manager) Models() ModelChoices {
 	}
 	return ModelChoices{DefaultProver: dp, DefaultAux: da,
 		Provers: offered(dp, m.cfg.AllowedProvers), Aux: offered(da, m.cfg.AllowedAux),
-		DefaultPlan: plan, MaxPlanAttempts: m.cfg.MaxPlanAttempts, MaxAttempts: m.cfg.MaxAttempts}
+		DefaultPlan: plan, MaxPlanAttempts: m.cfg.MaxPlanAttempts, MaxAttempts: m.cfg.MaxAttempts,
+		VisionModel: m.cfg.VisionModel}
 }
 
 func offered(def string, allowed []string) []string {
@@ -211,6 +220,8 @@ type Manager struct {
 	ownerActive map[string]int
 	// ownerJobs counts today's submitted jobs per principal ID.
 	ownerJobs map[string]int
+	// ownerReads counts today's image transcriptions per principal ID.
+	ownerReads map[string]int
 }
 
 // NewManager starts a manager (and its janitor goroutine).
@@ -227,6 +238,7 @@ func NewManager(deps Deps, cfg Config) *Manager {
 		ownerSpent:  map[string]float64{},
 		ownerActive: map[string]int{},
 		ownerJobs:   map[string]int{},
+		ownerReads:  map[string]int{},
 	}
 	go m.janitor()
 	return m
@@ -474,6 +486,83 @@ func (m *Manager) Cancel(id string) error {
 	return nil
 }
 
+// Image transcription limits.
+const (
+	MaxImages     = 4
+	MaxImageBytes = 5 << 20 // decoded, per image
+	// A key with a daily job cap may transcribe this many images per job.
+	readsPerJob = 3
+)
+
+var reImageURL = regexp.MustCompile(`^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$`)
+
+// ErrNoVision means the server reads no images.
+var ErrNoVision = errors.New("this server does not read images")
+
+// Transcribe reads images of a problem into text for owner (Markdown with
+// LaTeX), for the client to review before submitting it as a job. It is
+// charged like a job's LLM calls and, for keys with a daily job cap, limited
+// to readsPerJob times that cap per day.
+func (m *Manager) Transcribe(ctx context.Context, images []string, owner *auth.Principal) (string, error) {
+	if owner == nil {
+		owner = auth.Anonymous
+	}
+	model := m.cfg.VisionModel
+	switch {
+	case model == "":
+		return "", ErrNoVision
+	case !owner.ModelAllowed(model):
+		return "", fmt.Errorf("%w: %q reads images on this server", ErrModelNotAllowed, model)
+	case len(images) == 0 || len(images) > MaxImages:
+		return "", fmt.Errorf("%w: send 1 to %d images", ErrInvalid, MaxImages)
+	}
+	for i, u := range images {
+		if !reImageURL.MatchString(u) {
+			return "", fmt.Errorf("%w: image %d must be a base64 data URL of a PNG, JPEG, WebP or GIF", ErrInvalid, i+1)
+		}
+		if b := (len(u) - strings.IndexByte(u, ',') - 1) / 4 * 3; b > MaxImageBytes {
+			return "", fmt.Errorf("%w: image %d is %d bytes, limit is %d", ErrInvalid, i+1, b, MaxImageBytes)
+		}
+	}
+
+	m.mu.Lock()
+	m.rollDayLocked()
+	if owner.DailyJobs > 0 && m.ownerReads[owner.ID] >= readsPerJob*owner.DailyJobs {
+		m.mu.Unlock()
+		return "", fmt.Errorf("%w (%d image readings per UTC day)", ErrDailyJobs, readsPerJob*owner.DailyJobs)
+	}
+	budget := m.cfg.DefaultBudgetUSD
+	if m.cfg.DailyBudgetUSD > 0 {
+		left := m.cfg.DailyBudgetUSD - m.daySpent
+		if left <= 0 {
+			m.mu.Unlock()
+			return "", ErrDailyBudget
+		}
+		budget = min(budget, left)
+	}
+	if owner.DailyBudgetUSD > 0 {
+		left := owner.DailyBudgetUSD - m.ownerSpent[owner.ID]
+		if left <= 0 {
+			m.mu.Unlock()
+			return "", fmt.Errorf("%w for %s", ErrDailyBudget, owner.Name)
+		}
+		budget = min(budget, left)
+	}
+	m.ownerReads[owner.ID]++
+	m.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	agent := llm.NewAgent(m.deps.Chatter, llm.Options{BudgetUSD: budget})
+	text, err := agent.Transcribe(ctx, llm.ModelSpec{Model: model, Effort: llm.EffortNone, MaxTokens: 4096}, images)
+	usd, _ := agent.Spent()
+	m.mu.Lock()
+	m.daySpent += usd
+	m.ownerSpent[owner.ID] += usd
+	m.mu.Unlock()
+	return text, err
+}
+
 // Usage is one principal's consumption, for GET /v1/status.
 type Usage struct {
 	SpentTodayUSD  float64  `json:"spent_today_usd"`
@@ -542,7 +631,7 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 
 func (m *Manager) rollDayLocked() {
 	if d := time.Now().UTC().Format("2006-01-02"); d != m.day {
-		m.day, m.daySpent, m.ownerSpent, m.ownerJobs = d, 0, map[string]float64{}, map[string]int{}
+		m.day, m.daySpent, m.ownerSpent, m.ownerJobs, m.ownerReads = d, 0, map[string]float64{}, map[string]int{}, map[string]int{}
 	}
 }
 

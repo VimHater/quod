@@ -156,3 +156,19 @@ func TestBudget(t *testing.T) {
 		t.Errorf("spent %g in %d calls", usd, calls)
 	}
 }
+
+func TestTranscribe(t *testing.T) {
+	f := &fakeChat{replies: []string{"Prove that \\(x^2 \\ge 0\\).", "NO_PROBLEM: a photo of a cat"}}
+	a := NewAgent(f, Options{})
+	spec := ModelSpec{Model: "9router:cx/gpt-6.2-sol"}
+	got, err := a.Transcribe(context.Background(), spec, []string{"data:image/png;base64,AAAA"})
+	if err != nil || got != "Prove that \\(x^2 \\ge 0\\)." {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if len(f.reqs[0].Messages[1].Images) != 1 || f.reqs[0].Model != spec.Model {
+		t.Errorf("request = %+v", f.reqs[0])
+	}
+	if _, err := a.Transcribe(context.Background(), spec, []string{"data:image/png;base64,AAAA"}); !errors.Is(err, ErrNoProblem) || !strings.Contains(err.Error(), "cat") {
+		t.Errorf("no problem: %v", err)
+	}
+}

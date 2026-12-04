@@ -29,6 +29,7 @@ import (
 
 	"mathprover/internal/auth"
 	"mathprover/internal/jobs"
+	"mathprover/internal/llm"
 	"mathprover/internal/pipeline"
 )
 
@@ -78,6 +79,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("POST /v1/session", s.session)
 	mux.HandleFunc("GET /v1/status", s.withManager(s.status))
+	mux.HandleFunc("POST /v1/transcribe", s.withManager(s.transcribe))
 	mux.HandleFunc("GET /v1/models", s.withManager(s.models))
 	mux.HandleFunc("POST /v1/jobs", s.withManager(s.createJob))
 	mux.HandleFunc("GET /v1/jobs", s.withManager(s.listJobs))
@@ -225,6 +227,43 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 func hostOfAny(host string, origins []string) bool {
 	for _, o := range origins {
 		if u, err := url.Parse(o); err == nil && strings.EqualFold(u.Hostname(), host) {
+			return true
+		}
+	}
+	return false
+}
+
+type transcribeRequest struct {
+	Images []string `json:"images"` // data URLs
+}
+
+// transcribe reads images of a problem into text for the client to review.
+func (s *Server) transcribe(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
+	var req transcribeRequest
+	if !readJSON(w, r, int64(jobs.MaxImages)*(jobs.MaxImageBytes*4/3+1024), &req) {
+		return
+	}
+	text, err := m.Transcribe(r.Context(), req.Images, principal(r))
+	switch {
+	case errors.Is(err, llm.ErrNoProblem):
+		writeError(w, http.StatusUnprocessableEntity, "no_problem", strings.TrimPrefix(err.Error(), llm.ErrNoProblem.Error()+": "))
+	case errors.Is(err, jobs.ErrNoVision):
+		writeError(w, http.StatusNotFound, "no_vision", err.Error())
+	case errors.Is(err, llm.ErrBudget):
+		writeError(w, http.StatusTooManyRequests, "daily_budget_exhausted", err.Error())
+	case err != nil && r.Context().Err() == nil && !isManagerError(err):
+		s.log().Error("transcribe", "err", err)
+		writeError(w, http.StatusBadGateway, "transcribe_failed", "the image could not be read; try again or type the problem")
+	case err != nil:
+		writeManagerError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"text": text})
+	}
+}
+
+func isManagerError(err error) bool {
+	for _, e := range []error{jobs.ErrInvalid, jobs.ErrModelNotAllowed, jobs.ErrDailyJobs, jobs.ErrDailyBudget, jobs.ErrClosed} {
+		if errors.Is(err, e) {
 			return true
 		}
 	}
