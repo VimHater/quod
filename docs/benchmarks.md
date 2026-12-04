@@ -25,6 +25,7 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 | Suite tier 5 (IMO 2025 Shortlist, 5 problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 30m26s | A2 needed the `tools` stage (16 min); after bb59608 A2 took 3m24s and N5 3m40s |
 | Baseline on fixed Lean statements, tiers 1-5 (25) | GPT-6.2-sol / GPT-6.2-sol | **25/25** | 32m06s | 4fd87a3; proof search only; A2 7m26s |
 | Baseline, geometry tiers g1-g3 (6) | GPT-6.2-sol / GPT-6.2-sol | **5/6** | 7m47s + 10m + 50m10s | all but IMO 2026 P2 in the fast stage within 2.5 min; IMO 2026 P2 failed at 50 min |
+| Baseline, geometry tier g4 (5 IMO problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 20m48s | all in the fast stage, 3-7 min each; classic problems, likely seen in training |
 | IMO 2026 P1 (2 parts) | Claude Opus 5.5 / DeepSeek Flash | **2/2** | 4m14s-4m37s | fastest; $0.54-0.87 at list price |
 | IMO 2026 P1 | GPT-6.2-sol / various | **2/2** (1/2 with a false formalization) | 7m27s-14m24s | GPT-6.1-sol: 2/2 in 20m26s |
 | IMO 2026 P1 | DeepSeek V4 Pro / DeepSeek Flash | 0/2 | 60m (timeout) | wrong lemma names |
@@ -62,7 +63,7 @@ plain-text problem per file:
 | `g1` | geometry, one or two steps | midline MN = BC/2, Thales (angle in a semicircle) |
 | `g2` | geometry, a computation or a classic fact | median length (Apollonius), reflection of the orthocenter in a side lies on the circumcircle |
 | `g3` | geometry, hard | nine-point circle, IMO 2026 Problem 2 |
-| `g4` | olympiad geometry (IMO P1/P2/P4/P5 level) | IMO 2008 P1 (six points concyclic), IMO 2009 P2 (OP = OQ from a tangency), IMO 2012 P5 (MK = ML), IMO 2013 P4 (X, Y, H collinear), IMO 2014 P4 (BM and CN meet on the circumcircle) |
+| `g4` | olympiad geometry (IMO P1/P2/P4/P5 level; 5/5 in the 2026-12-05 baseline) | IMO 2008 P1 (six points concyclic), IMO 2009 P2 (OP = OQ from a tangency), IMO 2012 P5 (MK = ML), IMO 2013 P4 (X, Y, H collinear), IMO 2014 P4 (BM and CN meet on the circumcircle) |
 
 Tiers 1-4 and `g4` are classic problems, likely in the models' training data; most
 have public Lean proofs. Tier 5 takes the IMO 2025 Shortlist problems that
@@ -149,6 +150,38 @@ run (all stages, outlines, 50-minute statement limit) for what failed. Logs:
 - **Disproof cost on true statements** is small: 12 completed disproof
   attempts over the 30 proved statements (none on 24 of them, where the proof
   came first; at most 3, on the slower ones), plus 3 on IMO 2026 P2.
+
+### Geometry tier g4 baseline (2026-12-05)
+
+The five IMO geometry problems added after the baseline above, same
+protocol and server (1dd5219; server code unchanged since 4fd87a3): fixed
+Lean statements, GPT-6.2-sol for prover and aux, `--no-explain`, phase 1
+without outlines and canceled after 10 minutes. Nothing needed phase 2.
+Log: [`benchmarks/2026-12-05-g4/phase1.log`](benchmarks/2026-12-05-g4/phase1.log).
+
+**5/5 in 20m48s.**
+
+| Problem | Proved by | Proof | Time | LLM calls* |
+|---|---|---|---|---|
+| g4-01 IMO 2008 P1 (six points concyclic) | fast, attempt 1.1 | 108 lines | 3m03s | 8 |
+| g4-02 IMO 2009 P2 (OP = OQ) | fast, attempt 2.1 | 100 lines | 3m22s | 9 |
+| g4-03 IMO 2012 P5 (MK = ML) | fast, attempt 4.1 | 165 lines | 3m05s | 9 |
+| g4-04 IMO 2013 P4 (X, Y, H collinear) | fast, attempt 3.2 | 213 lines | 6m55s | 31 |
+| g4-05 IMO 2014 P4 (BM, CN meet on the circumcircle) | fast, attempt 3.1 | 260 lines | 4m23s | 10 |
+
+\* Completed calls.
+
+- **Every proof is coordinate algebra** (`linear_combination`, `nlinarith`
+  over the `Fin 2` coordinates), found in the first `fast` round with no
+  reasoning tokens: one of the six parallel sessions succeeded on its first
+  or second attempt.
+- **Classic IMO geometry is not the gap either.** These are older problems,
+  probably in the models' training data, so they say little about unseen
+  problems. IMO 2026 P2,
+  the only geometry problem newer than the models, remains the one that
+  fails (and the only one with a configuration of several interacting
+  angle conditions and interior points). Measuring geometry changes needs
+  new problems of that kind, not more classic ones.
 
 ### Suite, GPT-6.2-sol (2026-12-03)
 

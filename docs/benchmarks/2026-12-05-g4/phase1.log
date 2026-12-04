@@ -1,0 +1,2252 @@
+=== g4-01-imo2008p1 00:03:37
+job d2mbzsay5wqnqvpe submitted (budget $0.25)
+[   0s] state → queued
+[   0s] state → running
+[   0s] split into 1 statement(s)
+[   0s] stmt_1: formalizing (statement given in Lean)
+[  10s] stmt_1: formalized
+      theorem stmt_1 (A B C H A₁ A₂ B₁ B₂ C₁ C₂ : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0) (hA₁ : (∃ t : ℝ, A₁ = AffineMap.lineMap B C t) ∧ dist A₁ (midpoint ℝ B C) = dist H (midpoint ℝ B C)) (hA₂ : (∃ t : ℝ, A₂ = AffineMap.lineMap B C t) ∧ dist A₂ (midpoint ℝ B C) = dist H (midpoint ℝ B C)) (hB₁ : (∃ t : ℝ, B₁ = AffineMap.lineMap C A t) ∧ dist B₁ (midpoint ℝ C A) = dist H (midpoint ℝ C A)) (hB₂ : (∃ t : ℝ, B₂ = AffineMap.lineMap C A t) ∧ dist B₂ (midpoint ℝ C A) = dist H (midpoint ℝ C A)) (hC₁ : (∃ t : ℝ, C₁ = AffineMap.lineMap A B t) ∧ dist C₁ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) (hC₂ : (∃ t : ℝ, C₂ = AffineMap.lineMap A B t) ∧ dist C₂ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) : ∃ (Z : EuclideanSpace ℝ (Fin 2)) (r : ℝ), dist Z A₁ = r ∧ dist Z A₂ = r ∧ dist Z B₁ = r ∧ dist Z B₂ = r ∧ dist Z C₁ = r ∧ dist Z C₂ = r
+      means: Let \(A,B,C,H,A_1,A_2,B_1,B_2,C_1,C_2\) be points in the real Euclidean plane, with \(A,B,C\) affinely independent, with \(\angle BAC,\angle ABC,\angle BCA\) each less than \(\pi/2\), and with \(\langle H-A,C-B\rangle=0\) and \(\langle H-B,A-C\rangle=0\). For each \(i\in\{1,2\}\), assume \(A_i=(1-t)B+tC\) for some real \(t\) and that \(A_i\) is as far from the midpoint of \(BC\) as \(H\) is; likewise, assume \(B_i=(1-t)C+tA\) for some real \(t\) and is as far from the midpoint of \(CA\) as \(H\) is, and \(C_i=(1-t)A+tB\) for some real \(t\) and is as far from the midpoint of \(AB\) as \(H\) is, with the parameter allowed to vary for each point and no requirement that the six points be distinct. Then there exist a point \(Z\) in the real Euclidean plane and a real number \(r\) such that the distance from \(Z\) to each of \(A_1,A_2,B_1,B_2,C_1,C_2\) equals \(r\).
+[  36s] stmt_1: automation: none of 9 tactics closed the goal (25.87s)
+[  36s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 6 session(s) × 2 attempt(s)
+[  63s] stmt_1: disprove-auto: automation: none of 5 tactics closed the goal (26.11s)
+[  63s] stmt_1: disproof alongside the proof search: 9router:cx/gpt-6.2-sol, 1 session(s) × 3 attempt(s)
+[  70s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 34s
+[  80s] stmt_1: session 2 attempt 1 (fast): thinking… 471 tokens after 44s
+[  89s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 52s
+[  90s] stmt_1: session 2 attempt 1 (fast): thinking… 950 tokens after 54s
+[  94s] stmt_1: session 5 attempt 1 (fast): thinking… 1 tokens after 58s
+[  96s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 1m0s
+[  99s] stmt_1: session 3 attempt 1 (fast): thinking… 481 tokens after 1m2s
+[ 100s] stmt_1: session 1 attempt 1 (disprove): thinking… 1 tokens after 37s
+[ 101s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ unsolved_goals, other  (llm 61s, 0 thinking tok, lean 3375ms, $0)
+[ 102s] stmt_1: session 6 attempt 1 (fast): thinking… 1 tokens after 1m6s
+[ 104s] stmt_1: session 5 attempt 1 (fast): thinking… 460 tokens after 1m8s
+[ 106s] stmt_1: session 1 attempt 1 (fast): thinking… 465 tokens after 1m10s
+[ 109s] stmt_1: session 3 attempt 1 (fast): thinking… 962 tokens after 1m13s
+[ 110s] stmt_1: session 1 attempt 1 (disprove): thinking… 456 tokens after 47s
+[ 111s] stmt_1: session 2 attempt 2 (fast): thinking… 255 tokens after 10s
+[ 112s] stmt_1: session 6 attempt 1 (fast): thinking… 469 tokens after 1m16s
+[ 114s] stmt_1: session 5 attempt 1 (fast): thinking… 933 tokens after 1m18s
+[ 116s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ unsolved_goals, unsolved_goals  (llm 51.3s, 0 thinking tok, lean 1226ms, $0)
+[ 116s] stmt_1: session 1 attempt 1 (fast): thinking… 940 tokens after 1m20s
+[ 119s] stmt_1: session 3 attempt 1 (fast): thinking… 1444 tokens after 1m23s
+[ 121s] stmt_1: session 2 attempt 2 (fast): thinking… 730 tokens after 20s
+[ 122s] stmt_1: session 6 attempt 1 (fast): thinking… 959 tokens after 1m26s
+[ 124s] stmt_1: session 5 attempt 1 (fast): thinking… 1401 tokens after 1m28s
+[ 126s] stmt_1: session 1 attempt 1 (fast): thinking… 1413 tokens after 1m30s
+[ 128s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 1m32s
+[ 130s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✗ tactic_failed, unsolved_goals  (llm 88.1s, 0 thinking tok, lean 5842ms, $0)
+[ 131s] stmt_1: session 2 attempt 2 (fast): thinking… 1215 tokens after 30s
+[ 132s] stmt_1: session 6 attempt 1 (fast): thinking… 1431 tokens after 1m36s
+[ 132s] stmt_1: session 1 attempt 2 (disprove): thinking… 1 tokens after 17s
+[ 136s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 5.1 ✗ other  (llm 90s, 0 thinking tok, lean 9374ms, $0)
+[ 138s] stmt_1: session 4 attempt 1 (fast): thinking… 476 tokens after 1m42s
+[ 140s] stmt_1: session 3 attempt 2 (fast): thinking… 107 tokens after 10s
+[ 142s] stmt_1: session 1 attempt 2 (disprove): thinking… 444 tokens after 27s
+[ 146s] stmt_1: session 5 attempt 2 (fast): thinking… 400 tokens after 10s
+[ 148s] stmt_1: session 4 attempt 1 (fast): thinking… 945 tokens after 1m52s
+[ 150s] stmt_1: session 3 attempt 2 (fast): thinking… 596 tokens after 20s
+[ 152s] stmt_1: session 1 attempt 2 (disprove): thinking… 907 tokens after 37s
+[ 155s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✓ verified  (llm 97.9s, 0 thinking tok, lean 20630ms, $0)
+[ 155s] stmt_1: PROVED
+[ 155s] independently re-checking 1 proof(s)…
+[ 183s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (27.9s)
+[ 183s] done: 1/1 proved
+[ 183s] state → done
+
+── stmt_1 [proved] ──
+  -- g4-01-imo2008p1: IMO 2008 Problem 1 (text in bench/problems/g4-01-imo2008p1.md). -- Written for the geometry tier g4 (2026-12-04); a classic IMO problem, likely in the -- models' training data. Each Ai is on line BC at the distance of H from the midpoint of BC. theorem g4_01 (A B C H A₁ A₂ B₁ B₂ C₁ C₂ : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0) (hA₁ : (∃ t : ℝ, A₁ = AffineMap.lineMap B C t) ∧ dist A₁ (midpoint ℝ B C) = dist H (midpoint ℝ B C)) (hA₂ : (∃ t : ℝ, A₂ = AffineMap.lineMap B C t) ∧ dist A₂ (midpoint ℝ B C) = dist H (midpoint ℝ B C)) (hB₁ : (∃ t : ℝ, B₁ = AffineMap.lineMap C A t) ∧ dist B₁ (midpoint ℝ C A) = dist H (midpoint ℝ C A)) (hB₂ : (∃ t : ℝ, B₂ = AffineMap.lineMap C A t) ∧ dist B₂ (midpoint ℝ C A) = dist H (midpoint ℝ C A)) (hC₁ : (∃ t : ℝ, C₁ = AffineMap.lineMap A B t) ∧ dist C₁ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) (hC₂ : (∃ t : ℝ, C₂ = AffineMap.lineMap A B t) ∧ dist C₂ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) : ∃ (Z : EuclideanSpace ℝ (Fin 2)) (r : ℝ), dist Z A₁ = r ∧ dist Z A₂ = r ∧ dist Z B₁ = r ∧ dist Z B₂ = r ∧ dist Z C₁ = r ∧ dist Z C₂ = r := by sorry
+  Lean:  theorem stmt_1 (A B C H A₁ A₂ B₁ B₂ C₁ C₂ : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0) (hA₁ : (∃ t : ℝ, A₁ = AffineMap.lineMap B C t) ∧ dist A₁ (midpoint ℝ B C) = dist H (midpoint ℝ B C)) (hA₂ : (∃ t : ℝ, A₂ = AffineMap.lineMap B C t) ∧ dist A₂ (midpoint ℝ B C) = dist H (midpoint ℝ B C)) (hB₁ : (∃ t : ℝ, B₁ = AffineMap.lineMap C A t) ∧ dist B₁ (midpoint ℝ C A) = dist H (midpoint ℝ C A)) (hB₂ : (∃ t : ℝ, B₂ = AffineMap.lineMap C A t) ∧ dist B₂ (midpoint ℝ C A) = dist H (midpoint ℝ C A)) (hC₁ : (∃ t : ℝ, C₁ = AffineMap.lineMap A B t) ∧ dist C₁ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) (hC₂ : (∃ t : ℝ, C₂ = AffineMap.lineMap A B t) ∧ dist C₂ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) : ∃ (Z : EuclideanSpace ℝ (Fin 2)) (r : ℝ), dist Z A₁ = r ∧ dist Z A₂ = r ∧ dist Z B₁ = r ∧ dist Z B₂ = r ∧ dist Z C₁ = r ∧ dist Z C₂ = r
+  In short: The six points chosen on the side lines of an acute triangle, each as far from its side’s midpoint as the orthocenter is, all lie at the same distance from a common center.
+  Means: Let \(A,B,C,H,A_1,A_2,B_1,B_2,C_1,C_2\) be points in the real Euclidean plane, with \(A,B,C\) affinely independent, with \(\angle BAC,\angle ABC,\angle BCA\) each less than \(\pi/2\), and with \(\langle H-A,C-B\rangle=0\) and \(\langle H-B,A-C\rangle=0\). For each \(i\in\{1,2\}\), assume \(A_i=(1-t)B+tC\) for some real \(t\) and that \(A_i\) is as far from the midpoint of \(BC\) as \(H\) is; likewise, assume \(B_i=(1-t)C+tA\) for some real \(t\) and is as far from the midpoint of \(CA\) as \(H\) is, and \(C_i=(1-t)A+tB\) for some real \(t\) and is as far from the midpoint of \(AB\) as \(H\) is, with the parameter allowed to vary for each point and no requirement that the six points be distinct. Then there exist a point \(Z\) in the real Euclidean plane and a real number \(r\) such that the distance from \(Z\) to each of \(A_1,A_2,B_1,B_2,C_1,C_2\) equals \(r\).
+  Proof:
+    let Z : EuclideanSpace ℝ (Fin 2) := (1 / 2 : ℝ) • (A + B + C - H)
+    have hzA : Z = (1 / 2 : ℝ) • (A + B + C - H) := rfl
+    have hzB : Z = (1 / 2 : ℝ) • (B + C + A - H) := by
+      dsimp [Z]
+      module
+    have hzC : Z = (1 / 2 : ℝ) • (C + A + B - H) := by
+      dsimp [Z]
+      module
+    have hHC : inner ℝ (H - C) (B - A) = 0 := by
+      have ha := hHA
+      have hb := hHB
+      simp only [inner_sub_left, inner_sub_right, real_inner_comm] at ha hb ⊢
+      linarith
+    have sqadd (x y : EuclideanSpace ℝ (Fin 2)) :
+        ‖x + y‖ ^ 2 = ‖x‖ ^ 2 + ‖y‖ ^ 2 + 2 * inner ℝ x y := by
+      simp only [← real_inner_self_eq_norm_sq, inner_add_left, inner_add_right,
+        real_inner_comm]
+      ring
+    have sqsub (x y : EuclideanSpace ℝ (Fin 2)) :
+        ‖x - y‖ ^ 2 = ‖x‖ ^ 2 + ‖y‖ ^ 2 - 2 * inner ℝ x y := by
+      simp only [← real_inner_self_eq_norm_sq, inner_sub_left, inner_sub_right,
+        real_inner_comm]
+      ring
+    have sqhalf (x : EuclideanSpace ℝ (Fin 2)) :
+        ‖(1 / 2 : ℝ) • x‖ ^ 2 = ‖x‖ ^ 2 / 4 := by
+      rw [norm_smul, Real.norm_eq_abs]
+      norm_num [abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)] <;> ring
+    have side (U V W : EuclideanSpace ℝ (Fin 2))
+        (hz : Z = (1 / 2 : ℝ) • (U + V + W - H))
+        (ho : inner ℝ (H - U) (W - V) = 0) :
+        ‖Z - V‖ ^ 2 = ‖Z - W‖ ^ 2 ∧
+        ∀ X : EuclideanSpace ℝ (Fin 2),
+          ((∃ t : ℝ, X = AffineMap.lineMap V W t) ∧
+            dist X (midpoint ℝ V W) = dist H (midpoint ℝ V W)) →
+          dist Z X ^ 2 = (‖H - Z‖ ^ 2 + ‖U - Z‖ ^ 2) / 2 := by
+      let M := midpoint ℝ V W
+      have hm : M = (1 / 2 : ℝ) • (W - V) + V := by
+        unfold M midpoint
+        rw [AffineMap.lineMap_apply] <;>
+          first
+          | rfl
+          | change (⅟ (2 : ℝ)) • (W - V) + V = _
+            simp [invOf_eq_inv, one_div]
+      have hd : Z - M = (1 / 2 : ℝ) • (U - H) := by
+        rw [hz, hm]
+        module
+      have horth : inner ℝ (Z - M) (W - V) = 0 := by
+        rw [hd, real_inner_smul_left, show U - H = -(H - U) by abel,
+          inner_neg_left, ho]
+        ring
+      have pyth (X : EuclideanSpace ℝ (Fin 2)) (t : ℝ)
+          (hx : X = t • (W - V) + V) :
+          ‖Z - X‖ ^ 2 = ‖Z - M‖ ^ 2 + ‖M - X‖ ^ 2 := by
+        have hmx : M - X = (1 / 2 - t) • (W - V) := by
+          rw [hm, hx]
+          module
+        have hp : inner ℝ (Z - M) (M - X) = 0 := by
+          rw [hmx, real_inner_smul_right, horth, mul_zero]
+        rw [show Z - X = (Z - M) + (M - X) by abel, sqadd, hp]
+        ring
+      constructor
+      · have he : M - V = -(M - W) := by
+          rw [hm]
+          module
+        rw [pyth V 0 (by simp), pyth W 1 (by simp), he, norm_neg]
+      · intro X hX
+        obtain ⟨⟨t, ht⟩, hdist⟩ := hX
+        have hx : X = t • (W - V) + V := by
+          rw [ht, AffineMap.lineMap_apply] <;> rfl
+        have hn : ‖M - X‖ = ‖H - M‖ := by
+          change dist X M = dist H M at hdist
+          simpa only [dist_eq_norm] using (dist_comm M X).trans hdist
+        have hm₁ : Z - M = (1 / 2 : ℝ) • ((U - Z) - (H - Z)) := by
+          rw [hd]
+          module
+        have hm₂ : H - M = (1 / 2 : ℝ) • ((U - Z) + (H - Z)) := by
+          rw [hm, hz]
+          module
+        rw [dist_eq_norm, pyth X t hx, hn, hm₁, hm₂, sqhalf, sqhalf, sqsub, sqadd]
+        ring
+    have sA := side A B C hzA hHA
+    have sB := side B C A hzB hHB
+    have sC := side C A B hzC hHC
+    have hB : ‖Z - B‖ ^ 2 = ‖Z - A‖ ^ 2 := sA.1.trans sB.1
+    have hC : ‖Z - C‖ ^ 2 = ‖Z - A‖ ^ 2 := sB.1
+    have eqdist (X : EuclideanSpace ℝ (Fin 2))
+        (hx : dist Z X ^ 2 = (‖H - Z‖ ^ 2 + ‖Z - A‖ ^ 2) / 2) :
+        dist Z X = dist Z A₁ := by
+      have ha := sA.2 A₁ hA₁
+      rw [norm_sub_rev A Z] at ha
+      have hs : dist Z X ^ 2 = dist Z A₁ ^ 2 := hx.trans ha.symm
+      have h₁ : 0 ≤ dist Z X := dist_nonneg
+      have h₂ : 0 ≤ dist Z A₁ := dist_nonneg
+      rcases lt_trichotomy (dist Z X) (dist Z A₁) with h | h | h
+      · have hp := mul_pos (sub_pos.mpr h)
+            (show 0 < dist Z A₁ + dist Z X by linarith)
+        nlinarith
+      · exact h
+      · have hp := mul_pos (sub_pos.mpr h)
+            (show 0 < dist Z X + dist Z A₁ by linarith)
+        nlinarith
+    refine ⟨Z, dist Z A₁, rfl, eqdist A₂ ?_, eqdist B₁ ?_, eqdist B₂ ?_,
+      eqdist C₁ ?_, eqdist C₂ ?_⟩
+    · simpa only [norm_sub_rev A Z] using sA.2 A₂ hA₂
+    · simpa only [norm_sub_rev B Z, hB] using sB.2 B₁ hB₁
+    · simpa only [norm_sub_rev B Z, hB] using sB.2 B₂ hB₂
+    · simpa only [norm_sub_rev C Z, hC] using sC.2 C₁ hC₁
+    · simpa only [norm_sub_rev C Z, hC] using sC.2 C₂ hC₂
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (A B C H A₁ A₂ B₁ B₂ C₁ C₂ : EuclideanSpace ℝ (Fin 2))
+    (hABC : AffineIndependent ℝ ![A, B, C])
+    (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧
+      EuclideanGeometry.angle B C A < Real.pi / 2)
+    (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0)
+    (hA₁ : (∃ t : ℝ, A₁ = AffineMap.lineMap B C t) ∧ dist A₁ (midpoint ℝ B C) = dist H (midpoint ℝ B C))
+    (hA₂ : (∃ t : ℝ, A₂ = AffineMap.lineMap B C t) ∧ dist A₂ (midpoint ℝ B C) = dist H (midpoint ℝ B C))
+    (hB₁ : (∃ t : ℝ, B₁ = AffineMap.lineMap C A t) ∧ dist B₁ (midpoint ℝ C A) = dist H (midpoint ℝ C A))
+    (hB₂ : (∃ t : ℝ, B₂ = AffineMap.lineMap C A t) ∧ dist B₂ (midpoint ℝ C A) = dist H (midpoint ℝ C A))
+    (hC₁ : (∃ t : ℝ, C₁ = AffineMap.lineMap A B t) ∧ dist C₁ (midpoint ℝ A B) = dist H (midpoint ℝ A B))
+    (hC₂ : (∃ t : ℝ, C₂ = AffineMap.lineMap A B t) ∧ dist C₂ (midpoint ℝ A B) = dist H (midpoint ℝ A B)) :
+    ∃ (Z : EuclideanSpace ℝ (Fin 2)) (r : ℝ), dist Z A₁ = r ∧ dist Z A₂ = r ∧ dist Z B₁ = r ∧
+      dist Z B₂ = r ∧ dist Z C₁ = r ∧ dist Z C₂ = r := by
+  let Z : EuclideanSpace ℝ (Fin 2) := (1 / 2 : ℝ) • (A + B + C - H)
+  have hzA : Z = (1 / 2 : ℝ) • (A + B + C - H) := rfl
+  have hzB : Z = (1 / 2 : ℝ) • (B + C + A - H) := by
+    dsimp [Z]
+    module
+  have hzC : Z = (1 / 2 : ℝ) • (C + A + B - H) := by
+    dsimp [Z]
+    module
+  have hHC : inner ℝ (H - C) (B - A) = 0 := by
+    have ha := hHA
+    have hb := hHB
+    simp only [inner_sub_left, inner_sub_right, real_inner_comm] at ha hb ⊢
+    linarith
+  have sqadd (x y : EuclideanSpace ℝ (Fin 2)) :
+      ‖x + y‖ ^ 2 = ‖x‖ ^ 2 + ‖y‖ ^ 2 + 2 * inner ℝ x y := by
+    simp only [← real_inner_self_eq_norm_sq, inner_add_left, inner_add_right,
+      real_inner_comm]
+    ring
+  have sqsub (x y : EuclideanSpace ℝ (Fin 2)) :
+      ‖x - y‖ ^ 2 = ‖x‖ ^ 2 + ‖y‖ ^ 2 - 2 * inner ℝ x y := by
+    simp only [← real_inner_self_eq_norm_sq, inner_sub_left, inner_sub_right,
+      real_inner_comm]
+    ring
+  have sqhalf (x : EuclideanSpace ℝ (Fin 2)) :
+      ‖(1 / 2 : ℝ) • x‖ ^ 2 = ‖x‖ ^ 2 / 4 := by
+    rw [norm_smul, Real.norm_eq_abs]
+    norm_num [abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)] <;> ring
+  have side (U V W : EuclideanSpace ℝ (Fin 2))
+      (hz : Z = (1 / 2 : ℝ) • (U + V + W - H))
+      (ho : inner ℝ (H - U) (W - V) = 0) :
+      ‖Z - V‖ ^ 2 = ‖Z - W‖ ^ 2 ∧
+      ∀ X : EuclideanSpace ℝ (Fin 2),
+        ((∃ t : ℝ, X = AffineMap.lineMap V W t) ∧
+          dist X (midpoint ℝ V W) = dist H (midpoint ℝ V W)) →
+        dist Z X ^ 2 = (‖H - Z‖ ^ 2 + ‖U - Z‖ ^ 2) / 2 := by
+    let M := midpoint ℝ V W
+    have hm : M = (1 / 2 : ℝ) • (W - V) + V := by
+      unfold M midpoint
+      rw [AffineMap.lineMap_apply] <;>
+        first
+        | rfl
+        | change (⅟ (2 : ℝ)) • (W - V) + V = _
+          simp [invOf_eq_inv, one_div]
+    have hd : Z - M = (1 / 2 : ℝ) • (U - H) := by
+      rw [hz, hm]
+      module
+    have horth : inner ℝ (Z - M) (W - V) = 0 := by
+      rw [hd, real_inner_smul_left, show U - H = -(H - U) by abel,
+        inner_neg_left, ho]
+      ring
+    have pyth (X : EuclideanSpace ℝ (Fin 2)) (t : ℝ)
+        (hx : X = t • (W - V) + V) :
+        ‖Z - X‖ ^ 2 = ‖Z - M‖ ^ 2 + ‖M - X‖ ^ 2 := by
+      have hmx : M - X = (1 / 2 - t) • (W - V) := by
+        rw [hm, hx]
+        module
+      have hp : inner ℝ (Z - M) (M - X) = 0 := by
+        rw [hmx, real_inner_smul_right, horth, mul_zero]
+      rw [show Z - X = (Z - M) + (M - X) by abel, sqadd, hp]
+      ring
+    constructor
+    · have he : M - V = -(M - W) := by
+        rw [hm]
+        module
+      rw [pyth V 0 (by simp), pyth W 1 (by simp), he, norm_neg]
+    · intro X hX
+      obtain ⟨⟨t, ht⟩, hdist⟩ := hX
+      have hx : X = t • (W - V) + V := by
+        rw [ht, AffineMap.lineMap_apply] <;> rfl
+      have hn : ‖M - X‖ = ‖H - M‖ := by
+        change dist X M = dist H M at hdist
+        simpa only [dist_eq_norm] using (dist_comm M X).trans hdist
+      have hm₁ : Z - M = (1 / 2 : ℝ) • ((U - Z) - (H - Z)) := by
+        rw [hd]
+        module
+      have hm₂ : H - M = (1 / 2 : ℝ) • ((U - Z) + (H - Z)) := by
+        rw [hm, hz]
+        module
+      rw [dist_eq_norm, pyth X t hx, hn, hm₁, hm₂, sqhalf, sqhalf, sqsub, sqadd]
+      ring
+  have sA := side A B C hzA hHA
+  have sB := side B C A hzB hHB
+  have sC := side C A B hzC hHC
+  have hB : ‖Z - B‖ ^ 2 = ‖Z - A‖ ^ 2 := sA.1.trans sB.1
+  have hC : ‖Z - C‖ ^ 2 = ‖Z - A‖ ^ 2 := sB.1
+  have eqdist (X : EuclideanSpace ℝ (Fin 2))
+      (hx : dist Z X ^ 2 = (‖H - Z‖ ^ 2 + ‖Z - A‖ ^ 2) / 2) :
+      dist Z X = dist Z A₁ := by
+    have ha := sA.2 A₁ hA₁
+    rw [norm_sub_rev A Z] at ha
+    have hs : dist Z X ^ 2 = dist Z A₁ ^ 2 := hx.trans ha.symm
+    have h₁ : 0 ≤ dist Z X := dist_nonneg
+    have h₂ : 0 ≤ dist Z A₁ := dist_nonneg
+    rcases lt_trichotomy (dist Z X) (dist Z A₁) with h | h | h
+    · have hp := mul_pos (sub_pos.mpr h)
+          (show 0 < dist Z A₁ + dist Z X by linarith)
+      nlinarith
+    · exact h
+    · have hp := mul_pos (sub_pos.mpr h)
+          (show 0 < dist Z X + dist Z A₁ by linarith)
+      nlinarith
+  refine ⟨Z, dist Z A₁, rfl, eqdist A₂ ?_, eqdist B₁ ?_, eqdist B₂ ?_,
+    eqdist C₁ ?_, eqdist C₂ ?_⟩
+  · simpa only [norm_sub_rev A Z] using sA.2 A₂ hA₂
+  · simpa only [norm_sub_rev B Z, hB] using sB.2 B₁ hB₁
+  · simpa only [norm_sub_rev B Z, hB] using sB.2 B₂ hB₂
+  · simpa only [norm_sub_rev C Z, hC] using sC.2 C₁ hC₁
+  · simpa only [norm_sub_rev C Z, hC] using sC.2 C₂ hC₂
+
+#harness_axioms stmt_1
+
+
+job d2mbzsay5wqnqvpe: done, $0 over 8 LLM calls
+=== end g4-01-imo2008p1 00:06:40
+=== exit 0 g4-01-imo2008p1 00:06:40
+=== g4-02-imo2009p2 00:06:40
+job wjdemosbdmqxljvx submitted (budget $0.25)
+[   0s] state → queued
+[   0s] state → running
+[   0s] split into 1 statement(s)
+[   0s] stmt_1: formalizing (statement given in Lean)
+[  57s] stmt_1: formalized
+      theorem stmt_1 (A B C O P Q Z : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hO : dist O A = dist O B ∧ dist O A = dist O C) (hP : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ P = AffineMap.lineMap C A t) (hQ : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ Q = AffineMap.lineMap A B t) (hZ : dist Z (midpoint ℝ B P) = dist Z (midpoint ℝ P Q) ∧ dist Z (midpoint ℝ C Q) = dist Z (midpoint ℝ P Q)) (htan : inner ℝ (Z - midpoint ℝ P Q) (Q - P) = 0) : dist O P = dist O Q
+      means: Let \(A,B,C,O,P,Q,Z\) be points in the real Euclidean plane \(\mathbb{R}^2\), with \(A,B,C\) affinely independent and \(O\) equally distant from \(A,B,C\), and suppose there are real numbers \(t,s\in(0,1)\) such that \(P=(1-t)C+tA\) and \(Q=(1-s)A+sB\). Writing \(M_{XY}\) for the midpoint of \(X\) and \(Y\), suppose \(Z\) is equally distant from \(M_{BP},M_{PQ},M_{CQ}\) and \(\langle Z-M_{PQ},Q-P\rangle=0\). Then the distance from \(O\) to \(P\) equals the distance from \(O\) to \(Q\).
+[  80s] stmt_1: automation: none of 9 tactics closed the goal (22.98s)
+[  80s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 6 session(s) × 2 attempt(s)
+[  88s] stmt_1: disprove-auto: automation: none of 5 tactics closed the goal (7.55s)
+[  88s] stmt_1: disproof alongside the proof search: 9router:cx/gpt-6.2-sol, 1 session(s) × 3 attempt(s)
+[ 123s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 43s
+[ 123s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 43s
+[ 123s] stmt_1: session 6 attempt 1 (fast): thinking… 1 tokens after 43s
+[ 133s] stmt_1: session 1 attempt 1 (fast): thinking… 491 tokens after 53s
+[ 133s] stmt_1: session 4 attempt 1 (fast): thinking… 482 tokens after 53s
+[ 133s] stmt_1: session 6 attempt 1 (fast): thinking… 483 tokens after 53s
+[ 136s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 56s
+[ 143s] stmt_1: session 5 attempt 1 (fast): thinking… 1 tokens after 1m3s
+[ 143s] stmt_1: session 1 attempt 1 (fast): thinking… 962 tokens after 1m3s
+[ 144s] stmt_1: session 6 attempt 1 (fast): thinking… 953 tokens after 1m3s
+[ 144s] stmt_1: session 4 attempt 1 (fast): thinking… 954 tokens after 1m3s
+[ 145s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 1m5s
+[ 145s] stmt_1: session 1 attempt 1 (disprove): thinking… 1 tokens after 57s
+[ 146s] stmt_1: session 3 attempt 1 (fast): thinking… 445 tokens after 1m6s
+[ 153s] stmt_1: session 5 attempt 1 (fast): thinking… 471 tokens after 1m13s
+[ 153s] stmt_1: session 1 attempt 1 (fast): thinking… 1454 tokens after 1m13s
+[ 154s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✗ unsolved_goals  (llm 70.5s, 0 thinking tok, lean 3341ms, $0)
+[ 155s] stmt_1: session 2 attempt 1 (fast): thinking… 486 tokens after 1m15s
+[ 155s] stmt_1: session 1 attempt 1 (disprove): thinking… 461 tokens after 1m7s
+[ 156s] stmt_1: session 3 attempt 1 (fast): thinking… 954 tokens after 1m16s
+[ 157s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 6.1 ✗ tactic_failed, tactic_failed, tactic_failed  (llm 73.1s, 0 thinking tok, lean 3549ms, $0)
+[ 161s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ tactic_failed  (llm 76.2s, 0 thinking tok, lean 4483ms, $0)
+[ 163s] stmt_1: session 5 attempt 1 (fast): thinking… 941 tokens after 1m23s
+[ 164s] stmt_1: session 4 attempt 2 (fast): thinking… 421 tokens after 10s
+[ 165s] stmt_1: session 1 attempt 1 (disprove): thinking… 949 tokens after 1m17s
+[ 165s] stmt_1: session 2 attempt 1 (fast): thinking… 969 tokens after 1m25s
+[ 167s] stmt_1: session 6 attempt 2 (fast): thinking… 272 tokens after 10s
+[ 169s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✗ tactic_failed  (llm 85.8s, 0 thinking tok, lean 3114ms, $0)
+[ 171s] stmt_1: session 1 attempt 2 (fast): thinking… 282 tokens after 10s
+[ 173s] stmt_1: session 5 attempt 1 (fast): thinking… 1451 tokens after 1m33s
+[ 174s] stmt_1: session 4 attempt 2 (fast): thinking… 909 tokens after 20s
+[ 175s] stmt_1: session 1 attempt 1 (disprove): thinking… 1439 tokens after 1m27s
+[ 175s] stmt_1: session 2 attempt 1 (fast): thinking… 1452 tokens after 1m35s
+[ 177s] stmt_1: session 6 attempt 2 (fast): thinking… 763 tokens after 20s
+[ 179s] stmt_1: session 3 attempt 2 (fast): thinking… 366 tokens after 10s
+[ 179s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 5.1 ✗ tactic_failed  (llm 95.9s, 0 thinking tok, lean 3325ms, $0)
+[ 181s] stmt_1: session 1 attempt 2 (fast): thinking… 769 tokens after 20s
+[ 183s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✓ verified  (llm 95.9s, 0 thinking tok, lean 6833ms, $0)
+[ 187s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ tactic_failed, unsolved_goals  (llm 91.6s, 0 thinking tok, lean 7754ms, $0)
+[ 188s] stmt_1: PROVED
+[ 188s] independently re-checking 1 proof(s)…
+[ 202s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (14.3s)
+[ 202s] done: 1/1 proved
+[ 202s] state → done
+
+── stmt_1 [proved] ──
+  -- g4-02-imo2009p2: IMO 2009 Problem 2 (text in bench/problems/g4-02-imo2009p2.md). -- Written for the geometry tier g4 (2026-12-04); a classic IMO problem, likely in the -- models' training data. Γ has centre Z; PQ is tangent to Γ at M (M is on both), -- so tangency is ZM ⊥ PQ. theorem g4_02 (A B C O P Q Z : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hO : dist O A = dist O B ∧ dist O A = dist O C) (hP : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ P = AffineMap.lineMap C A t) (hQ : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ Q = AffineMap.lineMap A B t) (hZ : dist Z (midpoint ℝ B P) = dist Z (midpoint ℝ P Q) ∧ dist Z (midpoint ℝ C Q) = dist Z (midpoint ℝ P Q)) (htan : inner ℝ (Z - midpoint ℝ P Q) (Q - P) = 0) : dist O P = dist O Q := by sorry
+  Lean:  theorem stmt_1 (A B C O P Q Z : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hO : dist O A = dist O B ∧ dist O A = dist O C) (hP : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ P = AffineMap.lineMap C A t) (hQ : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ Q = AffineMap.lineMap A B t) (hZ : dist Z (midpoint ℝ B P) = dist Z (midpoint ℝ P Q) ∧ dist Z (midpoint ℝ C Q) = dist Z (midpoint ℝ P Q)) (htan : inner ℝ (Z - midpoint ℝ P Q) (Q - P) = 0) : dist O P = dist O Q
+  In short: The two chosen side points are equally far from the triangle’s circumcenter under the stated midpoint and orthogonality conditions.
+  Means: Let \(A,B,C,O,P,Q,Z\) be points in the real Euclidean plane \(\mathbb{R}^2\), with \(A,B,C\) affinely independent and \(O\) equally distant from \(A,B,C\), and suppose there are real numbers \(t,s\in(0,1)\) such that \(P=(1-t)C+tA\) and \(Q=(1-s)A+sB\). Writing \(M_{XY}\) for the midpoint of \(X\) and \(Y\), suppose \(Z\) is equally distant from \(M_{BP},M_{PQ},M_{CQ}\) and \(\langle Z-M_{PQ},Q-P\rangle=0\). Then the distance from \(O\) to \(P\) equals the distance from \(O\) to \(Q\).
+  Proof:
+    obtain ⟨t, ht₀, ht₁, hp⟩ := hP
+    obtain ⟨s, hs₀, hs₁, hq⟩ := hQ
+    let U := B - A
+    let V := C - A
+    let X := O - A
+    let W := Z - midpoint ℝ P Q
+    have hline (D E : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+        AffineMap.lineMap D E r = D + r • (E - D) := by
+      first
+      | rw [AffineMap.lineMap_apply]
+        change r • (E - D) + D = D + r • (E - D)
+        abel
+      | rw [AffineMap.lineMap_apply_module]
+        module
+    have hmid (D E : EuclideanSpace ℝ (Fin 2)) :
+        midpoint ℝ D E = (1 / 2 : ℝ) • (D + E) := by
+      first
+      | rw [midpoint_eq_smul_add]
+        <;> (try simp only [invOf_eq_inv])
+        <;> module
+      | change AffineMap.lineMap D E (⅟ (2 : ℝ)) = _
+        rw [hline, invOf_eq_inv]
+        module
+    have hp' : P = A + (1 - t) • V := by
+      rw [hp, hline]
+      dsimp only [V]
+      module
+    have hq' : Q = A + s • U := by
+      simpa only [hline, U] using hq
+    have hsq (x u : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+        ‖x - r • u‖ ^ 2 =
+          ‖x‖ ^ 2 - 2 * r * inner ℝ x u + r ^ 2 * inner ℝ u u := by
+      simp only [← real_inner_self_eq_norm_sq, inner_sub_left, inner_sub_right,
+        real_inner_smul_left, real_inner_smul_right]
+      rw [show inner ℝ u x = inner ℝ x u from real_inner_comm _ _]
+      ring
+    have hlin (x u : EuclideanSpace ℝ (Fin 2)) (r : ℝ) (hr : r ≠ 0)
+        (h : ‖x - r • u‖ = ‖x‖) :
+        2 * inner ℝ x u = r * inner ℝ u u := by
+      have he := hsq x u r
+      rw [h] at he
+      apply mul_left_cancel₀ hr
+      nlinarith only [he]
+    have hbmid : Z - midpoint ℝ B P = W - ((1 - s) / 2) • U := by
+      simp only [W, hmid, hq', U]
+      module
+    have hcmid : Z - midpoint ℝ C Q = W - (t / 2) • V := by
+      simp only [W, hmid, hp', V]
+      module
+    have hb : 2 * inner ℝ W U = ((1 - s) / 2) * inner ℝ U U := by
+      apply hlin W U ((1 - s) / 2) (by linarith)
+      simpa only [dist_eq_norm, hbmid, W] using hZ.1
+    have hc : 2 * inner ℝ W V = (t / 2) * inner ℝ V V := by
+      apply hlin W V (t / 2) (by linarith)
+      simpa only [dist_eq_norm, hcmid, W] using hZ.2
+    have hqp : Q - P = s • U - (1 - t) • V := by
+      rw [hq', hp']
+      module
+    have ht' : s * inner ℝ W U - (1 - t) * inner ℝ W V = 0 := by
+      change inner ℝ W (Q - P) = 0 at htan
+      simpa only [hqp, inner_sub_right, real_inner_smul_right] using htan
+    have hpow : s * (1 - s) * inner ℝ U U = (1 - t) * t * inner ℝ V V := by
+      linear_combination 4 * ht' + (2 * (1 - t)) * hc - (2 * s) * hb
+    have hxb : X - U = O - B := by
+      dsimp only [X, U]
+      abel
+    have hxc : X - V = O - C := by
+      dsimp only [X, V]
+      abel
+    have hou : 2 * inner ℝ X U = inner ℝ U U := by
+      have he : ‖X - (1 : ℝ) • U‖ = ‖X‖ := by
+        rw [one_smul, hxb]
+        simpa only [dist_eq_norm, X] using hO.1.symm
+      simpa only [one_mul] using hlin X U 1 one_ne_zero he
+    have hov : 2 * inner ℝ X V = inner ℝ V V := by
+      have he : ‖X - (1 : ℝ) • V‖ = ‖X‖ := by
+        rw [one_smul, hxc]
+        simpa only [dist_eq_norm, X] using hO.2.symm
+      simpa only [one_mul] using hlin X V 1 one_ne_zero he
+    have hop : O - P = X - (1 - t) • V := by
+      rw [hp']
+      dsimp only [X]
+      abel
+    have hoq : O - Q = X - s • U := by
+      rw [hq']
+      dsimp only [X]
+      abel
+    have hpdist : dist O P ^ 2 = ‖X‖ ^ 2 - (1 - t) * t * inner ℝ V V := by
+      rw [dist_eq_norm, hop, hsq]
+      linear_combination (t - 1) * hov
+    have hqdist : dist O Q ^ 2 = ‖X‖ ^ 2 - s * (1 - s) * inner ℝ U U := by
+      rw [dist_eq_norm, hoq, hsq]
+      linear_combination (-s) * hou
+    have heq : dist O P ^ 2 = dist O Q ^ 2 := by
+      rw [hpdist, hqdist, hpow]
+    have hz : (dist O P - dist O Q) * (dist O P + dist O Q) = 0 := by
+      linear_combination heq
+    rcases mul_eq_zero.mp hz with h | h
+    · linarith
+    · linarith [dist_nonneg (x := O) (y := P), dist_nonneg (x := O) (y := Q)]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (A B C O P Q Z : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C])
+    (hO : dist O A = dist O B ∧ dist O A = dist O C)
+    (hP : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ P = AffineMap.lineMap C A t)
+    (hQ : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ Q = AffineMap.lineMap A B t)
+    (hZ : dist Z (midpoint ℝ B P) = dist Z (midpoint ℝ P Q) ∧ dist Z (midpoint ℝ C Q) = dist Z (midpoint ℝ P Q))
+    (htan : inner ℝ (Z - midpoint ℝ P Q) (Q - P) = 0) :
+    dist O P = dist O Q := by
+  obtain ⟨t, ht₀, ht₁, hp⟩ := hP
+  obtain ⟨s, hs₀, hs₁, hq⟩ := hQ
+  let U := B - A
+  let V := C - A
+  let X := O - A
+  let W := Z - midpoint ℝ P Q
+  have hline (D E : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+      AffineMap.lineMap D E r = D + r • (E - D) := by
+    first
+    | rw [AffineMap.lineMap_apply]
+      change r • (E - D) + D = D + r • (E - D)
+      abel
+    | rw [AffineMap.lineMap_apply_module]
+      module
+  have hmid (D E : EuclideanSpace ℝ (Fin 2)) :
+      midpoint ℝ D E = (1 / 2 : ℝ) • (D + E) := by
+    first
+    | rw [midpoint_eq_smul_add]
+      <;> (try simp only [invOf_eq_inv])
+      <;> module
+    | change AffineMap.lineMap D E (⅟ (2 : ℝ)) = _
+      rw [hline, invOf_eq_inv]
+      module
+  have hp' : P = A + (1 - t) • V := by
+    rw [hp, hline]
+    dsimp only [V]
+    module
+  have hq' : Q = A + s • U := by
+    simpa only [hline, U] using hq
+  have hsq (x u : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+      ‖x - r • u‖ ^ 2 =
+        ‖x‖ ^ 2 - 2 * r * inner ℝ x u + r ^ 2 * inner ℝ u u := by
+    simp only [← real_inner_self_eq_norm_sq, inner_sub_left, inner_sub_right,
+      real_inner_smul_left, real_inner_smul_right]
+    rw [show inner ℝ u x = inner ℝ x u from real_inner_comm _ _]
+    ring
+  have hlin (x u : EuclideanSpace ℝ (Fin 2)) (r : ℝ) (hr : r ≠ 0)
+      (h : ‖x - r • u‖ = ‖x‖) :
+      2 * inner ℝ x u = r * inner ℝ u u := by
+    have he := hsq x u r
+    rw [h] at he
+    apply mul_left_cancel₀ hr
+    nlinarith only [he]
+  have hbmid : Z - midpoint ℝ B P = W - ((1 - s) / 2) • U := by
+    simp only [W, hmid, hq', U]
+    module
+  have hcmid : Z - midpoint ℝ C Q = W - (t / 2) • V := by
+    simp only [W, hmid, hp', V]
+    module
+  have hb : 2 * inner ℝ W U = ((1 - s) / 2) * inner ℝ U U := by
+    apply hlin W U ((1 - s) / 2) (by linarith)
+    simpa only [dist_eq_norm, hbmid, W] using hZ.1
+  have hc : 2 * inner ℝ W V = (t / 2) * inner ℝ V V := by
+    apply hlin W V (t / 2) (by linarith)
+    simpa only [dist_eq_norm, hcmid, W] using hZ.2
+  have hqp : Q - P = s • U - (1 - t) • V := by
+    rw [hq', hp']
+    module
+  have ht' : s * inner ℝ W U - (1 - t) * inner ℝ W V = 0 := by
+    change inner ℝ W (Q - P) = 0 at htan
+    simpa only [hqp, inner_sub_right, real_inner_smul_right] using htan
+  have hpow : s * (1 - s) * inner ℝ U U = (1 - t) * t * inner ℝ V V := by
+    linear_combination 4 * ht' + (2 * (1 - t)) * hc - (2 * s) * hb
+  have hxb : X - U = O - B := by
+    dsimp only [X, U]
+    abel
+  have hxc : X - V = O - C := by
+    dsimp only [X, V]
+    abel
+  have hou : 2 * inner ℝ X U = inner ℝ U U := by
+    have he : ‖X - (1 : ℝ) • U‖ = ‖X‖ := by
+      rw [one_smul, hxb]
+      simpa only [dist_eq_norm, X] using hO.1.symm
+    simpa only [one_mul] using hlin X U 1 one_ne_zero he
+  have hov : 2 * inner ℝ X V = inner ℝ V V := by
+    have he : ‖X - (1 : ℝ) • V‖ = ‖X‖ := by
+      rw [one_smul, hxc]
+      simpa only [dist_eq_norm, X] using hO.2.symm
+    simpa only [one_mul] using hlin X V 1 one_ne_zero he
+  have hop : O - P = X - (1 - t) • V := by
+    rw [hp']
+    dsimp only [X]
+    abel
+  have hoq : O - Q = X - s • U := by
+    rw [hq']
+    dsimp only [X]
+    abel
+  have hpdist : dist O P ^ 2 = ‖X‖ ^ 2 - (1 - t) * t * inner ℝ V V := by
+    rw [dist_eq_norm, hop, hsq]
+    linear_combination (t - 1) * hov
+  have hqdist : dist O Q ^ 2 = ‖X‖ ^ 2 - s * (1 - s) * inner ℝ U U := by
+    rw [dist_eq_norm, hoq, hsq]
+    linear_combination (-s) * hou
+  have heq : dist O P ^ 2 = dist O Q ^ 2 := by
+    rw [hpdist, hqdist, hpow]
+  have hz : (dist O P - dist O Q) * (dist O P + dist O Q) = 0 := by
+    linear_combination heq
+  rcases mul_eq_zero.mp hz with h | h
+  · linarith
+  · linarith [dist_nonneg (x := O) (y := P), dist_nonneg (x := O) (y := Q)]
+
+#harness_axioms stmt_1
+
+
+job wjdemosbdmqxljvx: done, $0 over 9 LLM calls
+=== end g4-02-imo2009p2 00:10:02
+=== exit 0 g4-02-imo2009p2 00:10:02
+=== g4-03-imo2012p5 00:10:02
+job p6dgpe3hdoz2ts2k submitted (budget $0.25)
+[   0s] state → queued
+[   0s] state → running
+[   0s] split into 1 statement(s)
+[   0s] stmt_1: formalizing (statement given in Lean)
+[  15s] stmt_1: formalized
+      theorem stmt_1 (A B C D X K L M : EuclideanSpace ℝ (Fin 2)) (hA : A ≠ C) (hB : B ≠ C) (hC : inner ℝ (A - C) (B - C) = 0) (hD : (∃ t : ℝ, D = AffineMap.lineMap A B t) ∧ inner ℝ (C - D) (B - A) = 0) (hX : ∃ s : ℝ, 0 < s ∧ s < 1 ∧ X = AffineMap.lineMap C D s) (hK : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ K = AffineMap.lineMap A X u) ∧ dist B K = dist B C) (hL : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ L = AffineMap.lineMap B X u) ∧ dist A L = dist A C) (hM : (∃ t : ℝ, M = AffineMap.lineMap A L t) ∧ ∃ t : ℝ, M = AffineMap.lineMap B K t) : dist M K = dist M L
+      means: Let \(A,B,C,D,X,K,L,M\) be points in the real Euclidean plane, with \(A\ne C\), \(B\ne C\), and \(\langle A-C,B-C\rangle=0\); suppose \(D\) lies on the full line through \(A\) and \(B\), \(\langle C-D,B-A\rangle=0\), and \(X=(1-s)C+sD\) for some real number \(s\) with \(0<s<1\). Suppose \(K\) lies on the closed segment from \(A\) to \(X\) and satisfies \(\operatorname{dist}(B,K)=\operatorname{dist}(B,C)\), while \(L\) lies on the closed segment from \(B\) to \(X\) and satisfies \(\operatorname{dist}(A,L)=\operatorname{dist}(A,C)\). If \(M=(1-t)A+tL=(1-r)B+rK\) for some real numbers \(t,r\), then \(\operatorname{dist}(M,K)=\operatorname{dist}(M,L)\).
+[  36s] stmt_1: automation: none of 9 tactics closed the goal (21.2s)
+[  36s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 6 session(s) × 2 attempt(s)
+[  55s] stmt_1: disprove-auto: automation: none of 5 tactics closed the goal (18.37s)
+[  55s] stmt_1: disproof alongside the proof search: 9router:cx/gpt-6.2-sol, 1 session(s) × 3 attempt(s)
+[  86s] stmt_1: session 1 attempt 1 (disprove): thinking… 1 tokens after 31s
+[  89s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ unsolved_goals  (llm 33.9s, 0 thinking tok, lean 290ms, $0)
+[  93s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 57s
+[  95s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 59s
+[  99s] stmt_1: session 1 attempt 2 (disprove): thinking… 13 tokens after 10s
+[ 102s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.2 ✗ unsolved_goals  (llm 12.5s, 0 thinking tok, lean 289ms, $0)
+[ 103s] stmt_1: session 4 attempt 1 (fast): thinking… 452 tokens after 1m7s
+[ 103s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 1m7s
+[ 105s] stmt_1: session 2 attempt 1 (fast): thinking… 445 tokens after 1m9s
+[ 106s] stmt_1: session 6 attempt 1 (fast): thinking… 1 tokens after 1m10s
+[ 106s] stmt_1: session 5 attempt 1 (fast): thinking… 1 tokens after 1m10s
+[ 107s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 1m11s
+[ 111s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.3 ✗ unsolved_goals  (llm 9.1s, 0 thinking tok, lean 295ms, $0)
+[ 113s] stmt_1: session 4 attempt 1 (fast): thinking… 938 tokens after 1m17s
+[ 113s] stmt_1: session 1 attempt 1 (fast): thinking… 441 tokens after 1m17s
+[ 115s] stmt_1: session 2 attempt 1 (fast): thinking… 928 tokens after 1m19s
+[ 116s] stmt_1: session 6 attempt 1 (fast): thinking… 459 tokens after 1m20s
+[ 116s] stmt_1: session 5 attempt 1 (fast): thinking… 449 tokens after 1m20s
+[ 117s] stmt_1: session 3 attempt 1 (fast): thinking… 438 tokens after 1m21s
+[ 123s] stmt_1: session 4 attempt 1 (fast): thinking… 1444 tokens after 1m27s
+[ 123s] stmt_1: session 1 attempt 1 (fast): thinking… 937 tokens after 1m27s
+[ 125s] stmt_1: session 2 attempt 1 (fast): thinking… 1408 tokens after 1m29s
+[ 126s] stmt_1: session 6 attempt 1 (fast): thinking… 952 tokens after 1m30s
+[ 127s] stmt_1: session 5 attempt 1 (fast): thinking… 932 tokens after 1m31s
+[ 127s] stmt_1: session 3 attempt 1 (fast): thinking… 933 tokens after 1m31s
+[ 133s] stmt_1: session 4 attempt 1 (fast): thinking… 1931 tokens after 1m37s
+[ 133s] stmt_1: session 1 attempt 1 (fast): thinking… 1434 tokens after 1m37s
+[ 135s] stmt_1: session 2 attempt 1 (fast): thinking… 1902 tokens after 1m39s
+[ 136s] stmt_1: session 6 attempt 1 (fast): thinking… 1449 tokens after 1m40s
+[ 136s] stmt_1: session 5 attempt 1 (fast): thinking… 1427 tokens after 1m41s
+[ 137s] stmt_1: session 3 attempt 1 (fast): thinking… 1439 tokens after 1m41s
+[ 143s] stmt_1: session 4 attempt 1 (fast): thinking… 2424 tokens after 1m47s
+[ 143s] stmt_1: session 1 attempt 1 (fast): thinking… 1926 tokens after 1m47s
+[ 146s] stmt_1: session 6 attempt 1 (fast): thinking… 1947 tokens after 1m50s
+[ 146s] stmt_1: session 5 attempt 1 (fast): thinking… 1924 tokens after 1m51s
+[ 147s] stmt_1: session 3 attempt 1 (fast): thinking… 1933 tokens after 1m51s
+[ 153s] stmt_1: session 1 attempt 1 (fast): thinking… 2427 tokens after 1m57s
+[ 156s] stmt_1: session 6 attempt 1 (fast): thinking… 2447 tokens after 2m0s
+[ 157s] stmt_1: session 5 attempt 1 (fast): thinking… 2420 tokens after 2m1s
+[ 157s] stmt_1: session 3 attempt 1 (fast): thinking… 2438 tokens after 2m2s
+[ 161s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ tactic_failed, timeout  (llm 107.5s, 0 thinking tok, lean 17778ms, $0)
+[ 167s] stmt_1: session 3 attempt 1 (fast): thinking… 2937 tokens after 2m12s
+[ 169s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✓ verified  (llm 111.7s, 0 thinking tok, lean 21533ms, $0)
+[ 169s] stmt_1: PROVED
+[ 169s] independently re-checking 1 proof(s)…
+[ 185s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (15.7s)
+[ 185s] done: 1/1 proved
+[ 185s] state → done
+
+── stmt_1 [proved] ──
+  -- g4-03-imo2012p5: IMO 2012 Problem 5 (text in bench/problems/g4-03-imo2012p5.md). -- Written for the geometry tier g4 (2026-12-04); a classic IMO problem, likely in the -- models' training data. M is on lines AL and BK. theorem g4_03 (A B C D X K L M : EuclideanSpace ℝ (Fin 2)) (hA : A ≠ C) (hB : B ≠ C) (hC : inner ℝ (A - C) (B - C) = 0) (hD : (∃ t : ℝ, D = AffineMap.lineMap A B t) ∧ inner ℝ (C - D) (B - A) = 0) (hX : ∃ s : ℝ, 0 < s ∧ s < 1 ∧ X = AffineMap.lineMap C D s) (hK : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ K = AffineMap.lineMap A X u) ∧ dist B K = dist B C) (hL : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ L = AffineMap.lineMap B X u) ∧ dist A L = dist A C) (hM : (∃ t : ℝ, M = AffineMap.lineMap A L t) ∧ ∃ t : ℝ, M = AffineMap.lineMap B K t) : dist M K = dist M L := by sorry
+  Lean:  theorem stmt_1 (A B C D X K L M : EuclideanSpace ℝ (Fin 2)) (hA : A ≠ C) (hB : B ≠ C) (hC : inner ℝ (A - C) (B - C) = 0) (hD : (∃ t : ℝ, D = AffineMap.lineMap A B t) ∧ inner ℝ (C - D) (B - A) = 0) (hX : ∃ s : ℝ, 0 < s ∧ s < 1 ∧ X = AffineMap.lineMap C D s) (hK : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ K = AffineMap.lineMap A X u) ∧ dist B K = dist B C) (hL : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ L = AffineMap.lineMap B X u) ∧ dist A L = dist A C) (hM : (∃ t : ℝ, M = AffineMap.lineMap A L t) ∧ ∃ t : ℝ, M = AffineMap.lineMap B K t) : dist M K = dist M L
+  In short: The common point of the two lines joining the specified points to the opposite vertices of the right triangle is equidistant from those points.
+  Means: Let \(A,B,C,D,X,K,L,M\) be points in the real Euclidean plane, with \(A\ne C\), \(B\ne C\), and \(\langle A-C,B-C\rangle=0\); suppose \(D\) lies on the full line through \(A\) and \(B\), \(\langle C-D,B-A\rangle=0\), and \(X=(1-s)C+sD\) for some real number \(s\) with \(0<s<1\). Suppose \(K\) lies on the closed segment from \(A\) to \(X\) and satisfies \(\operatorname{dist}(B,K)=\operatorname{dist}(B,C)\), while \(L\) lies on the closed segment from \(B\) to \(X\) and satisfies \(\operatorname{dist}(A,L)=\operatorname{dist}(A,C)\). If \(M=(1-t)A+tL=(1-r)B+rK\) for some real numbers \(t,r\), then \(\operatorname{dist}(M,K)=\operatorname{dist}(M,L)\).
+  Proof:
+    rcases hD with ⟨⟨t, hd⟩, hdperp⟩
+    rcases hX with ⟨s, hs, hs1, hx⟩
+    rcases hK with ⟨⟨u, hu, hu1, hk⟩, hdk⟩
+    rcases hL with ⟨⟨v, hv, hv1, hl⟩, hdl⟩
+    rcases hM with ⟨⟨m, hml⟩, ⟨n, hmk⟩⟩
+    have lm (P Q : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+        AffineMap.lineMap P Q r = P + r • (Q - P) := by
+      first
+      | rw [AffineMap.lineMap_apply_module] <;> module
+      | rw [AffineMap.lineMap_apply] <;>
+          simp only [vsub_eq_sub, vadd_eq_add] <;> module
+    have dsq (P Q : EuclideanSpace ℝ (Fin 2)) :
+        dist P Q ^ 2 = inner ℝ (P - Q) (P - Q) := by
+      rw [dist_eq_norm, real_inner_self_eq_norm_sq]
+    let E := B - A
+    let F := C - D
+    let e := inner ℝ E E
+    let f := inner ℝ F F
+    have hFE : inner ℝ F E = 0 := hdperp
+    have hEF : inner ℝ E F = 0 := by
+      rw [real_inner_comm]
+      exact hFE
+    have diag (a b c d : ℝ) :
+        inner ℝ (a • E + b • F) (c • E + d • F) =
+          a * c * e + b * d * f := by
+      simp only [inner_add_left, inner_add_right, real_inner_smul_left,
+        real_inner_smul_right, hEF, hFE, mul_zero, add_zero, zero_add]
+      dsimp [e, f]
+      ring
+    have posInner (P Q : EuclideanSpace ℝ (Fin 2)) (hpq : P ≠ Q) :
+        0 < inner ℝ (P - Q) (P - Q) := by
+      rw [real_inner_self_eq_norm_sq]
+      have hp : 0 < ‖P - Q‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hpq)
+      positivity
+    have hAB : A ≠ B := by
+      intro hab
+      have hp := posInner A C hA
+      rw [← hab] at hC
+      linarith
+    have he : 0 < e := posInner B A (Ne.symm hAB)
+    have hDA : D - A = t • E := by
+      rw [hd, lm]
+      change A + t • E - A = t • E
+      abel
+    have hCA : C - A = t • E + F := by
+      rw [← hDA]
+      dsimp [F]
+      abel
+    have hAC : A - C = (-t) • E + (-1 : ℝ) • F := by
+      calc
+        A - C = -(C - A) := by abel
+        _ = _ := by rw [hCA]; module
+    have hBC : B - C = (1 - t) • E + (-1 : ℝ) • F := by
+      calc
+        B - C = E + (A - C) := by dsimp [E]; abel
+        _ = _ := by rw [hAC]; module
+    have hf0 : f = t * (1 - t) * e := by
+      rw [hAC, hBC, diag] at hC
+      linear_combination hC
+    have hae : inner ℝ (A - C) (A - C) = t * e := by
+      rw [hAC, diag]
+      linear_combination hf0
+    have hbe : inner ℝ (B - C) (B - C) = (1 - t) * e := by
+      rw [hBC, diag]
+      linear_combination hf0
+    have ht : 0 < t := by
+      have hp := posInner A C hA
+      rw [hae] at hp
+      by_contra! hh
+      exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg hh he.le)) hp
+    have ht' : 0 < 1 - t := by
+      have hp := posInner B C hB
+      rw [hbe] at hp
+      by_contra! hh
+      exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg hh he.le)) hp
+    have hf : 0 < f := by
+      rw [hf0]
+      positivity
+    have hXA : X - A = t • E + (1 - s) • F := by
+      have hDC : D - C = -F := by dsimp [F]; abel
+      rw [hx, lm, hDC]
+      calc
+        C + s • (-F) - A = (C - A) + s • (-F) := by abel
+        _ = _ := by rw [hCA]; module
+    have hXB : X - B = (t - 1) • E + (1 - s) • F := by
+      calc
+        X - B = (X - A) - E := by dsimp [E]; abel
+        _ = _ := by rw [hXA]; module
+    have hKB : K - B = (u * t - 1) • E + (u * (1 - s)) • F := by
+      rw [hk, lm]
+      calc
+        A + u • (X - A) - B = u • (X - A) - E := by dsimp [E]; abel
+        _ = _ := by rw [hXA]; module
+    have hLA : L - A = (1 + v * (t - 1)) • E + (v * (1 - s)) • F := by
+      rw [hl, lm]
+      calc
+        B + v • (X - B) - A = E + v • (X - B) := by dsimp [E]; abel
+        _ = _ := by rw [hXB]; module
+    let g := f - (1 - s) ^ 2 * f
+    have hku : t * e * (1 - u) ^ 2 = u ^ 2 * g := by
+      have hh := congrArg (fun r : ℝ => r ^ 2) hdk
+      change dist B K ^ 2 = dist B C ^ 2 at hh
+      rw [dist_comm B K] at hh
+      simp only [dsq, hKB, hBC, diag] at hh
+      dsimp [g]
+      linear_combination hh + (1 - u ^ 2) * hf0
+    have hlv : (1 - t) * e * (1 - v) ^ 2 = v ^ 2 * g := by
+      have hh := congrArg (fun r : ℝ => r ^ 2) hdl
+      change dist A L ^ 2 = dist A C ^ 2 at hh
+      rw [dist_comm A L] at hh
+      simp only [dsq, hLA, hAC, diag] at hh
+      dsimp [g]
+      linear_combination hh + (1 - v ^ 2) * hf0
+    have coeff (a b c d : ℝ) (hh : a • E + b • F = c • E + d • F) :
+        a = c ∧ b = d := by
+      have h₁ := congrArg (fun z => inner ℝ z ((1 : ℝ) • E + (0 : ℝ) • F)) hh
+      have h₂ := congrArg (fun z => inner ℝ z ((0 : ℝ) • E + (1 : ℝ) • F)) hh
+      simp only [diag, mul_one, mul_zero, zero_mul, add_zero, zero_add] at h₁ h₂
+      have hz₁ : (a - c) * e = 0 := by linear_combination h₁
+      have hz₂ : (b - d) * f = 0 := by linear_combination h₂
+      exact ⟨sub_eq_zero.mp ((mul_eq_zero.mp hz₁).resolve_right (ne_of_gt he)),
+        sub_eq_zero.mp ((mul_eq_zero.mp hz₂).resolve_right (ne_of_gt hf))⟩
+    have hleft : M - A =
+        (m * (1 + v * (t - 1))) • E + (m * (v * (1 - s))) • F := by
+      rw [hml, lm]
+      calc
+        A + m • (L - A) - A = m • (L - A) := by abel
+        _ = _ := by rw [hLA]; module
+    have hright : M - A =
+        (1 + n * (u * t - 1)) • E + (n * (u * (1 - s))) • F := by
+      rw [hmk, lm]
+      calc
+        B + n • (K - B) - A = E + n • (K - B) := by dsimp [E]; abel
+        _ = _ := by rw [hKB]; module
+    have hcfs := coeff _ _ _ _ (hleft.symm.trans hright)
+    rcases hcfs with ⟨hc₁, hc₂⟩
+    have hmv : m * v = n * u := by
+      have hz : (m * v - n * u) * (1 - s) = 0 := by linear_combination hc₂
+      exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right (by linarith))
+    have hn : 1 - n = m * (1 - v) := by
+      linear_combination -hc₁ + t * hmv
+    have hm : 1 - m = n * (1 - u) := by
+      linear_combination hn - hmv
+    have distline (P Q : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+        dist (AffineMap.lineMap P Q r) Q ^ 2 = (1 - r) ^ 2 * dist P Q ^ 2 := by
+      simp only [dsq, lm]
+      have hvec : P + r • (Q - P) - Q = (1 - r) • (P - Q) := by module
+      rw [hvec, real_inner_smul_left, real_inner_smul_right]
+      ring
+    have hsq : dist M K ^ 2 = dist M L ^ 2 := by
+      calc
+        dist M K ^ 2 = (1 - n) ^ 2 * dist B K ^ 2 := by rw [hmk, distline]
+        _ = (m * v) ^ 2 * g := by
+          rw [hn, hdk, dsq, hbe]
+          linear_combination m ^ 2 * hlv
+        _ = (n * u) ^ 2 * g := by rw [hmv]
+        _ = (1 - m) ^ 2 * dist A L ^ 2 := by
+          rw [hm, hdl, dsq, hae]
+          linear_combination -n ^ 2 * hku
+        _ = dist M L ^ 2 := by rw [hml, distline]
+    have hz : (dist M K - dist M L) * (dist M K + dist M L) = 0 := by
+      linear_combination hsq
+    rcases mul_eq_zero.mp hz with hz | hz
+    · exact sub_eq_zero.mp hz
+    · linarith [show 0 ≤ dist M K from dist_nonneg, show 0 ≤ dist M L from dist_nonneg]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (A B C D X K L M : EuclideanSpace ℝ (Fin 2)) (hA : A ≠ C) (hB : B ≠ C)
+    (hC : inner ℝ (A - C) (B - C) = 0)
+    (hD : (∃ t : ℝ, D = AffineMap.lineMap A B t) ∧ inner ℝ (C - D) (B - A) = 0)
+    (hX : ∃ s : ℝ, 0 < s ∧ s < 1 ∧ X = AffineMap.lineMap C D s)
+    (hK : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ K = AffineMap.lineMap A X u) ∧ dist B K = dist B C)
+    (hL : (∃ u : ℝ, 0 ≤ u ∧ u ≤ 1 ∧ L = AffineMap.lineMap B X u) ∧ dist A L = dist A C)
+    (hM : (∃ t : ℝ, M = AffineMap.lineMap A L t) ∧ ∃ t : ℝ, M = AffineMap.lineMap B K t) :
+    dist M K = dist M L := by
+  rcases hD with ⟨⟨t, hd⟩, hdperp⟩
+  rcases hX with ⟨s, hs, hs1, hx⟩
+  rcases hK with ⟨⟨u, hu, hu1, hk⟩, hdk⟩
+  rcases hL with ⟨⟨v, hv, hv1, hl⟩, hdl⟩
+  rcases hM with ⟨⟨m, hml⟩, ⟨n, hmk⟩⟩
+  have lm (P Q : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+      AffineMap.lineMap P Q r = P + r • (Q - P) := by
+    first
+    | rw [AffineMap.lineMap_apply_module] <;> module
+    | rw [AffineMap.lineMap_apply] <;>
+        simp only [vsub_eq_sub, vadd_eq_add] <;> module
+  have dsq (P Q : EuclideanSpace ℝ (Fin 2)) :
+      dist P Q ^ 2 = inner ℝ (P - Q) (P - Q) := by
+    rw [dist_eq_norm, real_inner_self_eq_norm_sq]
+  let E := B - A
+  let F := C - D
+  let e := inner ℝ E E
+  let f := inner ℝ F F
+  have hFE : inner ℝ F E = 0 := hdperp
+  have hEF : inner ℝ E F = 0 := by
+    rw [real_inner_comm]
+    exact hFE
+  have diag (a b c d : ℝ) :
+      inner ℝ (a • E + b • F) (c • E + d • F) =
+        a * c * e + b * d * f := by
+    simp only [inner_add_left, inner_add_right, real_inner_smul_left,
+      real_inner_smul_right, hEF, hFE, mul_zero, add_zero, zero_add]
+    dsimp [e, f]
+    ring
+  have posInner (P Q : EuclideanSpace ℝ (Fin 2)) (hpq : P ≠ Q) :
+      0 < inner ℝ (P - Q) (P - Q) := by
+    rw [real_inner_self_eq_norm_sq]
+    have hp : 0 < ‖P - Q‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hpq)
+    positivity
+  have hAB : A ≠ B := by
+    intro hab
+    have hp := posInner A C hA
+    rw [← hab] at hC
+    linarith
+  have he : 0 < e := posInner B A (Ne.symm hAB)
+  have hDA : D - A = t • E := by
+    rw [hd, lm]
+    change A + t • E - A = t • E
+    abel
+  have hCA : C - A = t • E + F := by
+    rw [← hDA]
+    dsimp [F]
+    abel
+  have hAC : A - C = (-t) • E + (-1 : ℝ) • F := by
+    calc
+      A - C = -(C - A) := by abel
+      _ = _ := by rw [hCA]; module
+  have hBC : B - C = (1 - t) • E + (-1 : ℝ) • F := by
+    calc
+      B - C = E + (A - C) := by dsimp [E]; abel
+      _ = _ := by rw [hAC]; module
+  have hf0 : f = t * (1 - t) * e := by
+    rw [hAC, hBC, diag] at hC
+    linear_combination hC
+  have hae : inner ℝ (A - C) (A - C) = t * e := by
+    rw [hAC, diag]
+    linear_combination hf0
+  have hbe : inner ℝ (B - C) (B - C) = (1 - t) * e := by
+    rw [hBC, diag]
+    linear_combination hf0
+  have ht : 0 < t := by
+    have hp := posInner A C hA
+    rw [hae] at hp
+    by_contra! hh
+    exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg hh he.le)) hp
+  have ht' : 0 < 1 - t := by
+    have hp := posInner B C hB
+    rw [hbe] at hp
+    by_contra! hh
+    exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg hh he.le)) hp
+  have hf : 0 < f := by
+    rw [hf0]
+    positivity
+  have hXA : X - A = t • E + (1 - s) • F := by
+    have hDC : D - C = -F := by dsimp [F]; abel
+    rw [hx, lm, hDC]
+    calc
+      C + s • (-F) - A = (C - A) + s • (-F) := by abel
+      _ = _ := by rw [hCA]; module
+  have hXB : X - B = (t - 1) • E + (1 - s) • F := by
+    calc
+      X - B = (X - A) - E := by dsimp [E]; abel
+      _ = _ := by rw [hXA]; module
+  have hKB : K - B = (u * t - 1) • E + (u * (1 - s)) • F := by
+    rw [hk, lm]
+    calc
+      A + u • (X - A) - B = u • (X - A) - E := by dsimp [E]; abel
+      _ = _ := by rw [hXA]; module
+  have hLA : L - A = (1 + v * (t - 1)) • E + (v * (1 - s)) • F := by
+    rw [hl, lm]
+    calc
+      B + v • (X - B) - A = E + v • (X - B) := by dsimp [E]; abel
+      _ = _ := by rw [hXB]; module
+  let g := f - (1 - s) ^ 2 * f
+  have hku : t * e * (1 - u) ^ 2 = u ^ 2 * g := by
+    have hh := congrArg (fun r : ℝ => r ^ 2) hdk
+    change dist B K ^ 2 = dist B C ^ 2 at hh
+    rw [dist_comm B K] at hh
+    simp only [dsq, hKB, hBC, diag] at hh
+    dsimp [g]
+    linear_combination hh + (1 - u ^ 2) * hf0
+  have hlv : (1 - t) * e * (1 - v) ^ 2 = v ^ 2 * g := by
+    have hh := congrArg (fun r : ℝ => r ^ 2) hdl
+    change dist A L ^ 2 = dist A C ^ 2 at hh
+    rw [dist_comm A L] at hh
+    simp only [dsq, hLA, hAC, diag] at hh
+    dsimp [g]
+    linear_combination hh + (1 - v ^ 2) * hf0
+  have coeff (a b c d : ℝ) (hh : a • E + b • F = c • E + d • F) :
+      a = c ∧ b = d := by
+    have h₁ := congrArg (fun z => inner ℝ z ((1 : ℝ) • E + (0 : ℝ) • F)) hh
+    have h₂ := congrArg (fun z => inner ℝ z ((0 : ℝ) • E + (1 : ℝ) • F)) hh
+    simp only [diag, mul_one, mul_zero, zero_mul, add_zero, zero_add] at h₁ h₂
+    have hz₁ : (a - c) * e = 0 := by linear_combination h₁
+    have hz₂ : (b - d) * f = 0 := by linear_combination h₂
+    exact ⟨sub_eq_zero.mp ((mul_eq_zero.mp hz₁).resolve_right (ne_of_gt he)),
+      sub_eq_zero.mp ((mul_eq_zero.mp hz₂).resolve_right (ne_of_gt hf))⟩
+  have hleft : M - A =
+      (m * (1 + v * (t - 1))) • E + (m * (v * (1 - s))) • F := by
+    rw [hml, lm]
+    calc
+      A + m • (L - A) - A = m • (L - A) := by abel
+      _ = _ := by rw [hLA]; module
+  have hright : M - A =
+      (1 + n * (u * t - 1)) • E + (n * (u * (1 - s))) • F := by
+    rw [hmk, lm]
+    calc
+      B + n • (K - B) - A = E + n • (K - B) := by dsimp [E]; abel
+      _ = _ := by rw [hKB]; module
+  have hcfs := coeff _ _ _ _ (hleft.symm.trans hright)
+  rcases hcfs with ⟨hc₁, hc₂⟩
+  have hmv : m * v = n * u := by
+    have hz : (m * v - n * u) * (1 - s) = 0 := by linear_combination hc₂
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right (by linarith))
+  have hn : 1 - n = m * (1 - v) := by
+    linear_combination -hc₁ + t * hmv
+  have hm : 1 - m = n * (1 - u) := by
+    linear_combination hn - hmv
+  have distline (P Q : EuclideanSpace ℝ (Fin 2)) (r : ℝ) :
+      dist (AffineMap.lineMap P Q r) Q ^ 2 = (1 - r) ^ 2 * dist P Q ^ 2 := by
+    simp only [dsq, lm]
+    have hvec : P + r • (Q - P) - Q = (1 - r) • (P - Q) := by module
+    rw [hvec, real_inner_smul_left, real_inner_smul_right]
+    ring
+  have hsq : dist M K ^ 2 = dist M L ^ 2 := by
+    calc
+      dist M K ^ 2 = (1 - n) ^ 2 * dist B K ^ 2 := by rw [hmk, distline]
+      _ = (m * v) ^ 2 * g := by
+        rw [hn, hdk, dsq, hbe]
+        linear_combination m ^ 2 * hlv
+      _ = (n * u) ^ 2 * g := by rw [hmv]
+      _ = (1 - m) ^ 2 * dist A L ^ 2 := by
+        rw [hm, hdl, dsq, hae]
+        linear_combination -n ^ 2 * hku
+      _ = dist M L ^ 2 := by rw [hml, distline]
+  have hz : (dist M K - dist M L) * (dist M K + dist M L) = 0 := by
+    linear_combination hsq
+  rcases mul_eq_zero.mp hz with hz | hz
+  · exact sub_eq_zero.mp hz
+  · linarith [show 0 ≤ dist M K from dist_nonneg, show 0 ≤ dist M L from dist_nonneg]
+
+#harness_axioms stmt_1
+
+
+job p6dgpe3hdoz2ts2k: done, $0 over 9 LLM calls
+=== end g4-03-imo2012p5 00:13:07
+=== exit 0 g4-03-imo2012p5 00:13:07
+=== g4-04-imo2013p4 00:13:07
+job vp4yyzlzdxdranql submitted (budget $0.25)
+[   0s] state → queued
+[   0s] state → running
+[   0s] split into 1 statement(s)
+[   0s] stmt_1: formalizing (statement given in Lean)
+[   9s] stmt_1: formalized
+      theorem stmt_1 (A B C H W M N O₁ O₂ X Y : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0) (hW : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ W = AffineMap.lineMap B C t) (hM : (∃ t : ℝ, M = AffineMap.lineMap C A t) ∧ inner ℝ (B - M) (A - C) = 0) (hN : (∃ t : ℝ, N = AffineMap.lineMap A B t) ∧ inner ℝ (C - N) (B - A) = 0) (hO₁ : dist O₁ B = dist O₁ W ∧ dist O₁ N = dist O₁ W) (hX : midpoint ℝ W X = O₁) (hO₂ : dist O₂ C = dist O₂ W ∧ dist O₂ M = dist O₂ W) (hY : midpoint ℝ W Y = O₂) : Collinear ℝ ({X, Y, H} : Set (EuclideanSpace ℝ (Fin 2)))
+      means: Let \(A,B,C,H,W,M,N,O_1,O_2,X,Y\) be points of the real Euclidean plane, with \(A,B,C\) affinely independent, all three angles \(\angle BAC,\angle ABC,\angle BCA\) less than \(\pi/2\), \((H-A)\cdot(C-B)=0\), and \((H-B)\cdot(A-C)=0\). Suppose \(W\) lies on the open segment \(BC\), \(M\) lies on the line through \(C\) and \(A\) with \((B-M)\cdot(A-C)=0\), and \(N\) lies on the line through \(A\) and \(B\) with \((C-N)\cdot(B-A)=0\). If \(O_1\) is equidistant from \(B,W,N\) and is the midpoint of \(WX\), and \(O_2\) is equidistant from \(C,W,M\) and is the midpoint of \(WY\), then \(X,Y,H\) are collinear.
+[  35s] stmt_1: automation: none of 9 tactics closed the goal (26.32s)
+[  35s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 6 session(s) × 2 attempt(s)
+[  62s] stmt_1: disprove-auto: automation: none of 5 tactics closed the goal (26.96s)
+[  62s] stmt_1: disproof alongside the proof search: 9router:cx/gpt-6.2-sol, 1 session(s) × 3 attempt(s)
+[  73s] stmt_1: session 1 attempt 1 (disprove): thinking… 1 tokens after 11s
+[  77s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ tactic_failed, unsolved_goals  (llm 14.8s, 0 thinking tok, lean 304ms, $0)
+[  94s] stmt_1: session 1 attempt 2 (disprove): thinking… 1 tokens after 17s
+[  96s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 1m1s
+[ 103s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.2 ✗ unsolved_goals  (llm 24.7s, 0 thinking tok, lean 487ms, $0)
+[ 104s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 1m9s
+[ 106s] stmt_1: session 1 attempt 1 (fast): thinking… 466 tokens after 1m11s
+[ 111s] stmt_1: session 6 attempt 1 (fast): thinking… 1 tokens after 1m16s
+[ 113s] stmt_1: session 1 attempt 3 (disprove): thinking… 296 tokens after 10s
+[ 114s] stmt_1: session 4 attempt 1 (fast): thinking… 453 tokens after 1m19s
+[ 116s] stmt_1: session 1 attempt 1 (fast): thinking… 961 tokens after 1m21s
+[ 117s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 1m22s
+[ 117s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 1m22s
+[ 119s] stmt_1: session 5 attempt 1 (fast): thinking… 1 tokens after 1m24s
+[ 121s] stmt_1: session 6 attempt 1 (fast): thinking… 482 tokens after 1m26s
+[ 122s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.3 ✗ unsolved_goals  (llm 18.9s, 0 thinking tok, lean 725ms, $0)
+[ 124s] stmt_1: session 4 attempt 1 (fast): thinking… 965 tokens after 1m29s
+[ 126s] stmt_1: session 1 attempt 1 (fast): thinking… 1445 tokens after 1m31s
+[ 127s] stmt_1: session 3 attempt 1 (fast): thinking… 481 tokens after 1m32s
+[ 127s] stmt_1: session 2 attempt 1 (fast): thinking… 484 tokens after 1m32s
+[ 129s] stmt_1: session 5 attempt 1 (fast): thinking… 482 tokens after 1m34s
+[ 131s] stmt_1: session 6 attempt 1 (fast): thinking… 980 tokens after 1m36s
+[ 134s] stmt_1: session 4 attempt 1 (fast): thinking… 1468 tokens after 1m39s
+[ 136s] stmt_1: session 1 attempt 1 (fast): thinking… 1929 tokens after 1m41s
+[ 137s] stmt_1: session 3 attempt 1 (fast): thinking… 971 tokens after 1m42s
+[ 137s] stmt_1: session 2 attempt 1 (fast): thinking… 949 tokens after 1m42s
+[ 139s] stmt_1: session 5 attempt 1 (fast): thinking… 968 tokens after 1m44s
+[ 141s] stmt_1: session 6 attempt 1 (fast): thinking… 1447 tokens after 1m47s
+[ 144s] stmt_1: session 4 attempt 1 (fast): thinking… 1958 tokens after 1m49s
+[ 146s] stmt_1: session 1 attempt 1 (fast): thinking… 2409 tokens after 1m51s
+[ 147s] stmt_1: session 3 attempt 1 (fast): thinking… 1461 tokens after 1m52s
+[ 147s] stmt_1: session 2 attempt 1 (fast): thinking… 1443 tokens after 1m52s
+[ 149s] stmt_1: session 5 attempt 1 (fast): thinking… 1437 tokens after 1m54s
+[ 152s] stmt_1: session 6 attempt 1 (fast): thinking… 1930 tokens after 1m57s
+[ 154s] stmt_1: session 4 attempt 1 (fast): thinking… 2446 tokens after 1m59s
+[ 156s] stmt_1: session 1 attempt 1 (fast): thinking… 2880 tokens after 2m1s
+[ 157s] stmt_1: session 2 attempt 1 (fast): thinking… 1921 tokens after 2m3s
+[ 157s] stmt_1: session 3 attempt 1 (fast): thinking… 1939 tokens after 2m3s
+[ 159s] stmt_1: session 5 attempt 1 (fast): thinking… 1931 tokens after 2m4s
+[ 162s] stmt_1: session 6 attempt 1 (fast): thinking… 2427 tokens after 2m7s
+[ 164s] stmt_1: session 4 attempt 1 (fast): thinking… 2944 tokens after 2m9s
+[ 166s] stmt_1: session 1 attempt 1 (fast): thinking… 3370 tokens after 2m11s
+[ 167s] stmt_1: session 3 attempt 1 (fast): thinking… 2428 tokens after 2m13s
+[ 168s] stmt_1: session 2 attempt 1 (fast): thinking… 2399 tokens after 2m13s
+[ 169s] stmt_1: session 5 attempt 1 (fast): thinking… 2432 tokens after 2m15s
+[ 172s] stmt_1: session 6 attempt 1 (fast): thinking… 2894 tokens after 2m17s
+[ 174s] stmt_1: session 4 attempt 1 (fast): thinking… 3441 tokens after 2m20s
+[ 176s] stmt_1: session 1 attempt 1 (fast): thinking… 3851 tokens after 2m22s
+[ 178s] stmt_1: session 3 attempt 1 (fast): thinking… 2922 tokens after 2m23s
+[ 180s] stmt_1: session 5 attempt 1 (fast): thinking… 2921 tokens after 2m25s
+[ 184s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 6.1 ✗ tactic_failed, tactic_failed, tactic_failed, tactic_failed, other, tactic_failed  (llm 139.2s, 0 thinking tok, lean 10394ms, $0)
+[ 204s] stmt_1: session 6 attempt 2 (fast): thinking… 1 tokens after 20s
+[ 214s] stmt_1: session 6 attempt 2 (fast): thinking… 485 tokens after 30s
+[ 224s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✗ unsolved_goals, unsolved_goals, tactic_failed, tactic_failed  (llm 146.3s, 0 thinking tok, lean 42582ms, $0)
+[ 224s] stmt_1: session 6 attempt 2 (fast): thinking… 975 tokens after 40s
+[ 234s] stmt_1: session 6 attempt 2 (fast): thinking… 1437 tokens after 50s
+[ 235s] stmt_1: session 4 attempt 2 (fast): thinking… 1 tokens after 11s
+[ 241s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 5.1 ✗ type_mismatch, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed  (llm 147.7s, 0 thinking tok, lean 58151ms, $0)
+[ 244s] stmt_1: session 6 attempt 2 (fast): thinking… 1913 tokens after 1m0s
+[ 245s] stmt_1: session 4 attempt 2 (fast): thinking… 466 tokens after 21s
+[ 255s] stmt_1: session 6 attempt 2 (fast): thinking… 2408 tokens after 1m10s
+[ 255s] stmt_1: session 4 attempt 2 (fast): thinking… 969 tokens after 31s
+[ 257s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✗ tactic_failed, type_mismatch, tactic_failed, tactic_failed, tactic_failed, tactic_failed  (llm 149.3s, 0 thinking tok, lean 72663ms, $0)
+[ 257s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ tactic_failed, type_mismatch, tactic_failed, tactic_failed, other, unknown_identifier, type_mismatch, unknown_identifier, type_mismatch  (llm 141.5s, 0 thinking tok, lean 17827ms, $0)
+[ 257s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ tactic_failed, tactic_failed, tactic_failed, other, unknown_identifier, unknown_identifier, unknown_identifier, unknown_identifier, unknown_identifier, unknown_identifier, unknown_identifier  (llm 143.1s, 0 thinking tok, lean 35921ms, $0)
+[ 257s] stmt_1: stage 2/3 "tools": 9router:cx/gpt-6.2-sol effort none, 2 session(s) × 3 attempt(s)
+[ 265s] stmt_1: session 6 attempt 2 (fast): thinking… 2888 tokens after 1m20s
+[ 265s] stmt_1: session 4 attempt 2 (fast): thinking… 1469 tokens after 41s
+[ 266s] stmt_1: session 5 attempt 2 (fast): thinking… 1 tokens after 25s
+[ 269s] stmt_1: session 2 attempt 2 (fast): thinking… 1 tokens after 12s
+[ 269s] stmt_1: session 1 attempt 2 (fast): thinking… 1 tokens after 12s
+[ 275s] stmt_1: session 4 attempt 2 (fast): thinking… 1959 tokens after 51s
+[ 276s] stmt_1: session 5 attempt 2 (fast): thinking… 483 tokens after 35s
+[ 277s] stmt_1: session 7 attempt 1 (tools): thinking… 1 tokens after 20s
+[ 277s] stmt_1: session 8 attempt 1 (tools): thinking… 1 tokens after 20s
+[ 278s] stmt_1: session 3 attempt 2 (fast): thinking… 1 tokens after 21s
+[ 279s] stmt_1: session 2 attempt 2 (fast): thinking… 475 tokens after 22s
+[ 280s] stmt_1: session 1 attempt 2 (fast): thinking… 466 tokens after 22s
+[ 285s] stmt_1: session 4 attempt 2 (fast): thinking… 2452 tokens after 1m1s
+[ 286s] stmt_1: session 5 attempt 2 (fast): thinking… 963 tokens after 45s
+[ 287s] stmt_1: session 3 attempt 2 (fast): thinking… 476 tokens after 31s
+[ 289s] stmt_1: session 2 attempt 2 (fast): thinking… 958 tokens after 32s
+[ 289s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 6.2 ✗ tactic_failed, timeout, timeout  (llm 87.1s, 0 thinking tok, lean 17898ms, $0)
+[ 290s] stmt_1: session 1 attempt 2 (fast): thinking… 960 tokens after 32s
+[ 292s] stmt_1: session 7 attempt 1 (tools): thinking… 1 tokens after 35s
+[ 295s] stmt_1: session 4 attempt 2 (fast): thinking… 2946 tokens after 1m11s
+[ 296s] stmt_1: session 5 attempt 2 (fast): thinking… 1435 tokens after 55s
+[ 297s] stmt_1: session 3 attempt 2 (fast): thinking… 964 tokens after 41s
+[ 299s] stmt_1: session 2 attempt 2 (fast): thinking… 1426 tokens after 42s
+[ 300s] stmt_1: session 1 attempt 2 (fast): thinking… 1448 tokens after 42s
+[ 302s] stmt_1: session 8 attempt 1 (tools): thinking… 1 tokens after 45s
+[ 305s] stmt_1: session 4 attempt 2 (fast): thinking… 3442 tokens after 1m21s
+[ 306s] stmt_1: session 5 attempt 2 (fast): thinking… 1932 tokens after 1m5s
+[ 308s] stmt_1: session 3 attempt 2 (fast): thinking… 1450 tokens after 51s
+[ 309s] stmt_1: session 2 attempt 2 (fast): thinking… 1904 tokens after 52s
+[ 310s] stmt_1: session 1 attempt 2 (fast): thinking… 1932 tokens after 52s
+[ 312s] stmt_1: session 7 attempt 1 (tools): thinking… 1 tokens after 55s
+[ 315s] stmt_1: session 4 attempt 2 (fast): thinking… 3910 tokens after 1m32s
+[ 316s] stmt_1: session 8 attempt 1 (tools): thinking… 1 tokens after 58s
+[ 316s] stmt_1: session 5 attempt 2 (fast): thinking… 2427 tokens after 1m16s
+[ 318s] stmt_1: session 3 attempt 2 (fast): thinking… 1929 tokens after 1m1s
+[ 319s] stmt_1: session 2 attempt 2 (fast): thinking… 2386 tokens after 1m2s
+[ 320s] stmt_1: session 1 attempt 2 (fast): thinking… 2419 tokens after 1m2s
+[ 323s] stmt_1: session 7 attempt 1 (tools): thinking… 1 tokens after 1m5s
+[ 326s] stmt_1: session 5 attempt 2 (fast): thinking… 2926 tokens after 1m26s
+[ 328s] stmt_1: session 3 attempt 2 (fast): thinking… 2422 tokens after 1m11s
+[ 328s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.2 ✗ tactic_failed, unsolved_goals, tactic_failed, type_mismatch  (llm 91.7s, 0 thinking tok, lean 12469ms, $0)
+[ 329s] stmt_1: session 2 attempt 2 (fast): thinking… 2867 tokens after 1m12s
+[ 330s] stmt_1: session 1 attempt 2 (fast): thinking… 2896 tokens after 1m13s
+[ 338s] stmt_1: session 3 attempt 2 (fast): thinking… 2916 tokens after 1m21s
+[ 338s] stmt_1: session 8 attempt 1 (tools): thinking… 1 tokens after 1m21s
+[ 338s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 5.2 ✗ tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed, tactic_failed  (llm 89.7s, 0 thinking tok, lean 7884ms, $0)
+[ 339s] stmt_1: session 7 attempt 1 (tools): thinking… 1 tokens after 1m22s
+[ 339s] stmt_1: session 2 attempt 2 (fast): thinking… 3315 tokens after 1m22s
+[ 340s] stmt_1: session 1 attempt 2 (fast): thinking… 3382 tokens after 1m23s
+[ 348s] stmt_1: session 3 attempt 2 (fast): thinking… 3366 tokens after 1m31s
+[ 351s] stmt_1: session 7 attempt 1 (tools): thinking… 1 tokens after 1m34s
+[ 353s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.2 ✗ tactic_failed, other  (llm 82.7s, 0 thinking tok, lean 13153ms, $0)
+[ 375s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.2 ✗ tactic_failed, other, timeout, timeout, timeout  (llm 89s, 0 thinking tok, lean 28808ms, $0)
+[ 384s] stmt_1: session 8 attempt 1 (tools): thinking… 1 tokens after 2m7s
+[ 392s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.2 ✓ verified  (llm 91.6s, 0 thinking tok, lean 44010ms, $0)
+[ 399s] stmt_1: PROVED
+[ 399s] independently re-checking 1 proof(s)…
+[ 415s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (22.3s)
+[ 415s] done: 1/1 proved
+[ 415s] state → done
+
+── stmt_1 [proved] ──
+  -- g4-04-imo2013p4: IMO 2013 Problem 4 (text in bench/problems/g4-04-imo2013p4.md). -- Written for the geometry tier g4 (2026-12-04); a classic IMO problem, likely in the -- models' training data. O₁, O₂ are the centres of ω1, ω2; WX is a -- diameter when its midpoint is O₁. theorem g4_04 (A B C H W M N O₁ O₂ X Y : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0) (hW : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ W = AffineMap.lineMap B C t) (hM : (∃ t : ℝ, M = AffineMap.lineMap C A t) ∧ inner ℝ (B - M) (A - C) = 0) (hN : (∃ t : ℝ, N = AffineMap.lineMap A B t) ∧ inner ℝ (C - N) (B - A) = 0) (hO₁ : dist O₁ B = dist O₁ W ∧ dist O₁ N = dist O₁ W) (hX : midpoint ℝ W X = O₁) (hO₂ : dist O₂ C = dist O₂ W ∧ dist O₂ M = dist O₂ W) (hY : midpoint ℝ W Y = O₂) : Collinear ℝ ({X, Y, H} : Set (EuclideanSpace ℝ (Fin 2))) := by sorry
+  Lean:  theorem stmt_1 (A B C H W M N O₁ O₂ X Y : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0) (hW : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ W = AffineMap.lineMap B C t) (hM : (∃ t : ℝ, M = AffineMap.lineMap C A t) ∧ inner ℝ (B - M) (A - C) = 0) (hN : (∃ t : ℝ, N = AffineMap.lineMap A B t) ∧ inner ℝ (C - N) (B - A) = 0) (hO₁ : dist O₁ B = dist O₁ W ∧ dist O₁ N = dist O₁ W) (hX : midpoint ℝ W X = O₁) (hO₂ : dist O₂ C = dist O₂ W ∧ dist O₂ M = dist O₂ W) (hY : midpoint ℝ W Y = O₂) : Collinear ℝ ({X, Y, H} : Set (EuclideanSpace ℝ (Fin 2)))
+  In short: The reflections of an interior point of a side of an acute triangle across the circumcenters formed using the two adjacent altitude feet are collinear with the orthocenter.
+  Means: Let \(A,B,C,H,W,M,N,O_1,O_2,X,Y\) be points of the real Euclidean plane, with \(A,B,C\) affinely independent, all three angles \(\angle BAC,\angle ABC,\angle BCA\) less than \(\pi/2\), \((H-A)\cdot(C-B)=0\), and \((H-B)\cdot(A-C)=0\). Suppose \(W\) lies on the open segment \(BC\), \(M\) lies on the line through \(C\) and \(A\) with \((B-M)\cdot(A-C)=0\), and \(N\) lies on the line through \(A\) and \(B\) with \((C-N)\cdot(B-A)=0\). If \(O_1\) is equidistant from \(B,W,N\) and is the midpoint of \(WX\), and \(O_2\) is equidistant from \(C,W,M\) and is the midpoint of \(WY\), then \(X,Y,H\) are collinear.
+  Proof:
+    let E := EuclideanSpace ℝ (Fin 2)
+    have symmInner (v w : E) : inner ℝ v w = inner ℝ w v :=
+      real_inner_comm _ _
+    have acuteInner (P Q R : E) (h : EuclideanGeometry.angle P Q R < Real.pi / 2) :
+        0 < inner ℝ (P - Q) (R - Q) := by
+      change InnerProductGeometry.angle (P - Q) (R - Q) < _ at h
+      first
+      | exact InnerProductGeometry.inner_pos_of_angle_lt_pi_div_two h
+      | exact InnerProductGeometry.angle_lt_pi_div_two_iff_inner_pos.mp h
+      | have hc : 0 < Real.cos (InnerProductGeometry.angle (P - Q) (R - Q)) :=
+          Real.cos_pos_of_mem_Ioo
+            ⟨by linarith [InnerProductGeometry.angle_nonneg (P - Q) (R - Q), Real.pi_pos], h⟩
+        rw [InnerProductGeometry.cos_angle] at hc
+        rcases div_pos_iff.mp hc with hh | hh
+        · exact hh.1
+        · exfalso
+          exact (not_lt_of_ge (mul_nonneg (norm_nonneg _) (norm_nonneg _))) hh.2
+    have diameter (T D O P : E) (hm : midpoint ℝ T D = O)
+        (hd : dist O P = dist O T) : inner ℝ (P - T) (P - D) = 0 := by
+      have hh : inner ℝ (O - P) (O - P) = inner ℝ (O - T) (O - T) := by
+        simp only [real_inner_self_eq_norm_sq]
+        rw [dist_eq_norm, dist_eq_norm] at hd
+        rw [hd]
+      have h₁ : P - T = (O - T) - (O - P) := by abel
+      have h₂ : P - D = -((O - T) + (O - P)) := by
+        rw [← hm]
+        change P - D = -((AffineMap.lineMap T D (⅟ (2 : ℝ)) - T) +
+          (AffineMap.lineMap T D (⅟ (2 : ℝ)) - P))
+        rw [AffineMap.lineMap_apply_module]
+        norm_num <;> module
+      have cancel (v w : E) (h : inner ℝ w w = inner ℝ v v) :
+          inner ℝ (v - w) (-(v + w)) = 0 := by
+        simp only [inner_neg_right, inner_sub_left, inner_add_right]
+        rw [h, symmInner v w]
+        ring
+      rw [h₁, h₂]
+      exact cancel (O - T) (O - P) hh
+    have side (P Q R T F O D : E) (r k : ℝ) (hr : r ≠ 0)
+        (hp : 0 < inner ℝ (R - Q) (P - Q))
+        (ht : T = Q + r • (R - Q)) (hf : F = Q + k • (P - Q))
+        (hfperp : inner ℝ (R - F) (P - Q) = 0)
+        (hm : midpoint ℝ T D = O) (hq : dist O Q = dist O T)
+        (hd : dist O F = dist O T) :
+        inner ℝ (R - Q) (D - Q) = 0 ∧
+          inner ℝ (P - Q) (D - Q) = (1 - r) * inner ℝ (R - Q) (P - Q) := by
+      let a := P - Q
+      let b := R - Q
+      let x := D - Q
+      have hqT : Q - T = -(r • b) := by rw [ht]; dsimp [b]; module
+      have hqD : Q - D = -x := by dsimp [x]; abel
+      have hRF : R - F = b - k • a := by rw [hf]; dsimp [a, b]; module
+      have hFT : F - T = k • a - r • b := by rw [hf, ht]; dsimp [a, b]; module
+      have hFD : F - D = k • a - x := by rw [hf]; dsimp [a, x]; module
+      have hq' := diameter T D O Q hm hq
+      rw [hqT, hqD] at hq'
+      simp only [inner_neg_left, inner_neg_right, neg_neg, real_inner_smul_left] at hq'
+      have hx : inner ℝ b x = 0 := (mul_eq_zero.mp hq').resolve_left hr
+      have hkprod : k * inner ℝ a a = inner ℝ b a := by
+        rw [hRF] at hfperp
+        change inner ℝ (b - k • a) a = 0 at hfperp
+        simp only [inner_sub_left, real_inner_smul_left] at hfperp
+        linarith
+      have hk : k ≠ 0 := by
+        intro h
+        change 0 < inner ℝ b a at hp
+        rw [h, zero_mul] at hkprod
+        linarith
+      have hn := diameter T D O F hm hd
+      rw [hFT, hFD] at hn
+      simp only [inner_sub_left, inner_sub_right, real_inner_smul_left,
+        real_inner_smul_right] at hn
+      have hh : k * (inner ℝ a x - (1 - r) * inner ℝ b a) = 0 := by
+        linear_combination -hn + k * hkprod + r * hx
+      exact ⟨hx, sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left hk)⟩
+    let a := A - B
+    let b := C - B
+    let x := X - B
+    let y := Y - C
+    let p := inner ℝ b a
+    let d := inner ℝ b b
+    let e := inner ℝ a a
+    have hp : 0 < p := by
+      change 0 < inner ℝ b a
+      rw [symmInner b a]
+      exact acuteInner A B C hacute.2.1
+    have hAC : A - C = a - b := by dsimp [a, b]; abel
+    have hCB : B - C = -b := by dsimp [b]; abel
+    have hBA : B - A = -a := by dsimp [a]; abel
+    have hd : p < d := by
+      have hh := acuteInner B C A hacute.2.2
+      rw [hCB, hAC, inner_neg_left, inner_sub_right, neg_sub] at hh
+      exact sub_pos.mp hh
+    have he : p < e := by
+      have hh := acuteInner B A C hacute.1
+      rw [hBA, show C - A = b - a by dsimp [a, b]; abel,
+        inner_neg_left, inner_sub_right, neg_sub, symmInner a b] at hh
+      exact sub_pos.mp hh
+    have hdpos : 0 < d := lt_trans hp hd
+    obtain ⟨t, ht₀, ht₁, hwt⟩ := hW
+    obtain ⟨s, hs⟩ := hN.1
+    obtain ⟨l, hl⟩ := hM.1
+    have hwB : W = B + t • b := by
+      rw [hwt, AffineMap.lineMap_apply_module]
+      dsimp [b]
+      module
+    have hwC : W = C + (1 - t) • (B - C) := by
+      rw [hwt, AffineMap.lineMap_apply_module]
+      module
+    have hnB : N = B + (1 - s) • a := by
+      rw [hs, AffineMap.lineMap_apply_module]
+      dsimp [a]
+      module
+    have hmC : M = C + l • (A - C) := by
+      rw [hl, AffineMap.lineMap_apply_module]
+      module
+    have hnperp : inner ℝ (C - N) a = 0 := by
+      simpa only [hBA, inner_neg_right, neg_eq_zero] using hN.2
+    obtain ⟨hx, hax⟩ := side A B C W N O₁ X t (1 - s)
+      ht₀.ne' hp hwB hnB hnperp hX hO₁.1 hO₁.2
+    have hpC : 0 < inner ℝ (B - C) (A - C) := acuteInner B C A hacute.2.2
+    obtain ⟨hy', hay'⟩ := side A C B W M O₂ Y (1 - t) l
+      (sub_ne_zero.mpr ht₁.ne') hpC hwC hmC hM.2 hY hO₂.1 hO₂.2
+    change inner ℝ b x = 0 at hx
+    change inner ℝ a x = (1 - t) * p at hax
+    change inner ℝ (B - C) y = 0 at hy'
+    change inner ℝ (A - C) y = (1 - (1 - t)) * inner ℝ (B - C) (A - C) at hay'
+    rw [hCB, inner_neg_left, neg_eq_zero] at hy'
+    rw [hAC, hCB] at hay'
+    simp only [inner_sub_left, inner_sub_right, inner_neg_left, hy', sub_zero] at hay'
+    have hay : inner ℝ a y = t * (d - p) := by
+      change inner ℝ a y = t * (inner ℝ b b - inner ℝ b a)
+      linear_combination hay'
+    have hHb : inner ℝ b (H - B) = p := by
+      rw [show H - A = (H - B) - a by dsimp [a]; abel] at hHA
+      change inner ℝ ((H - B) - a) b = 0 at hHA
+      rw [inner_sub_left, symmInner (H - B) b, symmInner a b] at hHA
+      exact sub_eq_zero.mp hHA
+    have hHa : inner ℝ a (H - B) = p := by
+      rw [hAC, inner_sub_right, symmInner (H - B) a,
+        symmInner (H - B) b, hHb] at hHB
+      exact sub_eq_zero.mp hHB
+    let u : ℝ := p / d
+    have hu : u * d = p := by
+      dsimp [u]
+      exact div_mul_cancel₀ p hdpos.ne'
+    let Z := AffineMap.lineMap X Y u
+    let z := Z - H
+    have hz : z = (1 - u) • x + u • y + u • b - (H - B) := by
+      dsimp only [z, Z, x, y, b]
+      rw [AffineMap.lineMap_apply_module]
+      module
+    have hzb : inner ℝ b z = 0 := by
+      rw [hz]
+      simp only [inner_sub_right, inner_add_right, real_inner_smul_right, hx, hy', hHb]
+      change (1 - u) * 0 + u * 0 + u * d - p = 0
+      linear_combination hu
+    have hza : inner ℝ a z = 0 := by
+      rw [hz]
+      simp only [inner_sub_right, inner_add_right, real_inner_smul_right, hax, hay, hHa]
+      rw [symmInner a b]
+      change (1 - u) * ((1 - t) * p) + u * (t * (d - p)) + u * p - p = 0
+      linear_combination t * hu
+    have coord (v w : E) : inner ℝ v w =
+        v.ofLp 0 * w.ofLp 0 + v.ofLp 1 * w.ofLp 1 := by
+      first
+      | rw [PiLp.inner_apply, Fin.sum_univ_two]
+        simp [Real.inner_apply, mul_comm]
+        done
+      | rw [EuclideanSpace.inner_eq_star_dotProduct]
+        simp [dotProduct, Fin.sum_univ_two, mul_comm]
+    have hg : 0 < e * d - p ^ 2 := by
+      nlinarith [mul_pos (sub_pos.mpr he) hdpos, mul_pos hp (sub_pos.mpr hd)]
+    let δ := a.ofLp 0 * b.ofLp 1 - a.ofLp 1 * b.ofLp 0
+    have hδsq : δ ^ 2 = e * d - p ^ 2 := by
+      simp only [δ, e, d, p, coord]
+      ring
+    have hδ : δ ≠ 0 := by
+      intro hh
+      rw [hh, zero_pow (by decide : (2 : ℕ) ≠ 0)] at hδsq
+      linarith
+    rw [coord] at hza hzb
+    have hz₀ : z.ofLp 0 * δ = 0 := by
+      dsimp only [δ]
+      linear_combination b.ofLp 1 * hza - a.ofLp 1 * hzb
+    have hz₁ : z.ofLp 1 * δ = 0 := by
+      dsimp only [δ]
+      linear_combination a.ofLp 0 * hzb - b.ofLp 0 * hza
+    have hz0 : z = 0 := by
+      have h₀ := (mul_eq_zero.mp hz₀).resolve_right hδ
+      have h₁ := (mul_eq_zero.mp hz₁).resolve_right hδ
+      ext i
+      fin_cases i
+      · simpa using h₀
+      · simpa using h₁
+    have hH : H = AffineMap.lineMap X Y u := by
+      change Z - H = 0 at hz0
+      exact (sub_eq_zero.mp hz0).symm
+    have hH' : H = u • (Y - X) + X := by
+      rw [hH, AffineMap.lineMap_apply_module]
+      module
+    have hc : ∀ P ∈ ({X, Y, H} : Set E), ∃ r : ℝ, P = r • (Y - X) +ᵥ X := by
+      intro P hP
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hP
+      rcases hP with rfl | rfl | rfl
+      · exact ⟨0, by simp⟩
+      · exact ⟨1, by simp [vadd_eq_add]⟩
+      · exact ⟨u, by simpa only [vadd_eq_add] using hH'⟩
+    rw [collinear_iff_exists_forall_eq_smul_vadd]
+    first
+    | exact ⟨X, Y - X, hc⟩
+    | exact ⟨Y - X, X, hc⟩
+    | exact ⟨X, Y - X, fun P hP => let ⟨r, hr⟩ := hc P hP; ⟨r, hr.symm⟩⟩
+    | exact ⟨Y - X, X, fun P hP => let ⟨r, hr⟩ := hc P hP; ⟨r, hr.symm⟩⟩
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (A B C H W M N O₁ O₂ X Y : EuclideanSpace ℝ (Fin 2))
+    (hABC : AffineIndependent ℝ ![A, B, C])
+    (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧
+      EuclideanGeometry.angle B C A < Real.pi / 2)
+    (hHA : inner ℝ (H - A) (C - B) = 0) (hHB : inner ℝ (H - B) (A - C) = 0)
+    (hW : ∃ t : ℝ, 0 < t ∧ t < 1 ∧ W = AffineMap.lineMap B C t)
+    (hM : (∃ t : ℝ, M = AffineMap.lineMap C A t) ∧ inner ℝ (B - M) (A - C) = 0)
+    (hN : (∃ t : ℝ, N = AffineMap.lineMap A B t) ∧ inner ℝ (C - N) (B - A) = 0)
+    (hO₁ : dist O₁ B = dist O₁ W ∧ dist O₁ N = dist O₁ W) (hX : midpoint ℝ W X = O₁)
+    (hO₂ : dist O₂ C = dist O₂ W ∧ dist O₂ M = dist O₂ W) (hY : midpoint ℝ W Y = O₂) :
+    Collinear ℝ ({X, Y, H} : Set (EuclideanSpace ℝ (Fin 2))) := by
+  let E := EuclideanSpace ℝ (Fin 2)
+  have symmInner (v w : E) : inner ℝ v w = inner ℝ w v :=
+    real_inner_comm _ _
+  have acuteInner (P Q R : E) (h : EuclideanGeometry.angle P Q R < Real.pi / 2) :
+      0 < inner ℝ (P - Q) (R - Q) := by
+    change InnerProductGeometry.angle (P - Q) (R - Q) < _ at h
+    first
+    | exact InnerProductGeometry.inner_pos_of_angle_lt_pi_div_two h
+    | exact InnerProductGeometry.angle_lt_pi_div_two_iff_inner_pos.mp h
+    | have hc : 0 < Real.cos (InnerProductGeometry.angle (P - Q) (R - Q)) :=
+        Real.cos_pos_of_mem_Ioo
+          ⟨by linarith [InnerProductGeometry.angle_nonneg (P - Q) (R - Q), Real.pi_pos], h⟩
+      rw [InnerProductGeometry.cos_angle] at hc
+      rcases div_pos_iff.mp hc with hh | hh
+      · exact hh.1
+      · exfalso
+        exact (not_lt_of_ge (mul_nonneg (norm_nonneg _) (norm_nonneg _))) hh.2
+  have diameter (T D O P : E) (hm : midpoint ℝ T D = O)
+      (hd : dist O P = dist O T) : inner ℝ (P - T) (P - D) = 0 := by
+    have hh : inner ℝ (O - P) (O - P) = inner ℝ (O - T) (O - T) := by
+      simp only [real_inner_self_eq_norm_sq]
+      rw [dist_eq_norm, dist_eq_norm] at hd
+      rw [hd]
+    have h₁ : P - T = (O - T) - (O - P) := by abel
+    have h₂ : P - D = -((O - T) + (O - P)) := by
+      rw [← hm]
+      change P - D = -((AffineMap.lineMap T D (⅟ (2 : ℝ)) - T) +
+        (AffineMap.lineMap T D (⅟ (2 : ℝ)) - P))
+      rw [AffineMap.lineMap_apply_module]
+      norm_num <;> module
+    have cancel (v w : E) (h : inner ℝ w w = inner ℝ v v) :
+        inner ℝ (v - w) (-(v + w)) = 0 := by
+      simp only [inner_neg_right, inner_sub_left, inner_add_right]
+      rw [h, symmInner v w]
+      ring
+    rw [h₁, h₂]
+    exact cancel (O - T) (O - P) hh
+  have side (P Q R T F O D : E) (r k : ℝ) (hr : r ≠ 0)
+      (hp : 0 < inner ℝ (R - Q) (P - Q))
+      (ht : T = Q + r • (R - Q)) (hf : F = Q + k • (P - Q))
+      (hfperp : inner ℝ (R - F) (P - Q) = 0)
+      (hm : midpoint ℝ T D = O) (hq : dist O Q = dist O T)
+      (hd : dist O F = dist O T) :
+      inner ℝ (R - Q) (D - Q) = 0 ∧
+        inner ℝ (P - Q) (D - Q) = (1 - r) * inner ℝ (R - Q) (P - Q) := by
+    let a := P - Q
+    let b := R - Q
+    let x := D - Q
+    have hqT : Q - T = -(r • b) := by rw [ht]; dsimp [b]; module
+    have hqD : Q - D = -x := by dsimp [x]; abel
+    have hRF : R - F = b - k • a := by rw [hf]; dsimp [a, b]; module
+    have hFT : F - T = k • a - r • b := by rw [hf, ht]; dsimp [a, b]; module
+    have hFD : F - D = k • a - x := by rw [hf]; dsimp [a, x]; module
+    have hq' := diameter T D O Q hm hq
+    rw [hqT, hqD] at hq'
+    simp only [inner_neg_left, inner_neg_right, neg_neg, real_inner_smul_left] at hq'
+    have hx : inner ℝ b x = 0 := (mul_eq_zero.mp hq').resolve_left hr
+    have hkprod : k * inner ℝ a a = inner ℝ b a := by
+      rw [hRF] at hfperp
+      change inner ℝ (b - k • a) a = 0 at hfperp
+      simp only [inner_sub_left, real_inner_smul_left] at hfperp
+      linarith
+    have hk : k ≠ 0 := by
+      intro h
+      change 0 < inner ℝ b a at hp
+      rw [h, zero_mul] at hkprod
+      linarith
+    have hn := diameter T D O F hm hd
+    rw [hFT, hFD] at hn
+    simp only [inner_sub_left, inner_sub_right, real_inner_smul_left,
+      real_inner_smul_right] at hn
+    have hh : k * (inner ℝ a x - (1 - r) * inner ℝ b a) = 0 := by
+      linear_combination -hn + k * hkprod + r * hx
+    exact ⟨hx, sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left hk)⟩
+  let a := A - B
+  let b := C - B
+  let x := X - B
+  let y := Y - C
+  let p := inner ℝ b a
+  let d := inner ℝ b b
+  let e := inner ℝ a a
+  have hp : 0 < p := by
+    change 0 < inner ℝ b a
+    rw [symmInner b a]
+    exact acuteInner A B C hacute.2.1
+  have hAC : A - C = a - b := by dsimp [a, b]; abel
+  have hCB : B - C = -b := by dsimp [b]; abel
+  have hBA : B - A = -a := by dsimp [a]; abel
+  have hd : p < d := by
+    have hh := acuteInner B C A hacute.2.2
+    rw [hCB, hAC, inner_neg_left, inner_sub_right, neg_sub] at hh
+    exact sub_pos.mp hh
+  have he : p < e := by
+    have hh := acuteInner B A C hacute.1
+    rw [hBA, show C - A = b - a by dsimp [a, b]; abel,
+      inner_neg_left, inner_sub_right, neg_sub, symmInner a b] at hh
+    exact sub_pos.mp hh
+  have hdpos : 0 < d := lt_trans hp hd
+  obtain ⟨t, ht₀, ht₁, hwt⟩ := hW
+  obtain ⟨s, hs⟩ := hN.1
+  obtain ⟨l, hl⟩ := hM.1
+  have hwB : W = B + t • b := by
+    rw [hwt, AffineMap.lineMap_apply_module]
+    dsimp [b]
+    module
+  have hwC : W = C + (1 - t) • (B - C) := by
+    rw [hwt, AffineMap.lineMap_apply_module]
+    module
+  have hnB : N = B + (1 - s) • a := by
+    rw [hs, AffineMap.lineMap_apply_module]
+    dsimp [a]
+    module
+  have hmC : M = C + l • (A - C) := by
+    rw [hl, AffineMap.lineMap_apply_module]
+    module
+  have hnperp : inner ℝ (C - N) a = 0 := by
+    simpa only [hBA, inner_neg_right, neg_eq_zero] using hN.2
+  obtain ⟨hx, hax⟩ := side A B C W N O₁ X t (1 - s)
+    ht₀.ne' hp hwB hnB hnperp hX hO₁.1 hO₁.2
+  have hpC : 0 < inner ℝ (B - C) (A - C) := acuteInner B C A hacute.2.2
+  obtain ⟨hy', hay'⟩ := side A C B W M O₂ Y (1 - t) l
+    (sub_ne_zero.mpr ht₁.ne') hpC hwC hmC hM.2 hY hO₂.1 hO₂.2
+  change inner ℝ b x = 0 at hx
+  change inner ℝ a x = (1 - t) * p at hax
+  change inner ℝ (B - C) y = 0 at hy'
+  change inner ℝ (A - C) y = (1 - (1 - t)) * inner ℝ (B - C) (A - C) at hay'
+  rw [hCB, inner_neg_left, neg_eq_zero] at hy'
+  rw [hAC, hCB] at hay'
+  simp only [inner_sub_left, inner_sub_right, inner_neg_left, hy', sub_zero] at hay'
+  have hay : inner ℝ a y = t * (d - p) := by
+    change inner ℝ a y = t * (inner ℝ b b - inner ℝ b a)
+    linear_combination hay'
+  have hHb : inner ℝ b (H - B) = p := by
+    rw [show H - A = (H - B) - a by dsimp [a]; abel] at hHA
+    change inner ℝ ((H - B) - a) b = 0 at hHA
+    rw [inner_sub_left, symmInner (H - B) b, symmInner a b] at hHA
+    exact sub_eq_zero.mp hHA
+  have hHa : inner ℝ a (H - B) = p := by
+    rw [hAC, inner_sub_right, symmInner (H - B) a,
+      symmInner (H - B) b, hHb] at hHB
+    exact sub_eq_zero.mp hHB
+  let u : ℝ := p / d
+  have hu : u * d = p := by
+    dsimp [u]
+    exact div_mul_cancel₀ p hdpos.ne'
+  let Z := AffineMap.lineMap X Y u
+  let z := Z - H
+  have hz : z = (1 - u) • x + u • y + u • b - (H - B) := by
+    dsimp only [z, Z, x, y, b]
+    rw [AffineMap.lineMap_apply_module]
+    module
+  have hzb : inner ℝ b z = 0 := by
+    rw [hz]
+    simp only [inner_sub_right, inner_add_right, real_inner_smul_right, hx, hy', hHb]
+    change (1 - u) * 0 + u * 0 + u * d - p = 0
+    linear_combination hu
+  have hza : inner ℝ a z = 0 := by
+    rw [hz]
+    simp only [inner_sub_right, inner_add_right, real_inner_smul_right, hax, hay, hHa]
+    rw [symmInner a b]
+    change (1 - u) * ((1 - t) * p) + u * (t * (d - p)) + u * p - p = 0
+    linear_combination t * hu
+  have coord (v w : E) : inner ℝ v w =
+      v.ofLp 0 * w.ofLp 0 + v.ofLp 1 * w.ofLp 1 := by
+    first
+    | rw [PiLp.inner_apply, Fin.sum_univ_two]
+      simp [Real.inner_apply, mul_comm]
+      done
+    | rw [EuclideanSpace.inner_eq_star_dotProduct]
+      simp [dotProduct, Fin.sum_univ_two, mul_comm]
+  have hg : 0 < e * d - p ^ 2 := by
+    nlinarith [mul_pos (sub_pos.mpr he) hdpos, mul_pos hp (sub_pos.mpr hd)]
+  let δ := a.ofLp 0 * b.ofLp 1 - a.ofLp 1 * b.ofLp 0
+  have hδsq : δ ^ 2 = e * d - p ^ 2 := by
+    simp only [δ, e, d, p, coord]
+    ring
+  have hδ : δ ≠ 0 := by
+    intro hh
+    rw [hh, zero_pow (by decide : (2 : ℕ) ≠ 0)] at hδsq
+    linarith
+  rw [coord] at hza hzb
+  have hz₀ : z.ofLp 0 * δ = 0 := by
+    dsimp only [δ]
+    linear_combination b.ofLp 1 * hza - a.ofLp 1 * hzb
+  have hz₁ : z.ofLp 1 * δ = 0 := by
+    dsimp only [δ]
+    linear_combination a.ofLp 0 * hzb - b.ofLp 0 * hza
+  have hz0 : z = 0 := by
+    have h₀ := (mul_eq_zero.mp hz₀).resolve_right hδ
+    have h₁ := (mul_eq_zero.mp hz₁).resolve_right hδ
+    ext i
+    fin_cases i
+    · simpa using h₀
+    · simpa using h₁
+  have hH : H = AffineMap.lineMap X Y u := by
+    change Z - H = 0 at hz0
+    exact (sub_eq_zero.mp hz0).symm
+  have hH' : H = u • (Y - X) + X := by
+    rw [hH, AffineMap.lineMap_apply_module]
+    module
+  have hc : ∀ P ∈ ({X, Y, H} : Set E), ∃ r : ℝ, P = r • (Y - X) +ᵥ X := by
+    intro P hP
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hP
+    rcases hP with rfl | rfl | rfl
+    · exact ⟨0, by simp⟩
+    · exact ⟨1, by simp [vadd_eq_add]⟩
+    · exact ⟨u, by simpa only [vadd_eq_add] using hH'⟩
+  rw [collinear_iff_exists_forall_eq_smul_vadd]
+  first
+  | exact ⟨X, Y - X, hc⟩
+  | exact ⟨Y - X, X, hc⟩
+  | exact ⟨X, Y - X, fun P hP => let ⟨r, hr⟩ := hc P hP; ⟨r, hr.symm⟩⟩
+  | exact ⟨Y - X, X, fun P hP => let ⟨r, hr⟩ := hc P hP; ⟨r, hr.symm⟩⟩
+
+#harness_axioms stmt_1
+
+
+job vp4yyzlzdxdranql: done, $0 over 31 LLM calls
+=== end g4-04-imo2013p4 00:20:02
+=== exit 0 g4-04-imo2013p4 00:20:02
+=== g4-05-imo2014p4 00:20:02
+job no5f42uz2shknq4z submitted (budget $0.25)
+[   0s] state → queued
+[   0s] state → running
+[   0s] split into 1 statement(s)
+[   0s] stmt_1: formalizing (statement given in Lean)
+[   8s] stmt_1: formalized
+      theorem stmt_1 (A B C P Q M N O : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hP : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ P = AffineMap.lineMap B C t) (hQ : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ Q = AffineMap.lineMap B C t) (hPA : EuclideanGeometry.angle P A B = EuclideanGeometry.angle B C A) (hQA : EuclideanGeometry.angle C A Q = EuclideanGeometry.angle A B C) (hM : P = midpoint ℝ A M) (hN : Q = midpoint ℝ A N) (hO : dist O A = dist O B ∧ dist O A = dist O C) : ∃ Z : EuclideanSpace ℝ (Fin 2), (∃ t : ℝ, Z = AffineMap.lineMap B M t) ∧ (∃ t : ℝ, Z = AffineMap.lineMap C N t) ∧ dist O Z = dist O A
+      means: Let \(A,B,C,P,Q,M,N,O\) be points in the real Euclidean plane, with \(A,B,C\) affinely independent and each of \(\angle BAC,\angle ABC,\angle BCA\) less than \(\pi/2\). Suppose \(P\) and \(Q\) each lie on the closed segment \(BC\) (each has the form \((1-t)B+tC\) for some real \(t\) with \(0\le t\le 1\)), \(\angle PAB=\angle BCA\), \(\angle CAQ=\angle ABC\), \(P\) is the midpoint of \(AM\), \(Q\) is the midpoint of \(AN\), and \(O\) is equidistant from \(A,B,C\). Then there is a point \(Z\) in the real Euclidean plane such that \(Z=(1-s)B+sM=(1-u)C+uN\) for some real numbers \(s,u\), and the distance from \(O\) to \(Z\) equals the distance from \(O\) to \(A\).
+[  31s] stmt_1: automation: none of 9 tactics closed the goal (23.57s)
+[  31s] stmt_1: stage 1/3 "fast": 9router:cx/gpt-6.2-sol effort none, 6 session(s) × 2 attempt(s)
+[  49s] stmt_1: disprove-auto: automation: none of 5 tactics closed the goal (16.83s)
+[  49s] stmt_1: disproof alongside the proof search: 9router:cx/gpt-6.2-sol, 1 session(s) × 3 attempt(s)
+[  73s] stmt_1: session 1 attempt 1 (disprove): thinking… 1 tokens after 25s
+[  84s] stmt_1: session 1 attempt 1 (disprove): thinking… 484 tokens after 35s
+[  84s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ unsolved_goals  (llm 35.2s, 0 thinking tok, lean 586ms, $0)
+[  96s] stmt_1: session 1 attempt 2 (disprove): thinking… 1 tokens after 12s
+[  97s] stmt_1: session 2 attempt 1 (fast): thinking… 1 tokens after 1m5s
+[ 100s] stmt_1: session 5 attempt 1 (fast): thinking… 1 tokens after 1m9s
+[ 106s] stmt_1: session 1 attempt 2 (disprove): thinking… 488 tokens after 22s
+[ 107s] stmt_1: session 2 attempt 1 (fast): thinking… 479 tokens after 1m15s
+[ 108s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.2 ✗ unsolved_goals  (llm 23.2s, 0 thinking tok, lean 716ms, $0)
+[ 110s] stmt_1: session 1 attempt 1 (fast): thinking… 1 tokens after 1m19s
+[ 110s] stmt_1: session 5 attempt 1 (fast): thinking… 469 tokens after 1m19s
+[ 113s] stmt_1: session 6 attempt 1 (fast): thinking… 1 tokens after 1m21s
+[ 116s] stmt_1: session 4 attempt 1 (fast): thinking… 1 tokens after 1m24s
+[ 117s] stmt_1: session 2 attempt 1 (fast): thinking… 973 tokens after 1m25s
+[ 120s] stmt_1: session 1 attempt 1 (fast): thinking… 481 tokens after 1m29s
+[ 120s] stmt_1: session 5 attempt 1 (fast): thinking… 970 tokens after 1m29s
+[ 121s] stmt_1: session 3 attempt 1 (fast): thinking… 1 tokens after 1m30s
+[ 123s] stmt_1: session 6 attempt 1 (fast): thinking… 493 tokens after 1m31s
+[ 126s] stmt_1: session 4 attempt 1 (fast): thinking… 466 tokens after 1m34s
+[ 127s] stmt_1: session 2 attempt 1 (fast): thinking… 1478 tokens after 1m35s
+[ 130s] stmt_1: session 1 attempt 1 (fast): thinking… 975 tokens after 1m39s
+[ 131s] stmt_1: session 5 attempt 1 (fast): thinking… 1470 tokens after 1m39s
+[ 131s] stmt_1: session 3 attempt 1 (fast): thinking… 487 tokens after 1m40s
+[ 133s] stmt_1: session 6 attempt 1 (fast): thinking… 984 tokens after 1m42s
+[ 136s] stmt_1: session 4 attempt 1 (fast): thinking… 933 tokens after 1m44s
+[ 137s] stmt_1: session 2 attempt 1 (fast): thinking… 1965 tokens after 1m46s
+[ 140s] stmt_1: session 1 attempt 1 (fast): thinking… 1456 tokens after 1m49s
+[ 141s] stmt_1: session 5 attempt 1 (fast): thinking… 1956 tokens after 1m49s
+[ 141s] stmt_1: session 3 attempt 1 (fast): thinking… 976 tokens after 1m50s
+[ 143s] stmt_1: session 6 attempt 1 (fast): thinking… 1490 tokens after 1m52s
+[ 146s] stmt_1: session 4 attempt 1 (fast): thinking… 1410 tokens after 1m54s
+[ 147s] stmt_1: session 1 attempt 3 (disprove): thinking… 1 tokens after 38s
+[ 147s] stmt_1: session 2 attempt 1 (fast): thinking… 2466 tokens after 1m56s
+[ 151s] stmt_1: session 1 attempt 1 (fast): thinking… 1956 tokens after 1m59s
+[ 151s] stmt_1: session 5 attempt 1 (fast): thinking… 2462 tokens after 2m0s
+[ 151s] stmt_1: session 3 attempt 1 (fast): thinking… 1451 tokens after 2m0s
+[ 153s] stmt_1: session 6 attempt 1 (fast): thinking… 1978 tokens after 2m2s
+[ 156s] stmt_1: session 4 attempt 1 (fast): thinking… 1895 tokens after 2m5s
+[ 157s] stmt_1: session 1 attempt 3 (disprove): thinking… 485 tokens after 48s
+[ 157s] stmt_1: session 2 attempt 1 (fast): thinking… 2967 tokens after 2m6s
+[ 161s] stmt_1: session 1 attempt 1 (fast): thinking… 2457 tokens after 2m9s
+[ 161s] stmt_1: session 5 attempt 1 (fast): thinking… 2942 tokens after 2m10s
+[ 161s] stmt_1: session 3 attempt 1 (fast): thinking… 1947 tokens after 2m10s
+[ 163s] stmt_1: session 6 attempt 1 (fast): thinking… 2487 tokens after 2m12s
+[ 166s] stmt_1: session 4 attempt 1 (fast): thinking… 2376 tokens after 2m15s
+[ 167s] stmt_1: session 1 attempt 3 (disprove): thinking… 981 tokens after 58s
+[ 167s] stmt_1: session 2 attempt 1 (fast): thinking… 3460 tokens after 2m16s
+[ 171s] stmt_1: session 1 attempt 1 (fast): thinking… 2952 tokens after 2m19s
+[ 171s] stmt_1: session 5 attempt 1 (fast): thinking… 3438 tokens after 2m20s
+[ 171s] stmt_1: session 3 attempt 1 (fast): thinking… 2443 tokens after 2m20s
+[ 171s] stmt_1: [disprove 9router:cx/gpt-6.2-sol] attempt 1.3 ✗ unsolved_goals  (llm 61.3s, 0 thinking tok, lean 1963ms, $0)
+[ 173s] stmt_1: session 6 attempt 1 (fast): thinking… 2986 tokens after 2m22s
+[ 176s] stmt_1: session 4 attempt 1 (fast): thinking… 2838 tokens after 2m25s
+[ 181s] stmt_1: session 1 attempt 1 (fast): thinking… 3430 tokens after 2m29s
+[ 181s] stmt_1: session 3 attempt 1 (fast): thinking… 2934 tokens after 2m30s
+[ 183s] stmt_1: session 6 attempt 1 (fast): thinking… 3473 tokens after 2m32s
+[ 185s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 2.1 ✗ other, type_mismatch, tactic_failed, tactic_failed, tactic_failed  (llm 142.5s, 0 thinking tok, lean 11092ms, $0)
+[ 186s] stmt_1: session 4 attempt 1 (fast): thinking… 3333 tokens after 2m35s
+[ 191s] stmt_1: session 3 attempt 1 (fast): thinking… 3426 tokens after 2m40s
+[ 196s] stmt_1: session 4 attempt 1 (fast): thinking… 3794 tokens after 2m45s
+[ 201s] stmt_1: session 3 attempt 1 (fast): thinking… 3931 tokens after 2m50s
+[ 202s] stmt_1: session 2 attempt 2 (fast): thinking… 1 tokens after 17s
+[ 202s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 5.1 ✗ unsolved_goals, other, type_mismatch, other, type_mismatch, other, timeout, timeout  (llm 143.1s, 0 thinking tok, lean 27898ms, $0)
+[ 206s] stmt_1: session 4 attempt 1 (fast): thinking… 4261 tokens after 2m55s
+[ 212s] stmt_1: session 2 attempt 2 (fast): thinking… 477 tokens after 27s
+[ 215s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 6.1 ✗ type_mismatch, tactic_failed, other, other  (llm 156.4s, 0 thinking tok, lean 27401ms, $0)
+[ 219s] stmt_1: session 5 attempt 2 (fast): thinking… 1 tokens after 16s
+[ 222s] stmt_1: session 2 attempt 2 (fast): thinking… 971 tokens after 37s
+[ 226s] stmt_1: session 6 attempt 2 (fast): thinking… 1 tokens after 11s
+[ 226s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 1.1 ✗ tactic_failed  (llm 159.1s, 0 thinking tok, lean 35845ms, $0)
+[ 227s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 4.1 ✗ parse, unsolved_goals  (llm 176s, 0 thinking tok, lean 19274ms, $0)
+[ 229s] stmt_1: session 5 attempt 2 (fast): thinking… 485 tokens after 27s
+[ 232s] stmt_1: session 2 attempt 2 (fast): thinking… 1468 tokens after 47s
+[ 236s] stmt_1: session 6 attempt 2 (fast): thinking… 485 tokens after 21s
+[ 239s] stmt_1: session 5 attempt 2 (fast): thinking… 975 tokens after 37s
+[ 242s] stmt_1: session 1 attempt 2 (fast): thinking… 1 tokens after 15s
+[ 242s] stmt_1: [fast 9router:cx/gpt-6.2-sol] attempt 3.1 ✓ verified  (llm 177.4s, 0 thinking tok, lean 33325ms, $0)
+[ 242s] stmt_1: PROVED
+[ 242s] independently re-checking 1 proof(s)…
+[ 262s] verified: 1/1 proof(s) confirmed by kernel re-check and axiom audit (20.4s)
+[ 263s] done: 1/1 proved
+[ 263s] state → done
+
+── stmt_1 [proved] ──
+  -- g4-05-imo2014p4: IMO 2014 Problem 4 (text in bench/problems/g4-05-imo2014p4.md). -- Written for the geometry tier g4 (2026-12-04); a classic IMO problem, likely in the -- models' training data. O is the circumcentre; "intersect on the -- circumcircle" is a common point of lines BM and CN at distance OA from O. theorem g4_05 (A B C P Q M N O : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hP : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ P = AffineMap.lineMap B C t) (hQ : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ Q = AffineMap.lineMap B C t) (hPA : EuclideanGeometry.angle P A B = EuclideanGeometry.angle B C A) (hQA : EuclideanGeometry.angle C A Q = EuclideanGeometry.angle A B C) (hM : P = midpoint ℝ A M) (hN : Q = midpoint ℝ A N) (hO : dist O A = dist O B ∧ dist O A = dist O C) : ∃ Z : EuclideanSpace ℝ (Fin 2), (∃ t : ℝ, Z = AffineMap.lineMap B M t) ∧ (∃ t : ℝ, Z = AffineMap.lineMap C N t) ∧ dist O Z = dist O A := by sorry
+  Lean:  theorem stmt_1 (A B C P Q M N O : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C]) (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧ EuclideanGeometry.angle B C A < Real.pi / 2) (hP : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ P = AffineMap.lineMap B C t) (hQ : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ Q = AffineMap.lineMap B C t) (hPA : EuclideanGeometry.angle P A B = EuclideanGeometry.angle B C A) (hQA : EuclideanGeometry.angle C A Q = EuclideanGeometry.angle A B C) (hM : P = midpoint ℝ A M) (hN : Q = midpoint ℝ A N) (hO : dist O A = dist O B ∧ dist O A = dist O C) : ∃ Z : EuclideanSpace ℝ (Fin 2), (∃ t : ℝ, Z = AffineMap.lineMap B M t) ∧ (∃ t : ℝ, Z = AffineMap.lineMap C N t) ∧ dist O Z = dist O A
+  In short: The two lines obtained by joining the side’s endpoints to the reflections of the opposite vertex across the corresponding side points have a common point on the acute triangle’s circumcircle.
+  Means: Let \(A,B,C,P,Q,M,N,O\) be points in the real Euclidean plane, with \(A,B,C\) affinely independent and each of \(\angle BAC,\angle ABC,\angle BCA\) less than \(\pi/2\). Suppose \(P\) and \(Q\) each lie on the closed segment \(BC\) (each has the form \((1-t)B+tC\) for some real \(t\) with \(0\le t\le 1\)), \(\angle PAB=\angle BCA\), \(\angle CAQ=\angle ABC\), \(P\) is the midpoint of \(AM\), \(Q\) is the midpoint of \(AN\), and \(O\) is equidistant from \(A,B,C\). Then there is a point \(Z\) in the real Euclidean plane such that \(Z=(1-s)B+sM=(1-u)C+uN\) for some real numbers \(s,u\), and the distance from \(O\) to \(Z\) equals the distance from \(O\) to \(A\).
+  Proof:
+    let V := EuclideanSpace ℝ (Fin 2)
+    let ip : V → V → ℝ := @inner ℝ V _
+    have ic (X Y : V) : ip X Y = ip Y X := by
+      simpa only [ip] using real_inner_comm Y X
+    have isl (X Y Z : V) : ip (X - Y) Z = ip X Z - ip Y Z := by
+      simp only [ip, inner_sub_left]
+    have isr (X Y Z : V) : ip X (Y - Z) = ip X Y - ip X Z := by
+      simp only [ip, inner_sub_right]
+    have inl (X Y : V) : ip (-X) Y = -ip X Y := by
+      simp only [ip, inner_neg_left]
+    have inr (X Y : V) : ip X (-Y) = -ip X Y := by
+      simp only [ip, inner_neg_right]
+    have iml (r : ℝ) (X Y : V) : ip (r • X) Y = r * ip X Y := by
+      simp only [ip, real_inner_smul_left]
+    have imr (r : ℝ) (X Y : V) : ip X (r • Y) = r * ip X Y := by
+      simp only [ip, real_inner_smul_right]
+    have ni (X : V) : ip X X = ‖X‖ ^ 2 := by
+      exact real_inner_self_eq_norm_sq X
+    have co (X Y : V) :
+        Real.cos (InnerProductGeometry.angle X Y) = ip X Y / (‖X‖ * ‖Y‖) := by
+      exact InnerProductGeometry.cos_angle X Y
+    have pos (X Y : V) (h : InnerProductGeometry.angle X Y < Real.pi / 2) :
+        0 < ip X Y := by
+      have hc : 0 < Real.cos (InnerProductGeometry.angle X Y) := by
+        apply Real.cos_pos_of_mem_Ioo
+        constructor
+        · linarith [InnerProductGeometry.angle_nonneg X Y, Real.pi_pos]
+        · exact h
+      rw [co] at hc
+      by_contra! hn
+      exact (not_lt_of_ge (div_nonpos_of_nonpos_of_nonneg hn
+        (mul_nonneg (norm_nonneg X) (norm_nonneg Y)))) hc
+    have nz (X Y : V) (h : 0 < ip X Y) : ‖X‖ * ‖Y‖ ≠ 0 := by
+      intro he
+      rcases mul_eq_zero.mp he with hX | hY
+      · have e := norm_eq_zero.mp hX
+        simp [ip, e] at h
+      · have e := norm_eq_zero.mp hY
+        simp [ip, e] at h
+    have key (U D : V) (k a x s : ℝ)
+        (hk : 0 < k) (huu : ip U U = k * a) (hud : ip U D = k * x)
+        (hdd : ip D D = k) (hg : 0 < a - x ^ 2) (hx : x < 1) (hs : 0 ≤ s)
+        (href : InnerProductGeometry.angle (-D) (U - D) < Real.pi / 2)
+        (hang : InnerProductGeometry.angle (s • D - U) (-U) =
+          InnerProductGeometry.angle (-D) (U - D)) : s = a := by
+      have hdu : ip D U = k * x := (ic D U).trans hud
+      have hd₁ : ip (s • D - U) (-U) = k * (a - s * x) := by
+        simp only [isl, inr, iml, hdu, huu]
+        ring
+      have hd₂ : ip (-D) (U - D) = k * (1 - x) := by
+        simp only [inl, isr, hdu, hdd]
+        ring
+      have hn₁ : ‖s • D - U‖ ^ 2 = k * (a - 2 * s * x + s ^ 2) := by
+        rw [← ni]
+        simp only [isl, isr, iml, imr, huu, hud, hdu, hdd]
+        ring
+      have hn₂ : ‖-U‖ ^ 2 = k * a := by
+        rw [← ni, inl, inr, neg_neg, huu]
+      have hn₃ : ‖-D‖ ^ 2 = k := by
+        rw [← ni, inl, inr, neg_neg, hdd]
+      have hn₄ : ‖U - D‖ ^ 2 = k * (a - 2 * x + 1) := by
+        rw [← ni]
+        simp only [isl, isr, huu, hud, hdu, hdd]
+        ring
+      have hp₁ := pos (s • D - U) (-U) (hang.trans_lt href)
+      have hp₂ := pos (-D) (U - D) href
+      have hdiv :
+          ip (s • D - U) (-U) / (‖s • D - U‖ * ‖-U‖) =
+            ip (-D) (U - D) / (‖-D‖ * ‖U - D‖) := by
+        simpa only [co] using congrArg Real.cos hang
+      have he := (div_eq_div_iff (nz _ _ hp₁) (nz _ _ hp₂)).mp hdiv
+      have he₂ := congrArg (fun r : ℝ => r ^ 2) he
+      change (ip (s • D - U) (-U) * (‖-D‖ * ‖U - D‖)) ^ 2 =
+        (ip (-D) (U - D) * (‖s • D - U‖ * ‖-U‖)) ^ 2 at he₂
+      simp only [mul_pow, hn₁, hn₂, hn₃, hn₄, hd₁, hd₂] at he₂
+      have hf : k ^ 4 * ((a - x ^ 2) * ((a - s * x) ^ 2 - (s * (1 - x)) ^ 2)) = 0 := by
+        linear_combination he₂
+      have hsq : (a - s * x) ^ 2 - (s * (1 - x)) ^ 2 = 0 :=
+        (mul_eq_zero.mp ((mul_eq_zero.mp hf).resolve_left (pow_ne_zero _ hk.ne'))).resolve_left hg.ne'
+      have hp : 0 < a - s * x := by
+        rw [hd₁] at hp₁
+        by_contra! h
+        exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos hk.le h)) hp₁
+      have hsum : 0 < (a - s * x) + s * (1 - x) :=
+        add_pos_of_pos_of_nonneg hp (mul_nonneg hs (sub_nonneg.mpr hx.le))
+      have hfactor : ((a - s * x) - s * (1 - x)) * ((a - s * x) + s * (1 - x)) = 0 := by
+        linear_combination hsq
+      have hz := (mul_eq_zero.mp hfactor).resolve_right hsum.ne'
+      linarith only [show (a - s * x) - s * (1 - x) = a - s by ring, hz]
+    let u : V := A - B
+    let v : V := C - B
+    let w : V := O - B
+    have hBA : B - A = -u := by dsimp [u]; abel
+    have hCA : C - A = v - u := by dsimp [u, v]; abel
+    have hBC : B - C = -v := by dsimp [v]; abel
+    have hAC : A - C = u - v := by dsimp [u, v]; abel
+    change InnerProductGeometry.angle (B - A) (C - A) < Real.pi / 2 ∧
+      InnerProductGeometry.angle u v < Real.pi / 2 ∧
+      InnerProductGeometry.angle (B - C) (A - C) < Real.pi / 2 at hacute
+    rw [hBA, hCA, hBC, hAC] at hacute
+    have huvpos := pos u v hacute.2.1
+    let c : ℝ := ip v v
+    have hc : 0 < c := by
+      change 0 < ip v v
+      rw [ni]
+      have hv : v ≠ 0 := by
+        intro e
+        simp [ip, e] at huvpos
+      exact pow_pos (norm_pos_iff.mpr hv) _
+    let x : ℝ := ip u v / c
+    let a : ℝ := ip u u / c
+    have hvv : ip v v = c := rfl
+    have huv : ip u v = c * x := by
+      dsimp only [x]
+      field_simp [hc.ne']
+      <;> ring
+    have hvu : ip v u = c * x := (ic v u).trans huv
+    have huu : ip u u = c * a := by
+      dsimp only [a]
+      field_simp [hc.ne']
+      <;> ring
+    have hx₀ : 0 < x := div_pos huvpos hc
+    have hx₁ : x < 1 := by
+      have h := pos (-v) (u - v) hacute.2.2
+      simp only [inl, isr, hvu, hvv] at h
+      by_contra! hn
+      have hh := mul_nonneg hc.le (sub_nonneg.mpr hn)
+      nlinarith only [h, hh]
+    have hax : x < a := by
+      have h := pos (-u) (v - u) hacute.1
+      simp only [inl, isr, huv, huu] at h
+      by_contra! hn
+      have hh := mul_nonneg hc.le (sub_nonneg.mpr hn)
+      nlinarith only [h, hh]
+    have hg : 0 < a - x ^ 2 := by
+      have hh := mul_pos hx₀ (sub_pos.mpr hx₁)
+      nlinarith only [hh, hax]
+    let b : ℝ := a - 2 * x + 1
+    have hbb : ip (u - v) (u - v) = c * b := by
+      simp only [isl, isr, huu, huv, hvu, hvv, b]
+      ring
+    have hbx : ip (u - v) (-v) = c * (1 - x) := by
+      simp only [inr, isl, huv, hvv]
+      ring
+    have hcc : ip (-v) (-v) = c := by rw [inl, inr, neg_neg, hvv]
+    obtain ⟨p, hp, hp₁, hpP⟩ := hP
+    obtain ⟨q, hq, hq₁, hqQ⟩ := hQ
+    change P = p • v + B at hpP
+    change Q = q • v + B at hqQ
+    have hpvec : P - A = p • v - u := by rw [hpP]; dsimp [u]; abel
+    have hqvec : Q - A = (1 - q) • (-v) - (u - v) := by
+      rw [hqQ]
+      dsimp [u]
+      module
+    change InnerProductGeometry.angle (P - A) (B - A) =
+      InnerProductGeometry.angle (B - C) (A - C) at hPA
+    rw [hpvec, hBA, hBC, hAC] at hPA
+    have hpa : p = a := key u v c a x p hc huu huv hvv hg hx₁ hp hacute.2.2 hPA
+    change InnerProductGeometry.angle (C - A) (Q - A) =
+      InnerProductGeometry.angle u v at hQA
+    have he₁ : v - u = -(u - v) := by abel
+    have he₂ : u - v - (-v) = u := by abel
+    have href : InnerProductGeometry.angle (-(-v)) (u - v - (-v)) < Real.pi / 2 := by
+      rw [neg_neg, he₂, InnerProductGeometry.angle_comm]
+      exact hacute.2.1
+    have hqa : 1 - q = b := by
+      apply key (u - v) (-v) c b (1 - x) (1 - q) hc hbb hbx hcc
+      · dsimp [b]
+        nlinarith only [hg]
+      · linarith
+      · exact sub_nonneg.mpr hq₁
+      · exact href
+      · rw [neg_neg, he₂]
+        rw [hCA, he₁, hqvec] at hQA
+        simpa only [InnerProductGeometry.angle_comm] using hQA
+    have hmid (X Y K : V) (h : K = midpoint ℝ X Y) :
+        Y - B = (2 : ℝ) • (K - B) - (X - B) := by
+      first
+      | change K = (⅟ (2 : ℝ)) • (Y - X) + X at h
+        simp only [invOf_eq_inv] at h
+      | change K = (1 / 2 : ℝ) • (Y - X) + X at h
+      rw [h]
+      module
+    have hm : M - B = (2 * a) • v - u := by
+      rw [hmid A M P hM, hpP, hpa]
+      change (2 : ℝ) • (a • v + B - B) - u = _
+      module
+    have hn : N - C = (2 * (1 - b) - 1) • v - u := by
+      have hnb := hmid A N Q hN
+      rw [hqQ] at hnb
+      have hq' : q = 1 - b := by linarith
+      rw [hq'] at hnb
+      have hnc : N - C = (N - B) - v := by dsimp [v]; abel
+      rw [hnc, hnb]
+      change (2 : ℝ) • ((1 - b) • v + B - B) - u - v = _
+      module
+    let d : ℝ := 4 * a - 4 * x + 1
+    have hd : 0 < d := by dsimp [d]; linarith
+    let t : ℝ := 1 / d
+    have ht : t * d = 1 := by
+      dsimp only [t]
+      field_simp [hd.ne']
+    have hdir : (M - B) - (N - C) = d • v := by
+      rw [hm, hn]
+      dsimp only [d, b]
+      module
+    have hlines : t • (M - B) + B = t • (N - C) + C := by
+      have hs := congrArg (fun Y : V => t • Y) hdir
+      change t • ((M - B) - (N - C)) = t • (d • v) at hs
+      rw [smul_sub, smul_smul, ht, one_smul] at hs
+      apply sub_eq_zero.mp
+      calc
+        _ = (t • (M - B) - t • (N - C)) - v := by dsimp [v]; abel
+        _ = 0 := by rw [hs, sub_self]
+    have hexpand (Y : V) :
+        ip (w - Y) (w - Y) = ip w w - 2 * ip w Y + ip Y Y := by
+      simp only [isl, isr]
+      rw [ic Y w]
+      ring
+    have hwuNorm : ‖w - u‖ = ‖w‖ := by
+      have he : O - A = w - u := by dsimp [w, u]; abel
+      simpa only [dist_eq_norm, he] using hO.1
+    have hwvNorm : ‖w - v‖ = ‖w‖ := by
+      have he : O - C = w - v := by dsimp [w, v]; abel
+      simpa only [dist_eq_norm, he] using hO.2.symm.trans hO.1
+    have hwu : ip w u = c * a / 2 := by
+      have he : ip (w - u) (w - u) = ip w w := by rw [ni, ni, hwuNorm]
+      rw [hexpand, huu] at he
+      linarith
+    have hwv : ip w v = c / 2 := by
+      have he : ip (w - v) (w - v) = ip w w := by rw [ni, ni, hwvNorm]
+      rw [hexpand, hvv] at he
+      linarith
+    have hmLen : ip (M - B) (M - B) = c * a * d := by
+      rw [hm]
+      simp only [isl, isr, iml, imr, hvv, huv, hvu, huu, d]
+      ring
+    have hmProj : ip w (M - B) = c * a / 2 := by
+      rw [hm, isr, imr, hwv, hwu]
+      ring
+    have hcircle : ip (w - t • (M - B)) (w - t • (M - B)) = ip w w := by
+      simp only [hexpand, iml, imr, hmLen, hmProj]
+      calc
+        _ = ip w w + (t * (c * a)) * (t * d - 1) := by ring
+        _ = ip w w := by simp [ht]
+    rw [ni, ni] at hcircle
+    have hdist : ‖w - t • (M - B)‖ = ‖w‖ := by
+      have hf : (‖w - t • (M - B)‖ - ‖w‖) * (‖w - t • (M - B)‖ + ‖w‖) = 0 := by
+        linear_combination hcircle
+      rcases mul_eq_zero.mp hf with h | h <;>
+        linarith [norm_nonneg w, norm_nonneg (w - t • (M - B))]
+    refine ⟨t • (M - B) + B, ⟨t, rfl⟩, ⟨t, ?_⟩, ?_⟩
+    · change t • (M - B) + B = t • (N - C) + C
+      exact hlines
+    · rw [dist_eq_norm, dist_eq_norm]
+      have he : O - (t • (M - B) + B) = w - t • (M - B) := by
+        dsimp [w]
+        abel
+      have ha : O - A = w - u := by dsimp [w, u]; abel
+      rw [he, ha, hdist, hwuNorm]
+  Independently verified (kernel re-check; axioms: propext, Classical.choice, Quot.sound)
+
+── Lean file ──
+import Mathlib
+import Harness
+
+theorem stmt_1 (A B C P Q M N O : EuclideanSpace ℝ (Fin 2)) (hABC : AffineIndependent ℝ ![A, B, C])
+    (hacute : EuclideanGeometry.angle B A C < Real.pi / 2 ∧ EuclideanGeometry.angle A B C < Real.pi / 2 ∧
+      EuclideanGeometry.angle B C A < Real.pi / 2)
+    (hP : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ P = AffineMap.lineMap B C t)
+    (hQ : ∃ t : ℝ, 0 ≤ t ∧ t ≤ 1 ∧ Q = AffineMap.lineMap B C t)
+    (hPA : EuclideanGeometry.angle P A B = EuclideanGeometry.angle B C A)
+    (hQA : EuclideanGeometry.angle C A Q = EuclideanGeometry.angle A B C)
+    (hM : P = midpoint ℝ A M) (hN : Q = midpoint ℝ A N)
+    (hO : dist O A = dist O B ∧ dist O A = dist O C) :
+    ∃ Z : EuclideanSpace ℝ (Fin 2), (∃ t : ℝ, Z = AffineMap.lineMap B M t) ∧
+      (∃ t : ℝ, Z = AffineMap.lineMap C N t) ∧ dist O Z = dist O A := by
+  let V := EuclideanSpace ℝ (Fin 2)
+  let ip : V → V → ℝ := @inner ℝ V _
+  have ic (X Y : V) : ip X Y = ip Y X := by
+    simpa only [ip] using real_inner_comm Y X
+  have isl (X Y Z : V) : ip (X - Y) Z = ip X Z - ip Y Z := by
+    simp only [ip, inner_sub_left]
+  have isr (X Y Z : V) : ip X (Y - Z) = ip X Y - ip X Z := by
+    simp only [ip, inner_sub_right]
+  have inl (X Y : V) : ip (-X) Y = -ip X Y := by
+    simp only [ip, inner_neg_left]
+  have inr (X Y : V) : ip X (-Y) = -ip X Y := by
+    simp only [ip, inner_neg_right]
+  have iml (r : ℝ) (X Y : V) : ip (r • X) Y = r * ip X Y := by
+    simp only [ip, real_inner_smul_left]
+  have imr (r : ℝ) (X Y : V) : ip X (r • Y) = r * ip X Y := by
+    simp only [ip, real_inner_smul_right]
+  have ni (X : V) : ip X X = ‖X‖ ^ 2 := by
+    exact real_inner_self_eq_norm_sq X
+  have co (X Y : V) :
+      Real.cos (InnerProductGeometry.angle X Y) = ip X Y / (‖X‖ * ‖Y‖) := by
+    exact InnerProductGeometry.cos_angle X Y
+  have pos (X Y : V) (h : InnerProductGeometry.angle X Y < Real.pi / 2) :
+      0 < ip X Y := by
+    have hc : 0 < Real.cos (InnerProductGeometry.angle X Y) := by
+      apply Real.cos_pos_of_mem_Ioo
+      constructor
+      · linarith [InnerProductGeometry.angle_nonneg X Y, Real.pi_pos]
+      · exact h
+    rw [co] at hc
+    by_contra! hn
+    exact (not_lt_of_ge (div_nonpos_of_nonpos_of_nonneg hn
+      (mul_nonneg (norm_nonneg X) (norm_nonneg Y)))) hc
+  have nz (X Y : V) (h : 0 < ip X Y) : ‖X‖ * ‖Y‖ ≠ 0 := by
+    intro he
+    rcases mul_eq_zero.mp he with hX | hY
+    · have e := norm_eq_zero.mp hX
+      simp [ip, e] at h
+    · have e := norm_eq_zero.mp hY
+      simp [ip, e] at h
+  have key (U D : V) (k a x s : ℝ)
+      (hk : 0 < k) (huu : ip U U = k * a) (hud : ip U D = k * x)
+      (hdd : ip D D = k) (hg : 0 < a - x ^ 2) (hx : x < 1) (hs : 0 ≤ s)
+      (href : InnerProductGeometry.angle (-D) (U - D) < Real.pi / 2)
+      (hang : InnerProductGeometry.angle (s • D - U) (-U) =
+        InnerProductGeometry.angle (-D) (U - D)) : s = a := by
+    have hdu : ip D U = k * x := (ic D U).trans hud
+    have hd₁ : ip (s • D - U) (-U) = k * (a - s * x) := by
+      simp only [isl, inr, iml, hdu, huu]
+      ring
+    have hd₂ : ip (-D) (U - D) = k * (1 - x) := by
+      simp only [inl, isr, hdu, hdd]
+      ring
+    have hn₁ : ‖s • D - U‖ ^ 2 = k * (a - 2 * s * x + s ^ 2) := by
+      rw [← ni]
+      simp only [isl, isr, iml, imr, huu, hud, hdu, hdd]
+      ring
+    have hn₂ : ‖-U‖ ^ 2 = k * a := by
+      rw [← ni, inl, inr, neg_neg, huu]
+    have hn₃ : ‖-D‖ ^ 2 = k := by
+      rw [← ni, inl, inr, neg_neg, hdd]
+    have hn₄ : ‖U - D‖ ^ 2 = k * (a - 2 * x + 1) := by
+      rw [← ni]
+      simp only [isl, isr, huu, hud, hdu, hdd]
+      ring
+    have hp₁ := pos (s • D - U) (-U) (hang.trans_lt href)
+    have hp₂ := pos (-D) (U - D) href
+    have hdiv :
+        ip (s • D - U) (-U) / (‖s • D - U‖ * ‖-U‖) =
+          ip (-D) (U - D) / (‖-D‖ * ‖U - D‖) := by
+      simpa only [co] using congrArg Real.cos hang
+    have he := (div_eq_div_iff (nz _ _ hp₁) (nz _ _ hp₂)).mp hdiv
+    have he₂ := congrArg (fun r : ℝ => r ^ 2) he
+    change (ip (s • D - U) (-U) * (‖-D‖ * ‖U - D‖)) ^ 2 =
+      (ip (-D) (U - D) * (‖s • D - U‖ * ‖-U‖)) ^ 2 at he₂
+    simp only [mul_pow, hn₁, hn₂, hn₃, hn₄, hd₁, hd₂] at he₂
+    have hf : k ^ 4 * ((a - x ^ 2) * ((a - s * x) ^ 2 - (s * (1 - x)) ^ 2)) = 0 := by
+      linear_combination he₂
+    have hsq : (a - s * x) ^ 2 - (s * (1 - x)) ^ 2 = 0 :=
+      (mul_eq_zero.mp ((mul_eq_zero.mp hf).resolve_left (pow_ne_zero _ hk.ne'))).resolve_left hg.ne'
+    have hp : 0 < a - s * x := by
+      rw [hd₁] at hp₁
+      by_contra! h
+      exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos hk.le h)) hp₁
+    have hsum : 0 < (a - s * x) + s * (1 - x) :=
+      add_pos_of_pos_of_nonneg hp (mul_nonneg hs (sub_nonneg.mpr hx.le))
+    have hfactor : ((a - s * x) - s * (1 - x)) * ((a - s * x) + s * (1 - x)) = 0 := by
+      linear_combination hsq
+    have hz := (mul_eq_zero.mp hfactor).resolve_right hsum.ne'
+    linarith only [show (a - s * x) - s * (1 - x) = a - s by ring, hz]
+  let u : V := A - B
+  let v : V := C - B
+  let w : V := O - B
+  have hBA : B - A = -u := by dsimp [u]; abel
+  have hCA : C - A = v - u := by dsimp [u, v]; abel
+  have hBC : B - C = -v := by dsimp [v]; abel
+  have hAC : A - C = u - v := by dsimp [u, v]; abel
+  change InnerProductGeometry.angle (B - A) (C - A) < Real.pi / 2 ∧
+    InnerProductGeometry.angle u v < Real.pi / 2 ∧
+    InnerProductGeometry.angle (B - C) (A - C) < Real.pi / 2 at hacute
+  rw [hBA, hCA, hBC, hAC] at hacute
+  have huvpos := pos u v hacute.2.1
+  let c : ℝ := ip v v
+  have hc : 0 < c := by
+    change 0 < ip v v
+    rw [ni]
+    have hv : v ≠ 0 := by
+      intro e
+      simp [ip, e] at huvpos
+    exact pow_pos (norm_pos_iff.mpr hv) _
+  let x : ℝ := ip u v / c
+  let a : ℝ := ip u u / c
+  have hvv : ip v v = c := rfl
+  have huv : ip u v = c * x := by
+    dsimp only [x]
+    field_simp [hc.ne']
+    <;> ring
+  have hvu : ip v u = c * x := (ic v u).trans huv
+  have huu : ip u u = c * a := by
+    dsimp only [a]
+    field_simp [hc.ne']
+    <;> ring
+  have hx₀ : 0 < x := div_pos huvpos hc
+  have hx₁ : x < 1 := by
+    have h := pos (-v) (u - v) hacute.2.2
+    simp only [inl, isr, hvu, hvv] at h
+    by_contra! hn
+    have hh := mul_nonneg hc.le (sub_nonneg.mpr hn)
+    nlinarith only [h, hh]
+  have hax : x < a := by
+    have h := pos (-u) (v - u) hacute.1
+    simp only [inl, isr, huv, huu] at h
+    by_contra! hn
+    have hh := mul_nonneg hc.le (sub_nonneg.mpr hn)
+    nlinarith only [h, hh]
+  have hg : 0 < a - x ^ 2 := by
+    have hh := mul_pos hx₀ (sub_pos.mpr hx₁)
+    nlinarith only [hh, hax]
+  let b : ℝ := a - 2 * x + 1
+  have hbb : ip (u - v) (u - v) = c * b := by
+    simp only [isl, isr, huu, huv, hvu, hvv, b]
+    ring
+  have hbx : ip (u - v) (-v) = c * (1 - x) := by
+    simp only [inr, isl, huv, hvv]
+    ring
+  have hcc : ip (-v) (-v) = c := by rw [inl, inr, neg_neg, hvv]
+  obtain ⟨p, hp, hp₁, hpP⟩ := hP
+  obtain ⟨q, hq, hq₁, hqQ⟩ := hQ
+  change P = p • v + B at hpP
+  change Q = q • v + B at hqQ
+  have hpvec : P - A = p • v - u := by rw [hpP]; dsimp [u]; abel
+  have hqvec : Q - A = (1 - q) • (-v) - (u - v) := by
+    rw [hqQ]
+    dsimp [u]
+    module
+  change InnerProductGeometry.angle (P - A) (B - A) =
+    InnerProductGeometry.angle (B - C) (A - C) at hPA
+  rw [hpvec, hBA, hBC, hAC] at hPA
+  have hpa : p = a := key u v c a x p hc huu huv hvv hg hx₁ hp hacute.2.2 hPA
+  change InnerProductGeometry.angle (C - A) (Q - A) =
+    InnerProductGeometry.angle u v at hQA
+  have he₁ : v - u = -(u - v) := by abel
+  have he₂ : u - v - (-v) = u := by abel
+  have href : InnerProductGeometry.angle (-(-v)) (u - v - (-v)) < Real.pi / 2 := by
+    rw [neg_neg, he₂, InnerProductGeometry.angle_comm]
+    exact hacute.2.1
+  have hqa : 1 - q = b := by
+    apply key (u - v) (-v) c b (1 - x) (1 - q) hc hbb hbx hcc
+    · dsimp [b]
+      nlinarith only [hg]
+    · linarith
+    · exact sub_nonneg.mpr hq₁
+    · exact href
+    · rw [neg_neg, he₂]
+      rw [hCA, he₁, hqvec] at hQA
+      simpa only [InnerProductGeometry.angle_comm] using hQA
+  have hmid (X Y K : V) (h : K = midpoint ℝ X Y) :
+      Y - B = (2 : ℝ) • (K - B) - (X - B) := by
+    first
+    | change K = (⅟ (2 : ℝ)) • (Y - X) + X at h
+      simp only [invOf_eq_inv] at h
+    | change K = (1 / 2 : ℝ) • (Y - X) + X at h
+    rw [h]
+    module
+  have hm : M - B = (2 * a) • v - u := by
+    rw [hmid A M P hM, hpP, hpa]
+    change (2 : ℝ) • (a • v + B - B) - u = _
+    module
+  have hn : N - C = (2 * (1 - b) - 1) • v - u := by
+    have hnb := hmid A N Q hN
+    rw [hqQ] at hnb
+    have hq' : q = 1 - b := by linarith
+    rw [hq'] at hnb
+    have hnc : N - C = (N - B) - v := by dsimp [v]; abel
+    rw [hnc, hnb]
+    change (2 : ℝ) • ((1 - b) • v + B - B) - u - v = _
+    module
+  let d : ℝ := 4 * a - 4 * x + 1
+  have hd : 0 < d := by dsimp [d]; linarith
+  let t : ℝ := 1 / d
+  have ht : t * d = 1 := by
+    dsimp only [t]
+    field_simp [hd.ne']
+  have hdir : (M - B) - (N - C) = d • v := by
+    rw [hm, hn]
+    dsimp only [d, b]
+    module
+  have hlines : t • (M - B) + B = t • (N - C) + C := by
+    have hs := congrArg (fun Y : V => t • Y) hdir
+    change t • ((M - B) - (N - C)) = t • (d • v) at hs
+    rw [smul_sub, smul_smul, ht, one_smul] at hs
+    apply sub_eq_zero.mp
+    calc
+      _ = (t • (M - B) - t • (N - C)) - v := by dsimp [v]; abel
+      _ = 0 := by rw [hs, sub_self]
+  have hexpand (Y : V) :
+      ip (w - Y) (w - Y) = ip w w - 2 * ip w Y + ip Y Y := by
+    simp only [isl, isr]
+    rw [ic Y w]
+    ring
+  have hwuNorm : ‖w - u‖ = ‖w‖ := by
+    have he : O - A = w - u := by dsimp [w, u]; abel
+    simpa only [dist_eq_norm, he] using hO.1
+  have hwvNorm : ‖w - v‖ = ‖w‖ := by
+    have he : O - C = w - v := by dsimp [w, v]; abel
+    simpa only [dist_eq_norm, he] using hO.2.symm.trans hO.1
+  have hwu : ip w u = c * a / 2 := by
+    have he : ip (w - u) (w - u) = ip w w := by rw [ni, ni, hwuNorm]
+    rw [hexpand, huu] at he
+    linarith
+  have hwv : ip w v = c / 2 := by
+    have he : ip (w - v) (w - v) = ip w w := by rw [ni, ni, hwvNorm]
+    rw [hexpand, hvv] at he
+    linarith
+  have hmLen : ip (M - B) (M - B) = c * a * d := by
+    rw [hm]
+    simp only [isl, isr, iml, imr, hvv, huv, hvu, huu, d]
+    ring
+  have hmProj : ip w (M - B) = c * a / 2 := by
+    rw [hm, isr, imr, hwv, hwu]
+    ring
+  have hcircle : ip (w - t • (M - B)) (w - t • (M - B)) = ip w w := by
+    simp only [hexpand, iml, imr, hmLen, hmProj]
+    calc
+      _ = ip w w + (t * (c * a)) * (t * d - 1) := by ring
+      _ = ip w w := by simp [ht]
+  rw [ni, ni] at hcircle
+  have hdist : ‖w - t • (M - B)‖ = ‖w‖ := by
+    have hf : (‖w - t • (M - B)‖ - ‖w‖) * (‖w - t • (M - B)‖ + ‖w‖) = 0 := by
+      linear_combination hcircle
+    rcases mul_eq_zero.mp hf with h | h <;>
+      linarith [norm_nonneg w, norm_nonneg (w - t • (M - B))]
+  refine ⟨t • (M - B) + B, ⟨t, rfl⟩, ⟨t, ?_⟩, ?_⟩
+  · change t • (M - B) + B = t • (N - C) + C
+    exact hlines
+  · rw [dist_eq_norm, dist_eq_norm]
+    have he : O - (t • (M - B) + B) = w - t • (M - B) := by
+      dsimp [w]
+      abel
+    have ha : O - A = w - u := by dsimp [w, u]; abel
+    rw [he, ha, hdist, hwuNorm]
+
+#harness_axioms stmt_1
+
+
+job no5f42uz2shknq4z: done, $0 over 10 LLM calls
+=== end g4-05-imo2014p4 00:24:25
+=== exit 0 g4-05-imo2014p4 00:24:25
+PHASE 1 DONE 00:24:25; phase 2: none
+G4 DONE 00:24:25

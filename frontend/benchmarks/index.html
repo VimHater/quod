@@ -65,6 +65,7 @@
           <tbody>
             <tr><td>Baseline on fixed Lean statements, tiers 1–5 (25)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">25/25</td><td class="num">32m06s</td><td class="by">proof search only; all but A2 in the fast stage</td></tr>
             <tr><td>Baseline, geometry tiers g1–g3 (6)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">5/6</td><td class="num">68m</td><td class="by">classic geometry in under 2.5 min each; IMO 2026 P2 failed at the 50-min limit</td></tr>
+            <tr><td>Baseline, geometry tier g4 (5 IMO problems)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">5/5</td><td class="num">20m48s</td><td class="by">all in the fast stage, by coordinate algebra; classic problems</td></tr>
             <tr><td>Suite tiers 1–4 (20 classic problems)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">20/20</td><td class="num">16m42s</td><td class="by">all in the fast stage</td></tr>
             <tr><td>Suite tier 5 (IMO 2025 Shortlist)</td><td class="by">GPT-6.2-sol / GPT-6.2-sol</td><td class="ok">5/5</td><td class="num">30m26s</td><td class="by">A2 needed the tools stage; after the speed changes A2 took 3m24s, N5 3m40s</td></tr>
             <tr><td>IMO 2026 P1 (2 parts)</td><td class="by">Claude Opus 5.5 / DeepSeek Flash</td><td class="ok">2/2</td><td class="num">4m14s–4m37s</td><td class="by">fastest; $0.54–0.87 at list price</td></tr>
@@ -80,7 +81,7 @@
     <section aria-labelledby="results">
       <div class="section-head">
         <h2 id="results">Results</h2>
-        <span>Baseline on fixed Lean statements · GPT-6.2-sol for prover and aux · 2026-12-04 · 30/31</span>
+        <span>Baseline on fixed Lean statements · GPT-6.2-sol for prover and aux · 2026-12-04 (g4: 2026-12-05) · 35/36</span>
       </div>
       <div class="legend" aria-hidden="true"><span><i style="background: var(--accent)"></i>fast stage or automation</span><span><i style="background: var(--warn)"></i>tools stage</span></div>
       <div class="card table-wrap">
@@ -91,7 +92,7 @@
           <tbody id="problems"></tbody>
         </table>
       </div>
-      <p class="note">Each problem was given as a fixed Lean statement (<code>bench/problems_in_lean/</code>), so there is no formalizing: times are wall-clock for automation, proof search and the final re-check. Bars share one scale (longest: 7m26s). Tier g4 was added after this run.</p>
+      <p class="note">Each problem was given as a fixed Lean statement (<code>bench/problems_in_lean/</code>), so there is no formalizing: times are wall-clock for automation, proof search and the final re-check. Bars share one scale (longest: 7m26s). Tier g4 was added later and run on 2026-12-05 with the same server and protocol.</p>
     </section>
   </main>
 
@@ -137,12 +138,12 @@
       ["Geometry g3 · hard", [
         ["g3-01", "Nine-point circle", "fast, 1st attempt", 108],
         ["g3-02", "IMO 2026 P2", "not proved: 50-min limit, 96 attempts", null]]],
-      ["Geometry g4 · IMO geometry (added after this run)", [
-        ["g4-01", "IMO 2008 P1", "not run yet", null],
-        ["g4-02", "IMO 2009 P2", "not run yet", null],
-        ["g4-03", "IMO 2012 P5", "not run yet", null],
-        ["g4-04", "IMO 2013 P4", "not run yet", null],
-        ["g4-05", "IMO 2014 P4", "not run yet", null]]],
+      ["Geometry g4 · IMO geometry (2026-12-05)", [
+        ["g4-01", "IMO 2008 P1", "fast, attempt 1.1", 183],
+        ["g4-02", "IMO 2009 P2", "fast, attempt 2.1", 202],
+        ["g4-03", "IMO 2012 P5", "fast, attempt 4.1", 185],
+        ["g4-04", "IMO 2013 P4", "fast, attempt 3.2", 415],
+        ["g4-05", "IMO 2014 P4", "fast, attempt 3.1", 263]]],
     ];
     const max = Math.max(...TIERS.flatMap(([, ps]) => ps.map((p) => p[3] || 0)));
     const fmt = (s) => (s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s` : `${s}s`);
