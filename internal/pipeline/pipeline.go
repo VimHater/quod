@@ -327,6 +327,9 @@ func (j *job) split(ctx context.Context, input string) ([]llm.Part, error) {
 	if j.p.opts.SkipSplit {
 		return []llm.Part{{Text: input}}, nil
 	}
+	if _, _, ok := lean.ParseDeclaration(input); ok {
+		return []llm.Part{{Text: input}}, nil // one statement given in Lean: nothing to split
+	}
 	parts, title, err := j.p.agent.SplitStatements(ctx, input)
 	j.res.Title = title
 	if err != nil {
@@ -553,6 +556,9 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 // formalize loops: LLM proposes a signature, Lean checks it, the user
 // optionally confirms or corrects it.
 func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Snapshot, lemmas []llm.Lemma) (lean.Statement, bool, error) {
+	if sig, _, ok := lean.ParseDeclaration(sr.Text); ok {
+		return j.givenStatement(ctx, sr, sig, base, lemmas)
+	}
 	var prev *llm.FormalizeRetry
 	leanFails, revisions, faithRetries := 0, 0, 0
 	for {
@@ -672,6 +678,47 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 		j.emit(Event{Type: EvRevising, Stmt: sr.Index, Message: d.Correction})
 		prev = &llm.FormalizeRetry{Signature: f.Signature, Problem: "The user says this does not match the intended statement:\n" + d.Correction}
 	}
+}
+
+// givenStatement takes a statement written in Lean by the user instead of
+// formalizing text: the forbidden-construct scan, then Lean's check, which
+// is the real test of whether it is Lean at all. A rejected statement is
+// reported with Lean's error, not formalized as if it were prose. There is
+// nothing to check its faithfulness against, and nothing to confirm.
+func (j *job) givenStatement(ctx context.Context, sr *StatementResult, sig string, base *lean.Snapshot, lemmas []llm.Lemma) (lean.Statement, bool, error) {
+	j.emit(Event{Type: EvFormalizing, Stmt: sr.Index, Message: "statement given in Lean"})
+	stmt := lean.Statement{Name: sr.Name, Signature: sig}
+	problem := ""
+	if err := stmt.Validate(); err != nil {
+		problem = err.Error()
+	} else {
+		sc, err := j.p.check.CheckStatement(ctx, base, stmt)
+		if err != nil {
+			return lean.Statement{}, false, fmt.Errorf("lean: %w", err)
+		}
+		if !sc.OK {
+			problem = j.statementProblem(ctx, sc, sig)
+		}
+	}
+	if problem != "" {
+		j.emit(Event{Type: EvStatementError, Stmt: sr.Index, Message: problem})
+		j.setStatus(sr, StatusUnformal, "Lean rejected the given statement:\n"+problem)
+		return lean.Statement{}, false, nil
+	}
+	back, err := j.p.agent.BackTranslate(ctx, sr.Name, sig, lemmas, "")
+	if err != nil {
+		if fatalErr(ctx, err) {
+			return lean.Statement{}, false, err
+		}
+		back = "(back-translation unavailable: " + err.Error() + ")"
+	}
+	summary, literal := llm.SplitBackTranslation(back)
+	j.mu.Lock()
+	sr.Signature, sr.Given = sig, true
+	sr.BackTranslation, sr.BackSummary = literal, summary
+	j.mu.Unlock()
+	j.emit(Event{Type: EvFormalized, Stmt: sr.Index, Statement: j.copyOf(sr)})
+	return stmt, true, nil
 }
 
 // maxFaithRetries is how often a formalization that changes the text's

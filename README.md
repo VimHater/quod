@@ -103,7 +103,7 @@ Effort maps per provider: `none` becomes `low` for Claude (thinking cannot
 be turned off) and is left to the model's default on OpenAI-compatible
 endpoints; `max` becomes `high` there.
 
-Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 25 problems in five tiers, from warm-up to recent olympiad shortlist problems, is in `bench/problems/`.
+Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 31 problems, five tiers from warm-up to recent olympiad shortlist problems plus three geometry tiers, is in `bench/problems/`, with fixed Lean statements for all of them in `bench/lean/`.
 
 ## HTTP server
 
@@ -379,6 +379,15 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   With `-parallel-statements 1`, or a split without dependency
   information, statements run in order and each sees every earlier one.
 
+- **Statements given in Lean.** If the input is exactly one Lean
+  declaration (`theorem`/`lemma`/`example`, binders, `: <prop>`, optionally
+  `:= <proof>`, possibly in a lean code fence), it is not split or
+  formalized: after the forbidden-construct scan, Lean's own check decides
+  whether it is valid, and if Lean rejects it the statement fails with
+  Lean's error rather than being formalized as prose. The theorem is renamed
+  `stmt_1`, a given proof is ignored, and there is no faithfulness check
+  (`given` in the statement). Used for the fixed benchmark statements in
+  `bench/lean/`.
 - **Faithfulness check.** After Lean accepts a formalization and it is
   back-translated, one more aux-model call compares the original text with
   the theorem, the formalizer's notes and the back-translation. A change of

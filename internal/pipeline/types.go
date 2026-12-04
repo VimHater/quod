@@ -56,7 +56,9 @@ type StatementResult struct {
 	Checks []string `json:"checks,omitempty"`
 	// Walkthrough says step by step what the Lean proof does (from the
 	// explanation call; not checked by Lean).
-	Walkthrough     string `json:"walkthrough,omitempty"`
+	Walkthrough string `json:"walkthrough,omitempty"`
+	// Given is set when the statement was given in Lean (not formalized).
+	Given           bool   `json:"given,omitempty"`
 	BackTranslation string `json:"back_translation,omitempty"`
 	Status          Status `json:"status"`
 	Proof           string `json:"proof,omitempty"`     // verified tactic script

@@ -57,6 +57,9 @@ plain-text problem per file:
 | `t3` | easy olympiad | IMO 1959 P1, IMO 1964 P1(b), Nesbitt, f(x) + 2f(1 − x) = x² (find f), three of five integers sum to a multiple of 3 |
 | `t4` | harder olympiad: a key idea, several steps | IMO 1977 P6 (f(n+1) > f(f(n)) ⇒ f = id), IMO 1988 P6 (Vieta jumping), IMO 1995 P2 (inequality with abc = 1), ISL 2002 A1 (find f with f(f(x)+y) = 2x + f(f(y)−x)), IMO 2005 P4 (find n coprime to every 2ⁿ+3ⁿ+6ⁿ−1) |
 | `t5` | recent, not public before July 2026: IMO 2025 Shortlist (released after IMO 2026) | A1 quadratic solitaire (answer (a, b) = (1, −2)), A2 sunshine cost (answer 75), N1 (prove), N4 (answer f(n) = −n), N5 (answer 3·2⁶⁷⁵) |
+| `g1` | geometry, one or two steps | midline MN = BC/2, Thales (angle in a semicircle) |
+| `g2` | geometry, a computation or a classic fact | median length (Apollonius), reflection of the orthocenter in a side lies on the circumcircle |
+| `g3` | geometry, hard | nine-point circle, IMO 2026 Problem 2 |
 
 Tiers 1-4 are classic problems, likely in the models' training data; most
 have public Lean proofs. Tier 5 takes the IMO 2025 Shortlist problems that
@@ -74,6 +77,21 @@ for f in bench/problems/t1-*.md; do scripts/client.sh prove --no-explain - < "$f
 
 Tier 1 should be solved in the `fast` stage by any capable prover; a change
 that loses one there is a regression.
+
+**Fixed Lean statements.** `bench/lean/` holds every problem as a Lean
+theorem (`:= by sorry`): the 25 non-geometry ones are the formalizations of
+the 2026-12-03 suite run, reviewed as faithful; the geometry ones were
+written for the tier (IMO 2026 P2 is the formalization of the run that
+proved it). All 31 elaborate in Lean. Giving a file as input skips
+formalization, so runs measure proof search only and compare exactly the
+same statements:
+
+```sh
+scripts/client.sh prove --no-explain --prover 9router:cx/gpt-6.2-sol - < bench/lean/g2-01-median-length.lean
+```
+
+Runs on the natural-language files (`bench/problems/`) measure the whole
+pipeline, formalization included.
 
 ### IMO 2026
 

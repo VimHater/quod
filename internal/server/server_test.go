@@ -97,7 +97,8 @@ func (fakeLean) Query(context.Context, *lean.Snapshot, string, time.Duration) (*
 func (fakeLean) CheckProof(_ context.Context, base *lean.Snapshot, s lean.Statement, body string) (*lean.Outcome, error) {
 	a := lean.NewAttempt(s, body)
 	res := &lean.Result{Snapshot: base.Extend(a.Code)}
-	if a.Body == "good" {
+	// The fake statements are all true: a negation (disproof) never checks.
+	if a.Body == "good" && !strings.HasSuffix(s.Name, "_false") {
 		res.Messages = []lean.Message{{Severity: "info", Pos: lean.Pos{Line: a.AxiomsLine}, Data: "HARNESS_AXIOMS_OK " + s.Name + ": []"}}
 	} else {
 		res.Messages = []lean.Message{{Severity: "error", Pos: lean.Pos{Line: a.BodyLine}, Data: "nope"}}

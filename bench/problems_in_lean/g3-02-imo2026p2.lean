@@ -1,0 +1,4 @@
+-- g3-02-imo2026p2: IMO 2026 Problem 2 (text in bench/problems/g3-02-imo2026p2.md).
+-- Formalization from the 2026-12-01 run that proved it (GPT-6.2-sol), reviewed as faithful.
+theorem g3_02 (A B C M N K L O : EuclideanSpace ℝ (Fin 2)) (hABC : ¬ Collinear ℝ ({A, B, C} : Set (EuclideanSpace ℝ (Fin 2)))) (hM : M = midpoint ℝ A B) (hN : N = midpoint ℝ A C) (hKBMC : K ∈ interior (convexHull ℝ {B, M, C})) (hLBNC : L ∈ interior (convexHull ℝ {B, N, C})) (hKABL : K ∈ interior (convexHull ℝ {A, B, L})) (hLAKC : L ∈ interior (convexHull ℝ {A, K, C})) (h₁ : EuclideanGeometry.angle K B A = EuclideanGeometry.angle A C L) (h₂ : EuclideanGeometry.angle L B K = EuclideanGeometry.angle L N C) (h₃ : EuclideanGeometry.angle L C K = EuclideanGeometry.angle B M K) (hAKL : ¬ Collinear ℝ ({A, K, L} : Set (EuclideanSpace ℝ (Fin 2)))) (hO : dist O A = dist O K ∧ dist O A = dist O L) : dist O M = dist O N := by
+  sorry
