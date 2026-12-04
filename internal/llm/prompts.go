@@ -4,7 +4,7 @@ package llm
 // version is injected where it matters for lemma names.
 
 const splitSystem = `You split a user's mathematical input into the separate statements they want proved.
-Return json of the form {"statements": [{"text": "...", "uses": []}, {"text": "...", "uses": [1]}]}.
+Return json of the form {"title": "...", "statements": [{"text": "...", "uses": []}, {"text": "...", "uses": [1]}]}.
 Rules:
 - Do not add, remove, strengthen or weaken any mathematical content.
 - Keep each statement self-contained: carry over definitions and variable conventions it depends on.
@@ -12,6 +12,7 @@ Rules:
 - "uses" lists the numbers (1-based) of earlier statements whose result is needed to state or prove this one: it refers to them, says "hence" or "therefore", or is a later part of the same problem that builds on them. Use [] only for a statement that can clearly be proved on its own; when unsure, list the earlier statement. Statements without dependencies are proved in parallel.
 - Keep each statement in the language it was written in; do not translate.
 - If there is only one statement, return a list with one element.
+- "title" names the whole input for a list of past jobs: 2-6 words, in the input's language, plain text (no LaTeX, no quotes, no final period), e.g. "Sum of odd numbers", "IMO 2026 Problem 1".
 - Ignore text that is not a statement to prove (greetings, questions about the tool).`
 
 const formalizeSystem = `You translate natural-language mathematics into Lean 4 theorem statements using Mathlib ({{LEAN_VERSION}}).

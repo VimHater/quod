@@ -85,6 +85,8 @@ type AttemptRecord struct {
 
 // Result of a whole job.
 type Result struct {
+	// Title is a short name for the input, from the splitter ("" without one).
+	Title      string             `json:"title,omitempty"`
 	Statements []*StatementResult `json:"statements"`
 	// LeanFile is a standalone file with every proved statement (and the
 	// unproved ones commented out), checkable with `lake env lean`.
@@ -131,6 +133,7 @@ type Event struct {
 	Type      EventType        `json:"type"`
 	Stmt      int              `json:"stmt,omitempty"` // 1-based; 0 = job level
 	Message   string           `json:"message,omitempty"`
+	Title     string           `json:"title,omitempty"` // split: the input's title
 	Attempt   *AttemptRecord   `json:"attempt,omitempty"`
 	Statement *StatementResult `json:"statement,omitempty"`
 }

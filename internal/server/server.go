@@ -293,6 +293,7 @@ type jobSummary struct {
 	ID       string     `json:"id"`
 	State    jobs.State `json:"state"`
 	Input    string     `json:"input"`
+	Title    string     `json:"title,omitempty"`
 	Created  time.Time  `json:"created"`
 	Proved   int        `json:"proved"`
 	Total    int        `json:"total"`
@@ -311,7 +312,7 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request, m *jobs.Manage
 			break
 		}
 		v := j.View(false)
-		sum := jobSummary{ID: v.ID, State: v.State, Input: truncate(v.Input, 200), Created: v.Created,
+		sum := jobSummary{ID: v.ID, State: v.State, Input: truncate(v.Input, 200), Title: v.Title, Created: v.Created,
 			Total: len(v.Statements), CostUSD: v.CostUSD, Awaiting: v.Pending != nil}
 		for _, st := range v.Statements {
 			if st.Status == pipeline.StatusProved {

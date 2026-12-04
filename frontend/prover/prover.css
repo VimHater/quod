@@ -19,12 +19,20 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .jobs-head { display: flex; align-items: center; justify-content: space-between; margin: 10px 4px 0; }
 .jobs-head h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .job-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.job-list button {
-  width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 1px;
-  text-align: left; padding: 8px 10px; border-color: transparent; background: transparent;
+.job-item { position: relative; display: flex; align-items: stretch; }
+.job-list .job-open {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 1px;
+  text-align: left; padding: 8px 34px 8px 10px; border-color: transparent; background: transparent;
 }
-.job-list button:hover { background: var(--card); border-color: var(--line); }
-.job-list button[aria-current="true"] { background: var(--card); border-color: var(--line); }
+.job-list .job-open:hover { background: var(--card); border-color: var(--line); }
+.job-list .job-open[aria-current="true"] { background: var(--card); border-color: var(--line); }
+.job-delete {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  padding: 5px; border: 0; border-radius: 6px; color: var(--muted); opacity: 0;
+}
+.job-item:hover .job-delete, .job-delete:focus-visible, .job-open[aria-current="true"] + .job-delete { opacity: 1; }
+.job-delete:hover { color: var(--bad); background: var(--code-bg); }
+@media (hover: none) { .job-delete { opacity: 1; } }
 .job-list .title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .job-list .sub { font-size: 12px; color: var(--muted); }
 .job-list .sub.ok { color: var(--ok); }

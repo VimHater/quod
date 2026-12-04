@@ -86,7 +86,7 @@ function compactJob(job, splitText) {
     error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
     attempts: { length: (s.attempts || []).length },
   }));
-  return { id: job.id, state: job.state, error: job.error, input: job.input, created: job.created,
+  return { id: job.id, state: job.state, error: job.error, input: job.input, title: job.title, created: job.created,
     started: job.started, finished: job.finished, lean_file: job.lean_file, statements, splitText };
 }
 
@@ -518,7 +518,7 @@ async function onEvent(x, ev) {
   const act = c && activity(ev);
   if (act) c.activity.textContent = act;
   switch (ev.type) {
-    case "split": x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
+    case "split": if (x.id && ev.title) remember(x.id, { title: ev.title }); x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
     case "state":
       if (x.id && ev.state) remember(x.id, { state: ev.state });
       if (["queued", "running"].includes(ev.state) && !x.stmts.size) x.status.textContent = ev.state === "queued" ? "Queued…" : "Working…";
@@ -614,7 +614,7 @@ function renderFinal(x, job) {
   x.cancelBtn.hidden = true;
   if (job.id && ["done", "failed", "canceled"].includes(job.state)) {
     const ss = job.statements || [];
-    remember(job.id, { input: job.input, state: job.state, proved: ss.filter((s) => s.status === "proved").length,
+    remember(job.id, { input: job.input, title: job.title || history.find((e) => e.id === job.id)?.title, state: job.state, proved: ss.filter((s) => s.status === "proved").length,
       total: ss.length, job: compactJob(job, x.status.textContent) });
   }
   for (const s of job.statements || []) {
@@ -784,7 +784,7 @@ function showSaved(entry) {
 
 
 function markCurrentJob() {
-  for (const b of document.querySelectorAll("#job-list button")) {
+  for (const b of document.querySelectorAll("#job-list .job-open")) {
     b.setAttribute("aria-current", String(b.dataset.id === shownJob));
   }
 }
@@ -802,12 +802,35 @@ async function refreshJobs() {
     for (const e of open) {
       const j = byId.get(e.id);
       if (!j) { e.state = "expired"; continue; }
-      Object.assign(e, { input: e.input || j.input, state: j.awaiting_confirmation ? "awaiting_confirmation" : j.state,
+      Object.assign(e, { input: e.input || j.input, title: e.title || j.title, state: j.awaiting_confirmation ? "awaiting_confirmation" : j.state,
         proved: j.proved, total: j.total, created: e.created || j.created });
     }
     saveHistory();
     renderHistory();
   } catch {}
+}
+
+function trashIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  for (const [k, v] of Object.entries({ width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor",
+    "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  for (const d of ["M2.5 4.5h11", "M6 4.5V3h4v1.5", "M4 4.5l.7 8.5h6.6l.7-8.5", "M6.7 7v4", "M9.3 7v4"]) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+// forgetJob removes one job from this browser's history (the server keeps
+// it until it expires; a running job keeps running).
+function forgetJob(id) {
+  history = history.filter((e) => e.id !== id);
+  for (const a of [...answered]) if (a.startsWith(id + ":")) answered.delete(a);
+  saveHistory();
+  if (exchanges.some((x) => x.id === id)) clearThread();
+  renderHistory();
 }
 
 function renderHistory() {
@@ -824,9 +847,13 @@ function renderHistory() {
     else if (j.state === "unknown" || !j.state) sub = "…";
     else { sub = j.state; cls = "bad"; }
     const when = (j.created || "").slice(5, 16).replace("T", " ");
-    return el("li", {}, el("button", { type: "button", "data-id": j.id, title: j.input || j.id, onclick: () => openJob(j.id) },
-      el("span", { class: "title" }, oneLine(j.input) || j.id),
-      el("span", { class: "sub " + cls }, when ? `${sub} · ${when}` : sub)));
+    const name = j.title || oneLine(j.input) || j.id;
+    return el("li", { class: "job-item" },
+      el("button", { type: "button", class: "job-open", "data-id": j.id, title: j.input || j.id, onclick: () => openJob(j.id) },
+        el("span", { class: "title" }, name),
+        el("span", { class: "sub " + cls }, when ? `${sub} · ${when}` : sub)),
+      el("button", { type: "button", class: "ghost job-delete", "aria-label": `Delete “${name}” from history`, title: "Delete from history",
+        onclick: () => forgetJob(j.id) }, trashIcon()));
   }));
   markCurrentJob();
 }

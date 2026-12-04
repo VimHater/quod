@@ -299,7 +299,7 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 		}
 		j.res.Statements = append(j.res.Statements, sr)
 	}
-	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements, need, parallel)})
+	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements, need, parallel), Title: j.res.Title})
 
 	fatal := j.runStatements(ctx, need, parallel)
 	base := j.assemble(ctx, need)
@@ -321,7 +321,8 @@ func (j *job) split(ctx context.Context, input string) ([]llm.Part, error) {
 	if j.p.opts.SkipSplit {
 		return []llm.Part{{Text: input}}, nil
 	}
-	parts, err := j.p.agent.SplitStatements(ctx, input)
+	parts, title, err := j.p.agent.SplitStatements(ctx, input)
+	j.res.Title = title
 	if err != nil {
 		if fatalErr(ctx, err) {
 			return nil, err

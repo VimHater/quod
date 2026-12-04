@@ -175,27 +175,38 @@ type Part struct {
 	Uses []int
 }
 
-// SplitStatements splits free-form input into individual statements and
-// says which earlier statements each one needs.
-func (a *Agent) SplitStatements(ctx context.Context, input string) ([]Part, error) {
+// SplitStatements splits free-form input into individual statements, says
+// which earlier statements each one needs, and gives the input a short
+// title ("" if the model gave none).
+func (a *Agent) SplitStatements(ctx context.Context, input string) ([]Part, string, error) {
 	resp, err := a.call(ctx, a.opts.Models.Split, true, System(splitSystem), User(input))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var out struct {
+		Title      string            `json:"title"`
 		Statements []json.RawMessage `json:"statements"`
 	}
 	if err := unmarshalLenient(resp.Content, &out); err != nil {
-		return nil, fmt.Errorf("llm: split: bad json %q: %w", truncate(resp.Content, 200), err)
+		return nil, "", fmt.Errorf("llm: split: bad json %q: %w", truncate(resp.Content, 200), err)
 	}
 	parts, err := parseParts(out.Statements)
 	if err != nil {
-		return nil, fmt.Errorf("llm: split: %w (reply %q)", err, truncate(resp.Content, 200))
+		return nil, "", fmt.Errorf("llm: split: %w (reply %q)", err, truncate(resp.Content, 200))
 	}
 	if len(parts) == 0 {
-		return nil, errors.New("llm: split: no statements found")
+		return nil, "", errors.New("llm: split: no statements found")
 	}
-	return parts, nil
+	return parts, cleanTitle(out.Title), nil
+}
+
+// cleanTitle keeps a model-given title to one short line.
+func cleanTitle(t string) string {
+	t = strings.Trim(oneLine(t), " \"'.")
+	if r := []rune(t); len(r) > 60 {
+		t = strings.TrimSpace(string(r[:60])) + "…"
+	}
+	return t
 }
 
 // parseParts reads statements given as plain strings (no dependency

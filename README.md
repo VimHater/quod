@@ -263,7 +263,8 @@ the prover.
   (marked + DOMPurify + KaTeX; the explain and back-translation prompts ask
   for that format). The chat history is kept in the browser (localStorage,
   up to 100 jobs): finished jobs reopen from there after the server has
-  forgotten them. A picture of the problem can be attached, pasted or
+  forgotten them. Each entry is named by a short title the splitter gives
+  the input (`title` on the job), and can be deleted with its trash icon. A picture of the problem can be attached, pasted or
   dropped on the input box (when the server has a vision model): it is
   scaled down, read on the server into text, and put in the box to check
   and edit before proving. Images are not kept.

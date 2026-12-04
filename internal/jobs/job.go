@@ -115,6 +115,7 @@ type Job struct {
 	finished  time.Time
 	result    *pipeline.Result
 	errMsg    string
+	title     string // from the split event
 	pending   *pipeline.Proposal
 	stmts     map[int]*pipeline.StatementResult // live view built from events
 	events    []Event
@@ -181,6 +182,9 @@ func (j *Job) setStateLocked(s State) {
 func (j *Job) onPipelineEvent(e pipeline.Event) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if e.Title != "" {
+		j.title = e.Title
+	}
 	if e.Statement != nil {
 		c := *e.Statement
 		j.stmts[e.Stmt] = &c
@@ -286,6 +290,7 @@ type View struct {
 	Owner      string                      `json:"owner"` // principal name
 	State      State                       `json:"state"`
 	Input      string                      `json:"input"`
+	Title      string                      `json:"title,omitempty"` // short name from the splitter
 	Options    Options                     `json:"options"`
 	BudgetUSD  float64                     `json:"budget_usd"`
 	Created    time.Time                   `json:"created"`
@@ -306,7 +311,7 @@ func (j *Job) View(full bool) View {
 	defer j.mu.Unlock()
 	v := View{
 		ID: j.ID, Owner: j.Owner.Name, State: j.state, Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD,
-		Created: j.Created, Error: j.errMsg, Events: len(j.events),
+		Created: j.Created, Error: j.errMsg, Events: len(j.events), Title: j.title,
 	}
 	if !j.started.IsZero() {
 		t := j.started
