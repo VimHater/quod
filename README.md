@@ -5,6 +5,9 @@ An LLM formalizes each statement and writes proofs; the server
 compiles them against Mathlib and feeds compiler errors back until a proof
 verifies. Clients only see results.
 
+Try it: **https://vimhater.github.io/quod/prover/** (benchmarks at
+https://vimhater.github.io/quod/benchmarks/).
+
 ```
 statement(s) ─► split ─► formalize ─► Lean checks statement ─► back-translate ─► (confirm)
                                                                                      │
@@ -240,9 +243,10 @@ Pick the server with `-s URL` before the command (for example
 
 ## Web client
 
-`frontend/` is the GitHub Pages site, one directory per page (plain
-HTML/CSS/JS, no build, shared look in `frontend/site.css`); the site root
-redirects to the prover.
+`frontend/` is the GitHub Pages site, published at
+https://vimhater.github.io/quod/, one directory per page (plain HTML/CSS/JS,
+no build, shared look in `frontend/site.css`); the site root redirects to
+the prover.
 
 - `frontend/prover/`: the prover as a chat, with no connection settings and
   no key. `frontend/prover/config.js` holds the server and the public
