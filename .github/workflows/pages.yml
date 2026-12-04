@@ -1,11 +1,11 @@
-# Publishes the web client (temp_web_testing_tool/) to GitHub Pages.
+# Publishes the site (frontend/: one directory per page) to GitHub Pages.
 # One-time setup: repository Settings → Pages → Source: "GitHub Actions".
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: ["temp_web_testing_tool/**", ".github/workflows/pages.yml"]
+    paths: ["frontend/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: temp_web_testing_tool
+          path: frontend
       - id: deployment
         uses: actions/deploy-pages@v4

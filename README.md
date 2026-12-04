@@ -218,8 +218,10 @@ Pick the server with `-s URL` before the command (for example
 
 ## Web client
 
-`temp_web_testing_tool/` is a temporary testing page (plain HTML/CSS/JS, no
-build) that does what `client.sh` does. It lets you prove statements with
+`frontend/` is the GitHub Pages site, one directory per page (plain
+HTML/CSS/JS, no build); `frontend/index.html` links the pages.
+`frontend/testing/` is a temporary testing page that does what `client.sh`
+does. It lets you prove statements with
 live progress, tick the prover and aux models to use (one pins it, several
 rotate, none = server default), confirm or
 correct formalizations, browse your jobs and download the Lean file.
@@ -230,7 +232,7 @@ Settings mirror the `client.sh` options:
 - **Proving:** confirm, split, explanations, attempts, parallel, budget.
 - **Output:** show Lean feedback (`-v`) and raw output (`--raw`).
 
-- **Publish:** `.github/workflows/pages.yml` deploys `temp_web_testing_tool/` to GitHub Pages
+- **Publish:** `.github/workflows/pages.yml` deploys `frontend/` to GitHub Pages
   on every push that touches it. One-time setup: repository Settings → Pages
   → Source: GitHub Actions.
 - **Allow the page's origin on the server**, or the browser blocks its
@@ -238,7 +240,8 @@ Settings mirror the `client.sh` options:
   comma-separated). Pre-flight requests are answered before auth and rate
   limits, and cookies are never allowed. The key travels only in the
   `Authorization` header.
-- **Try it locally:** `python3 -m http.server 8000 -d temp_web_testing_tool` and run the server
+- **Try it locally:** `python3 -m http.server 8000 -d frontend` (testing page at
+  `/testing/`) and run the server
   with `-cors-origins http://localhost:8000`.
 
 ## Running as a service
@@ -311,7 +314,7 @@ lean_env/             Lake project: Mathlib + REPL + Harness
   Harness/Names.lean        #harness_dump_names (name hints)
 scripts/bootstrap.sh  environment setup
 scripts/client.sh     example API client (shell)
-temp_web_testing_tool/ temporary browser test client (GitHub Pages)
+frontend/             GitHub Pages site; testing/ = temporary browser test client
 ```
 
 ## How it works
