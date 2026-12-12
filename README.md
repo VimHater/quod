@@ -55,7 +55,7 @@ echo "..." | ./bin/prove -json    # machine-readable result
 | `-attempts`, `-parallel` | (per stage) | if set, override attempts per session and sessions in every stage |
 | `-parallel-statements` | 3 | independent statements proved at once; `1` = in order, each seeing every earlier one (server: job option, capped at 3) |
 | `-sequential-stages` | off | start each stage only after the previous one ended, instead of once all its sessions failed their first attempt |
-| `-no-auto` | off | skip the automation tactics tried before the LLM |
+| `-no-auto` | off | skip the automation tactics tried alongside the LLM |
 | `-formalize-attempts` | 3 | Lean-rejected formalizations before giving up (server: same flag) |
 | `-no-plan`, `-plan-first` | off | no outline stage / start with outlines (see [docs/how-it-works.md](docs/how-it-works.md); server: `-no-plan`) |
 | `-plan-attempts`, `-step-attempts` | 3, 4 | outlines per statement; proof attempts per outline step |

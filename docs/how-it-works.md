@@ -111,10 +111,11 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   call; the other statements of the input go on. Being hard or possibly
   false is not a reason to reject.
 
-- **Proof search.** First, automation: `omega`, `decide`, `norm_num`,
-  `simp`, `positivity`, `linarith`, `nlinarith`, `aesop` and `exact?` are
-  tried directly in Lean, with no LLM cost. If `exact?` succeeds, the term it
-  found becomes the proof. Then the model works up a ladder of stages, each
+- **Proof search.** Automation (`omega`, `decide`, `norm_num`, `simp`,
+  `positivity`, `linarith`, `nlinarith`, `aesop` and `exact?`) is tried
+  directly in Lean, alongside the model's first stage: it rarely succeeds,
+  so the model does not wait for it. If `exact?` succeeds, the term it
+  found becomes the proof. The model works up a ladder of stages, each
   racing parallel sessions (propose → Lean check → feedback). Most proofs
   are a session's first attempt, so once every session of a stage has
   failed its first attempt the next stage starts alongside it

@@ -240,6 +240,8 @@ type job struct {
 	mu      sync.Mutex // guards statement results and event emission
 	res     *Result
 	confirm chan struct{} // one confirmation prompt at a time
+	explain explaining
+	timings timings
 }
 
 // DefaultParallelStatements is the default Options.ParallelStatements.
@@ -252,13 +254,18 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 	start := time.Now()
 	usd0, calls0 := p.agent.Spent()
 	j := &job{p: p, hooks: hooks, res: &Result{}, confirm: make(chan struct{}, 1)}
+	ectx, stopExplaining := context.WithCancel(ctx)
+	defer stopExplaining()
+	j.explain.ctx = ectx
 	defer func() {
 		usd, calls := p.agent.Spent()
 		j.res.CostUSD, j.res.LLMCalls = usd-usd0, calls-calls0
 		j.res.Duration = time.Since(start)
 	}()
 
+	timed := j.timings.start("split")
 	parts, err := j.split(ctx, input)
+	timed()
 	if err != nil {
 		j.emit(Event{Type: EvError, Message: err.Error()})
 		return j.res, err
@@ -308,13 +315,24 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements, need, parallel), Title: j.res.Title})
 
 	fatal := j.runStatements(ctx, need, parallel)
+	if fatal != nil {
+		stopExplaining()
+	}
 	base := j.assemble(ctx, need)
 	if p.opts.Verifier != nil && fatal == nil {
+		timed := j.timings.start("re-check")
 		if err := j.verify(ctx, base); err != nil {
 			fatal = err
 		}
+		timed()
+	}
+	if err := j.explain.wait(); fatal == nil {
+		fatal = err
 	}
 	j.res.LeanFile = j.leanFile(base)
+	if msg := j.timings.String(); msg != "" {
+		j.emit(Event{Type: EvTiming, Message: msg})
+	}
 	j.emit(Event{Type: EvDone, Message: j.summary()})
 	return j.res, fatal
 }
@@ -519,7 +537,8 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 		return nil, err
 	}
 	if disproved {
-		return nil, j.disproved(ctx, sr, o)
+		j.disproved(sr, o)
+		return nil, nil
 	}
 	if o == nil {
 		j.setStatus(sr, StatusFailed, fmt.Sprintf("no proof found in %d attempt(s)", len(sr.Attempts)))
@@ -535,21 +554,9 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	j.mu.Unlock()
 	j.emit(Event{Type: EvProved, Stmt: sr.Index, Statement: j.copyOf(sr)})
 
-	if !j.p.opts.NoExplain {
-		exp, err := j.p.agent.Explain(ctx, sr.Text, sr.Name, sr.Signature, sr.Proof, sr.Language)
-		if err != nil {
-			if fatalErr(ctx, err) {
-				return o.Snapshot(), err
-			}
-			j.emit(Event{Type: EvError, Stmt: sr.Index, Message: "explanation failed: " + err.Error()})
-		} else {
-			j.mu.Lock()
-			sr.Explanation, sr.Walkthrough = llm.SplitWalkthrough(exp)
-			exp = sr.Explanation
-			j.mu.Unlock()
-			j.emit(Event{Type: EvExplained, Stmt: sr.Index, Message: exp})
-		}
-	}
+	j.explainLater(sr, func(ctx context.Context) (string, error) {
+		return j.p.agent.Explain(ctx, sr.Text, sr.Name, sr.Signature, sr.Proof, sr.Language)
+	})
 	return o.Snapshot(), nil
 }
 
@@ -569,7 +576,9 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			msg += " (escalated to " + spec.Model + ")"
 		}
 		j.emit(Event{Type: EvFormalizing, Stmt: sr.Index, Message: msg})
+		timed := j.timings.start(sr.Name + " formalize")
 		f, err := j.p.agent.Formalize(ctx, in)
+		timed()
 		if err != nil {
 			if fatalErr(ctx, err) {
 				return lean.Statement{}, false, err
@@ -612,7 +621,9 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			continue
 		}
 
+		timed = j.timings.start(sr.Name + " back-translate")
 		back, err := j.p.agent.BackTranslate(ctx, sr.Name, f.Signature, lemmas, f.Language)
+		timed()
 		if err != nil {
 			if fatalErr(ctx, err) {
 				return lean.Statement{}, false, err
@@ -626,7 +637,9 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 		// mere modelling choices, the reader is told (Checks).
 		var checks []string
 		if !j.p.opts.NoFaithCheck {
+			timed := j.timings.start(sr.Name + " faithfulness")
 			fc, err := j.p.agent.CheckFaithful(ctx, sr.Text, sr.Name, f.Signature, f.Notes, back, f.Language)
+			timed()
 			switch {
 			case err != nil && fatalErr(ctx, err):
 				return lean.Statement{}, false, err
@@ -705,7 +718,9 @@ func (j *job) givenStatement(ctx context.Context, sr *StatementResult, sig strin
 		j.setStatus(sr, StatusUnformal, "Lean rejected the given statement:\n"+problem)
 		return lean.Statement{}, false, nil
 	}
+	timed := j.timings.start(sr.Name + " back-translate")
 	back, err := j.p.agent.BackTranslate(ctx, sr.Name, sig, lemmas, "")
+	timed()
 	if err != nil {
 		if fatalErr(ctx, err) {
 			return lean.Statement{}, false, err
@@ -771,7 +786,7 @@ func (j *job) statementProblem(ctx context.Context, sc *lean.StatementCheck, sig
 	return strings.TrimSpace(b.String())
 }
 
-// prove first tries automation tactics directly in Lean, then climbs the
+// prove tries automation tactics directly in Lean while it climbs the
 // stage ladder: each stage races its sessions, the first verified outcome
 // wins and cancels the rest, and the next (more expensive) stage only runs
 // if the current one found nothing. Returns (nil, nil) if all failed.
@@ -792,36 +807,65 @@ func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statemen
 	return o, disproved, err
 }
 
-// search is prove without the per-statement time limit. The disproof
-// search starts after the automation tactics and stops with the first
-// stage; whichever side succeeds first cancels the other.
+// search is prove without the per-statement time limit. The automation
+// tactics run alongside the model's first stage (they rarely succeed, so
+// the model does not wait for them); the disproof search starts once they
+// have failed. Whichever succeeds first stops the others.
 func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Outcome, bool, error) {
 	tgt := statementTarget{c: j.p.check, base: base, stmt: stmt}
-	if !j.p.opts.NoAutomation {
-		o, err := j.automate(ctx, sr, tgt, j.p.opts.Automation, "auto")
-		if err != nil || o != nil {
-			return o, false, err
-		}
-	}
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	dis := j.startDisproof(ctx, sr, tgt, base, lemmas)
-	if dis != nil {
-		go func() {
-			select {
-			case <-dis.won:
-				cancel() // false: stop looking for a proof
-			case <-pctx.Done():
+
+	// Written by the goroutine below, read after side is closed.
+	var auto *lean.Outcome
+	var autoErr error
+	var dis *disproofRun
+	side := make(chan struct{})
+	go func() {
+		defer close(side)
+		if !j.p.opts.NoAutomation {
+			timed := j.timings.start(sr.Name + " automation")
+			auto, autoErr = j.automate(pctx, sr, tgt, j.p.opts.Automation, "auto")
+			timed()
+			if auto != nil || autoErr != nil {
+				cancel()
+				return
 			}
-		}()
+		}
+		if pctx.Err() != nil {
+			return
+		}
+		if dis = j.startDisproof(ctx, sr, tgt, base, lemmas); dis != nil {
+			go func() {
+				select {
+				case <-dis.won:
+					cancel() // false: stop looking for a proof
+				case <-pctx.Done():
+				}
+			}()
+		}
+	}()
+
+	timed := j.timings.start(sr.Name + " proof search")
+	o, err := j.proofSearch(pctx, sr, tgt, lemmas)
+	timed()
+	if o != nil {
+		cancel() // proved: stop the automation
 	}
-	o, err := j.proofSearch(pctx, sr, tgt, lemmas, dis.firstStageDone)
-	if o != nil || err != nil && !errors.Is(err, context.Canceled) {
+	// Otherwise let the automation finish: it can still prove the statement
+	// when the model cannot be reached or the budget is used up.
+	<-side
+	if o != nil || auto != nil || err != nil && !errors.Is(err, context.Canceled) {
 		dis.stop() // proved, or a fatal error: the disproof can stop too
 	}
-	if o != nil {
+	switch {
+	case o != nil:
 		dis.result()
 		return o, false, nil
+	case auto != nil:
+		return auto, false, nil
+	case autoErr != nil && !errors.Is(autoErr, context.Canceled):
+		return nil, false, autoErr
 	}
 	if d, derr := dis.result(); d != nil {
 		return d, true, nil
@@ -832,10 +876,8 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 }
 
 // proofSearch is the proof side of search: outlines first (if asked), the
-// stage ladder, then outlines. firstStageDone is called when the first
-// stage has ended.
-func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statementTarget, lemmas []llm.Lemma, firstStageDone func()) (*lean.Outcome, error) {
-	defer firstStageDone() // also when the ladder never runs
+// stage ladder, then outlines.
+func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statementTarget, lemmas []llm.Lemma) (*lean.Outcome, error) {
 	stmt := tgt.stmt
 	in := llm.ProveInput{Name: stmt.Name, Signature: stmt.Signature, Text: sr.Text, Context: lemmas}
 	failed := &failedSet{m: map[string]string{}}
@@ -846,7 +888,7 @@ func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statemen
 			return o, err
 		}
 	}
-	o, err := j.ladder(ctx, sr, tgt, in, &sessionNo, failed, firstStageDone)
+	o, err := j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
 	if err != nil || o != nil {
 		return o, err
 	}
@@ -862,11 +904,8 @@ func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statemen
 // instead of waiting for the remaining rounds (unless SequentialStages).
 // The first proof from any stage wins and cancels the rest.
 func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
-	in llm.ProveInput, sessionNo *int, failed *failedSet, firstStageDone func()) (*lean.Outcome, error) {
+	in llm.ProveInput, sessionNo *int, failed *failedSet) (*lean.Outcome, error) {
 	stages := j.p.stages()
-	if firstStageDone == nil {
-		firstStageDone = func() {}
-	}
 	announce := func(i int) {
 		st := stages[i]
 		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
@@ -876,9 +915,6 @@ func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
 		for i, st := range stages {
 			announce(i)
 			o, err := j.runStage(ctx, sr, tgt, in, st, sessionNo, failed, nil)
-			if i == 0 {
-				firstStageDone()
-			}
 			if err != nil || o != nil {
 				return o, err
 			}
@@ -910,9 +946,6 @@ func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
 		// never written concurrently.
 		go func() {
 			o, err := j.runStage(ctx, sr, tgt, in, stages[i], sessionNo, failed, func() { start(i + 1) })
-			if i == 0 {
-				firstStageDone()
-			}
 			results <- res{o, err}
 		}()
 	}
@@ -948,7 +981,7 @@ func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
 	return nil, ctx.Err()
 }
 
-// DefaultAutomation is tried, in order, before any LLM call. Each runs as
+// DefaultAutomation is tried, in order, alongside the first stage. Each runs as
 // its own check, so one tactic's failure (or timeout) never hides another.
 var DefaultAutomation = []string{
 	"omega", "decide", "norm_num", "simp", "positivity",
@@ -957,7 +990,9 @@ var DefaultAutomation = []string{
 
 var reTryThis = regexp.MustCompile(`(?s)^Try this:\s*(?:\[apply\]\s*)?(.+)$`)
 
-// automate tries each automation tactic as a complete proof.
+// automate tries each automation tactic as a complete proof. When ctx ends
+// it returns at once but lets the tactic in progress finish in Lean:
+// interrupting Lean kills the job's worker, which other checks share.
 func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget, tactics []string, stage string) (*lean.Outcome, error) {
 	if tactics == nil {
 		tactics = DefaultAutomation
@@ -965,7 +1000,7 @@ func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget
 	t0 := time.Now()
 	for i, tac := range tactics {
 		t1 := time.Now()
-		o, err := tgt.Check(ctx, tac)
+		o, err := checkDetached(ctx, tgt, tac)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -980,7 +1015,7 @@ func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget
 		if o.Result != nil {
 			for _, m := range o.Result.Messages {
 				if mm := reTryThis.FindStringSubmatch(strings.TrimSpace(m.Data)); mm != nil && m.Severity == "info" {
-					if o2, err := tgt.Check(ctx, mm[1]); err == nil && o2.Verdict.Verified {
+					if o2, err := checkDetached(ctx, tgt, mm[1]); err == nil && o2.Verdict.Verified {
 						o, tac = o2, mm[1]
 					}
 					break
@@ -994,6 +1029,29 @@ func (j *job) automate(ctx context.Context, sr *StatementResult, tgt proofTarget
 	j.emit(Event{Type: EvAutomation, Stmt: sr.Index, Message: fmt.Sprintf("%sautomation: none of %d tactics closed the goal (%s)",
 		stagePrefix(stage), len(tactics), time.Since(t0).Round(10*time.Millisecond))})
 	return nil, nil
+}
+
+// checkDetached is tgt.Check, except that when ctx ends it stops waiting
+// for the check instead of interrupting it.
+func checkDetached(ctx context.Context, tgt proofTarget, body string) (*lean.Outcome, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	type res struct {
+		o   *lean.Outcome
+		err error
+	}
+	ch := make(chan res, 1)
+	go func() {
+		o, err := tgt.Check(context.WithoutCancel(ctx), body)
+		ch <- res{o, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.o, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // failedSet holds proofs already rejected for one statement, shared by all

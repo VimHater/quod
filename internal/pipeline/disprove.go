@@ -54,10 +54,6 @@ type disproofRun struct {
 	err      error
 }
 
-// firstStageDone is called when the proof search's first stage ends. The
-// disproof keeps going: it has its own attempt budget.
-func (d *disproofRun) firstStageDone() {}
-
 // stop ends the disproof (the statement was proved, or a fatal error).
 func (d *disproofRun) stop() {
 	if d != nil {
@@ -178,7 +174,7 @@ func (j *job) plausible(ctx context.Context, sr *StatementResult, tgt statementT
 
 // disproved records the negation's proof as the statement's result and
 // explains why the statement is false.
-func (j *job) disproved(ctx context.Context, sr *StatementResult, o *lean.Outcome) error {
+func (j *job) disproved(sr *StatementResult, o *lean.Outcome) {
 	negSig := o.Attempt.Statement.Signature
 	j.mu.Lock()
 	sr.Status = StatusDisproved
@@ -189,23 +185,9 @@ func (j *job) disproved(ctx context.Context, sr *StatementResult, o *lean.Outcom
 	sr.Error = ""
 	j.mu.Unlock()
 	j.emit(Event{Type: EvDisproved, Stmt: sr.Index, Statement: j.copyOf(sr)})
-	if j.p.opts.NoExplain {
-		return nil
-	}
-	exp, err := j.p.agent.ExplainFalse(ctx, sr.Text, sr.Name+negSuffix, negSig, sr.Proof, sr.Language)
-	if err != nil {
-		if fatalErr(ctx, err) {
-			return err
-		}
-		j.emit(Event{Type: EvError, Stmt: sr.Index, Message: "explanation failed: " + err.Error()})
-		return nil
-	}
-	j.mu.Lock()
-	sr.Explanation, sr.Walkthrough = llm.SplitWalkthrough(exp)
-	exp = sr.Explanation
-	j.mu.Unlock()
-	j.emit(Event{Type: EvExplained, Stmt: sr.Index, Message: exp})
-	return nil
+	j.explainLater(sr, func(ctx context.Context) (string, error) {
+		return j.p.agent.ExplainFalse(ctx, sr.Text, sr.Name+negSuffix, negSig, sr.Proof, sr.Language)
+	})
 }
 
 func ctxErr(ctx context.Context, err error) error {

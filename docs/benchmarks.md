@@ -21,7 +21,7 @@ comparisons. Raw logs live next to this file under `docs/benchmarks/`.
 
 | Problem set | Prover / aux | Result | Time | Notes |
 |---|---|---|---|---|
-| Suite tiers 1-4 (20 classic problems) | GPT-6.2-sol / GPT-6.2-sol | **20/20** | 16m42s | all in the `fast` stage, no reasoning tokens |
+| Suite tiers 1-4 (20 classic problems) | GPT-6.2-sol / GPT-6.2-sol | **20/20** | 16m42s | all in the `fast` stage |
 | Suite tier 5 (IMO 2025 Shortlist, 5 problems) | GPT-6.2-sol / GPT-6.2-sol | **5/5** | 30m26s | A2 needed the `tools` stage (16 min); after bb59608 A2 took 3m24s and N5 3m40s |
 | Baseline on fixed Lean statements, tiers 1-5 (25) | GPT-6.2-sol / GPT-6.2-sol | **25/25** | 32m06s | 4fd87a3; proof search only; A2 7m26s |
 | Baseline, geometry tiers g1-g3 (6) | GPT-6.2-sol / GPT-6.2-sol | **5/6** | 7m47s + 10m + 50m10s | all but IMO 2026 P2 in the fast stage within 2.5 min; IMO 2026 P2 failed at 50 min |
@@ -44,6 +44,24 @@ Takeaways:
   coordinate bash; the suite has no geometry yet.
 - **The aux model matters.** A weak formalizer produced a false statement
   (P1 run 4) or no valid statement at all (P2 run 3).
+
+### First-token delay of GPT-6.2-sol (2026-12-12)
+
+The GPT runs above show 0 thinking tokens, but the model was reasoning:
+for OpenAI-compatible providers the `fast` stage's effort `none` is not
+sent, so the model's default applies, and 9router does not report
+reasoning tokens. One proof request (g4-01, 3,503 input tokens), streamed:
+
+| `reasoning_effort` sent | Calls at once | First text | Whole reply | Output tokens |
+|---|---|---|---|---|
+| (not sent, as today) | 1 (2 runs) | 60-67 s | 88-105 s | 4,333-5,083 |
+| (not sent, as today) | 7 | 46-70 s | 79-104 s | 3,746-5,093 |
+| `low` | 1 (2 runs) | 12-15 s | 48-50 s | 2,326-2,426 |
+| `none` | 1 (2 runs) | 11-12 s | 41-47 s | 1,967-2,246 |
+| `none` | 7 | 4-15 s | 36-43 s | 1,509-2,061 |
+
+Parallel calls are not slower than a single one, so nothing is queueing.
+Whether the replies still prove as often at `low` or `none` was not tested.
 
 ## Problem sets
 
@@ -172,9 +190,8 @@ Log: [`benchmarks/2026-12-05-g4/phase1.log`](benchmarks/2026-12-05-g4/phase1.log
 \* Completed calls.
 
 - **Every proof is coordinate algebra** (`linear_combination`, `nlinarith`
-  over the `Fin 2` coordinates), found in the first `fast` round with no
-  reasoning tokens: one of the six parallel sessions succeeded on its first
-  or second attempt.
+  over the `Fin 2` coordinates), found in the `fast` stage: one of the six
+  parallel sessions succeeded on its first or second attempt.
 - **Classic IMO geometry is not the gap either.** These are older problems,
   probably in the models' training data, so they say little about unseen
   problems. IMO 2026 P2,

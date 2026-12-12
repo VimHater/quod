@@ -470,23 +470,23 @@ func TestIndependentVerification(t *testing.T) {
 	}
 }
 
-func TestAutomationFirst(t *testing.T) {
-	fl := &fakeLLM{formal: []string{formal("stmt_1", ": 1 = 1")}, proofs: []string{proof("good")}}
-	fk := &fakeLean{}
+func TestAutomationAlongsideModel(t *testing.T) {
 	// "good" is the only body fakeLean accepts, so automation list ["omega", "good"]
-	// stands in for a tactic that closes the goal.
-	res, err, events := run(t, fl, fk, Options{SkipSplit: true, NoExplain: true, Automation: []string{"omega", "good"}}, Hooks{}, "x")
+	// stands in for a tactic that closes the goal. The model never answers:
+	// the automation's proof must end its calls.
+	c := &byName{prove: map[string]func(context.Context, llm.Request) (string, error){"stmt_1": hang}}
+	var events []Event
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := New(llm.NewAgent(c, llm.Options{}), &fakeLean{}, Options{SkipSplit: true, NoExplain: true, NoPlan: true, NoFaithCheck: true,
+		Automation: []string{"omega", "good"}, Stages: []Stage{{Name: "test", Sessions: 2, Attempts: 1}}}).
+		Run(ctx, "x", Hooks{OnEvent: func(e Event) { events = append(events, e) }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := res.Statements[0]
 	if s.Status != StatusProved || s.Proof != "good" || len(s.Attempts) != 1 || s.Attempts[0].Stage != "auto" {
 		t.Fatalf("stmt = %+v", s)
-	}
-	for _, r := range fl.reqs {
-		if strings.Contains(r.Messages[0].Content, "write tactic proofs") {
-			t.Fatal("LLM prover called although automation succeeded")
-		}
 	}
 	var saw bool
 	for _, e := range events {

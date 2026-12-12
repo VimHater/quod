@@ -637,6 +637,7 @@ async function onEvent(x, ev) {
     case "error": if (c) showError(c, ev.message); else { x.status.textContent = ev.message; x.status.className = "reply-status bad"; } break;
     case "explained": if (ev.message) showExplanation(c, ev.message); break;
     case "verifying": x.summary.textContent = "Re-checking proofs independently…"; break;
+    case "verified": x.summary.textContent = "Proofs re-checked. Finishing up…"; break; // an explanation may still be on its way
   }
   keepBottom(wasNear);
 }

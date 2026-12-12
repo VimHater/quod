@@ -140,6 +140,7 @@ const (
 	EvPlanning       EventType = "planning"   // outline stage started
 	EvPlanned        EventType = "planned"    // an outline was accepted, or the assembled proof verified
 	EvStepDone       EventType = "step_done"  // an outline step was proved or given up
+	EvTiming         EventType = "timing"     // time spent per step (Message), just before done
 	EvDone           EventType = "done"
 	EvError          EventType = "error"
 )
