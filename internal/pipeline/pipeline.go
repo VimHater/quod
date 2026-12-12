@@ -241,7 +241,7 @@ type job struct {
 	res     *Result
 	confirm chan struct{} // one confirmation prompt at a time
 	explain explaining
-	timings timings
+	timings *timings
 }
 
 // DefaultParallelStatements is the default Options.ParallelStatements.
@@ -253,7 +253,7 @@ const DefaultParallelStatements = 3
 func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result, error) {
 	start := time.Now()
 	usd0, calls0 := p.agent.Spent()
-	j := &job{p: p, hooks: hooks, res: &Result{}, confirm: make(chan struct{}, 1)}
+	j := &job{p: p, hooks: hooks, res: &Result{}, confirm: make(chan struct{}, 1), timings: &timings{}}
 	ectx, stopExplaining := context.WithCancel(ctx)
 	defer stopExplaining()
 	j.explain.ctx = ectx
@@ -526,13 +526,15 @@ const assembleTimeout = 5 * time.Minute
 // snapshot if proved, and an error only for fatal conditions.
 func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Snapshot, lemmas []llm.Lemma) (*lean.Snapshot, error) {
 	j.setStatus(sr, StatusFormalizing, "")
-	stmt, ok, err := j.formalize(ctx, sr, base, lemmas)
+	early := &earlySearch{j: j, sr: sr, base: base, lemmas: lemmas}
+	defer early.discard()
+	stmt, ok, err := j.formalize(ctx, sr, base, lemmas, early)
 	if err != nil || !ok {
 		return nil, err
 	}
 
 	j.setStatus(sr, StatusProving, "")
-	o, disproved, err := j.prove(ctx, sr, stmt, base, lemmas)
+	o, disproved, err := early.keep(ctx, stmt)
 	if err != nil {
 		return nil, err
 	}
@@ -561,10 +563,11 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 }
 
 // formalize loops: LLM proposes a signature, Lean checks it, the user
-// optionally confirms or corrects it.
-func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Snapshot, lemmas []llm.Lemma) (lean.Statement, bool, error) {
+// optionally confirms or corrects it. The proof search (early) starts once
+// Lean accepts the signature, before the checks on its meaning.
+func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Snapshot, lemmas []llm.Lemma, early *earlySearch) (lean.Statement, bool, error) {
 	if sig, _, ok := lean.ParseDeclaration(sr.Text); ok {
-		return j.givenStatement(ctx, sr, sig, base, lemmas)
+		return j.givenStatement(ctx, sr, sig, base, lemmas, early)
 	}
 	var prev *llm.FormalizeRetry
 	leanFails, revisions, faithRetries := 0, 0, 0
@@ -621,6 +624,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 			continue
 		}
 
+		early.start(ctx, stmt)
 		timed = j.timings.start(sr.Name + " back-translate")
 		back, err := j.p.agent.BackTranslate(ctx, sr.Name, f.Signature, lemmas, f.Language)
 		timed()
@@ -647,6 +651,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 				j.emit(Event{Type: EvError, Stmt: sr.Index, Message: "faithfulness check failed: " + err.Error()})
 			case !fc.Faithful && len(fc.Problems) > 0 && faithRetries < maxFaithRetries:
 				faithRetries++
+				early.discard()
 				msg := strings.Join(fc.Problems, "\n- ")
 				j.emit(Event{Type: EvRevising, Stmt: sr.Index, Message: "does not match the text: " + msg})
 				prev = &llm.FormalizeRetry{Signature: f.Signature, Problem: "Compared with the original text, this formalization changes the meaning:\n- " + msg + "\nFix these differences; keep everything else as the text says."}
@@ -698,7 +703,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 // is the real test of whether it is Lean at all. A rejected statement is
 // reported with Lean's error, not formalized as if it were prose. There is
 // nothing to check its faithfulness against, and nothing to confirm.
-func (j *job) givenStatement(ctx context.Context, sr *StatementResult, sig string, base *lean.Snapshot, lemmas []llm.Lemma) (lean.Statement, bool, error) {
+func (j *job) givenStatement(ctx context.Context, sr *StatementResult, sig string, base *lean.Snapshot, lemmas []llm.Lemma, early *earlySearch) (lean.Statement, bool, error) {
 	j.emit(Event{Type: EvFormalizing, Stmt: sr.Index, Message: "statement given in Lean"})
 	stmt := lean.Statement{Name: sr.Name, Signature: sig}
 	problem := ""
@@ -718,6 +723,7 @@ func (j *job) givenStatement(ctx context.Context, sr *StatementResult, sig strin
 		j.setStatus(sr, StatusUnformal, "Lean rejected the given statement:\n"+problem)
 		return lean.Statement{}, false, nil
 	}
+	early.start(ctx, stmt)
 	timed := j.timings.start(sr.Name + " back-translate")
 	back, err := j.p.agent.BackTranslate(ctx, sr.Name, sig, lemmas, "")
 	timed()
@@ -909,7 +915,7 @@ func (j *job) ladder(ctx context.Context, sr *StatementResult, tgt proofTarget,
 	announce := func(i int) {
 		st := stages[i]
 		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %d/%d %q: %s effort %s, %d session(s) × %d attempt(s)",
-			i+1, len(stages), st.Name, st.Spec.Model, effortName(st.Spec.Effort), st.Sessions, st.Attempts)})
+			i+1, len(stages), st.Name, st.Spec.Model, sentEffort(st.Spec), st.Sessions, st.Attempts)})
 	}
 	if j.p.opts.SequentialStages {
 		for i, st := range stages {
@@ -1339,6 +1345,19 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		}
 	}
 	return nil, nil
+}
+
+// sentEffort names the effort a request really carries: OpenAI-compatible
+// providers are not sent "none", so the model thinks as much as it likes.
+func sentEffort(spec llm.ModelSpec) string {
+	if spec.Effort == llm.EffortNone {
+		for _, m := range llm.ModelList(spec.Model) {
+			if p, _ := llm.SplitModel(m); p == llm.Provider9Router || p == llm.ProviderOpenAI {
+				return "model-default"
+			}
+		}
+	}
+	return effortName(spec.Effort)
 }
 
 func effortName(e llm.Effort) string {

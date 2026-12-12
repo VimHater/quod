@@ -111,6 +111,13 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   call; the other statements of the input go on. Being hard or possibly
   false is not a reason to reject.
 
+- **Early start.** The proof search starts as soon as Lean accepts the
+  statement, while it is still being translated back and compared with the
+  text. If that comparison sends the statement back, the search is stopped
+  and its attempts are dropped (only their cost remains); its events are
+  shown once the statement is accepted. With `confirm` it waits for your
+  answer instead.
+
 - **Proof search.** Automation (`omega`, `decide`, `norm_num`, `simp`,
   `positivity`, `linarith`, `nlinarith`, `aesop` and `exact?`) is tried
   directly in Lean, alongside the model's first stage: it rarely succeeds,
@@ -128,6 +135,9 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   | `fast` | `none` | – | 6 × 2 |
   | `tools` | `none` | ✓ | 2 × 3 (≤ 16 tool calls each) |
   | `deep-tools` | `high` | ✓ | 2 × 3 |
+
+  OpenAI-compatible providers (9router, OpenAI) are not sent `none`: the
+  model thinks as much as it does by default, shown as `model-default`.
 
   Choose your own ladder with `-stages` (presets: `fast`, `tools`,
   `tools-low`, `think`, `deep`, `deep-tools`).

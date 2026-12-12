@@ -240,7 +240,7 @@ func (j *job) plan(ctx context.Context, sr *StatementResult, tgt statementTarget
 		attempts = defaultPlanAttempts
 	}
 	j.emit(Event{Type: EvPlanning, Stmt: sr.Index, Message: fmt.Sprintf("%s; asking for a proof outline (%s effort %s, %d outline(s))",
-		why, ost.Spec.Model, effortName(ost.Spec.Effort), attempts)})
+		why, ost.Spec.Model, sentEffort(ost.Spec), attempts)})
 	pin := in
 	pin.Extra = j.triedSummary(sr)
 	sess := j.p.agent.NewPlanSession(pin, ost.Spec)

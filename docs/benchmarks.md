@@ -61,7 +61,52 @@ reasoning tokens. One proof request (g4-01, 3,503 input tokens), streamed:
 | `none` | 7 | 4-15 s | 36-43 s | 1,509-2,061 |
 
 Parallel calls are not slower than a single one, so nothing is queueing.
-Whether the replies still prove as often at `low` or `none` was not tested.
+
+### Low effort in the fast and tools stages (2026-12-12)
+
+The same ten tier 5 and g4 statements with effort `low` sent instead of
+nothing (so also for the disproof and the back-translation), on a local
+machine, d6193bc, no outlines, 10 minutes of proof search per problem. The
+baselines are the 2026-12-04 and 2026-12-05 runs on urmama. One run each;
+times are from the start of the `fast` stage to the proof. Log:
+[`benchmarks/2026-12-12-effort/low.log`](benchmarks/2026-12-12-effort/low.log).
+
+| Problem | Model default (baseline) | `low` |
+|---|---|---|
+| t5-01 A1 | 81 s | 59 s |
+| t5-02 A2 | 416 s (tools) | 415 s (tools) |
+| t5-03 N1 | 107 s | 109 s |
+| t5-04 N4 | 120 s | 162 s |
+| t5-05 N5 | 205 s | 389 s (tools) |
+| g4-01 | 119 s | 90 s |
+| g4-02 | 103 s | 43 s |
+| g4-03 | 133 s | 160 s |
+| g4-04 | 357 s | **not proved** in 10 min |
+| g4-05 | 211 s | 562 s (tools) |
+
+`low` solved 9/10, and those nine took 1,987 s against 1,495 s: replies come
+in about half the time, but more of them fail. The model's default stays.
+
+### Timed ladder, not adopted (2026-12-12)
+
+Tried and dropped: `tools` started after 20 s and `deep-tools` after 90 s at the latest, or
+sooner if the stage before failed or looked stuck; `fast` unchanged (6×2,
+model-default effort). Same machine, limits and baselines as the `low` run;
+one run each, so differences of this size are within run-to-run variance.
+Log: [`benchmarks/2026-12-12-ladder/ladder.log`](benchmarks/2026-12-12-ladder/ladder.log).
+
+| | Baseline | Timed ladder |
+|---|---|---|
+| Tier 5 + g4, solved | 10/10 | 9/10 (g4-04 not proved in 10 min) |
+| Proof search, the 9 both solved | 1,495 s | 1,642 s |
+| LLM calls, all 10 | 138 | 439 |
+| Five easier problems (t2-02, t3-01, t3-05, t4-02, t4-05) | 144 s | 156 s |
+
+The earlier starts did not help: 13 of the 14 proofs still came from `fast`
+(A2 from `tools`, as in the baseline). On hard problems a first `tools`
+reply can take as long as two `fast` rounds (5 minutes on g4-04), so it
+rarely gets there first. The timers always came first, so the stuck rule
+never started a stage.
 
 ## Problem sets
 
