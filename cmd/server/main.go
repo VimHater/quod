@@ -102,6 +102,7 @@ func main() {
 	var challenge auth.Challenge
 	var oauth *auth.OAuth
 	var logins *auth.Logins
+	var history *jobs.History
 	switch *authMode {
 	case "keys":
 		store, err := auth.OpenKeyStore(*dbPath)
@@ -138,6 +139,9 @@ func main() {
 			}
 			logins = &auth.Logins{Store: store, Template: *userKey, Next: authn}
 			authn = logins
+			if history, err = jobs.NewHistory(store.DB()); err != nil {
+				fatal(log, "job history", err)
+			}
 			names := []string{}
 			for _, p := range oauth.Providers {
 				names = append(names, p.Name)
@@ -288,6 +292,7 @@ func main() {
 		Suggester:   suggester,
 		Models:      models,
 		LeanVersion: leanVersion(*leanDir),
+		History:     history,
 	}, jobs.Config{
 		MaxRunning:        *maxRunning,
 		MaxQueued:         *maxQueued,

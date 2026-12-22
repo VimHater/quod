@@ -127,7 +127,8 @@ Pick the server with `-s URL` before the command (for example
     for the page's visitors. A signed-in user gets the limits and origins
     of the key named by `-user-key`, counted for them alone, and owns their
     jobs as `github:<id>` or `google:<id>`. Only the provider's user id and
-    display name are stored (no e-mail address is requested). The page
+    display name are stored (no e-mail address is requested), besides the
+    jobs themselves (see Storage below). The page
     sends the browser to `GET /v1/auth/{provider}/start` with its own URL
     (`return_to`, which must be on a `-cors-origins` origin) and the SHA-256
     of a random verifier; the provider sends it back through
@@ -170,6 +171,15 @@ Pick the server with `-s URL` before the command (for example
   bin/quod-admin db backup quod-backup.db    # consistent copy while the server runs (mode 0600)
   ```
 - **Storage:** jobs live in memory, are kept for 24 h, and are lost on restart.
+  Signed-in users' jobs are also stored in the database (`-db`), complete
+  with their event log, until the user deletes them; the newest 500 per user
+  are kept. Jobs a visitor started move to the account when they sign in
+  (the page sends its `owner_ticket` with `POST /v1/auth/exchange`); other
+  visitors' and access keys' jobs are never stored. A job cut off by a crash
+  shows as failed after the restart.
+- **Deleting:** `DELETE /v1/jobs/{id}` deletes one finished job of the
+  caller, `DELETE /v1/jobs` all of them; an active job gives `409
+  job_active` (cancel it first).
 - **Shutdown:** on Ctrl-C or SIGTERM the server stops accepting jobs, waits
   `-grace` for running ones, cancels the rest, then exits.
 
@@ -187,15 +197,18 @@ the prover.
   DeepSeek only, $10 and 30 jobs per day, this origin only). Visitors share
   that key's limits; each sees only their own jobs. "Sign in" (shown when
   the server offers it) signs in with GitHub or Google for limits of one's
-  own. The sidebar lists the jobs started from this browser. Jobs are listed on the left;
+  own. The sidebar lists the account's jobs, or for a visitor those
+  started from this browser. Jobs are listed on the left;
   each job is a message and a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
   demand, confirmation in place, and the Lean file to download. Messages,
   back-translations and explanations render as Markdown with LaTeX
   (marked + DOMPurify + KaTeX; the explain and back-translation prompts ask
-  for that format). The chat history is kept in the browser (localStorage,
-  up to 100 jobs): finished jobs reopen from there after the server has
-  forgotten them. Each entry is named by a short title the splitter gives
+  for that format). A signed-in user's jobs are listed from and reopened on
+  the server, on any device; signing out removes them from the page. A
+  visitor's chat history is kept in the browser (localStorage, up to 100
+  jobs): finished jobs reopen from there after the server has forgotten
+  them. Each entry is named by a short title the splitter gives
   the input (`title` on the job), and can be deleted with its trash icon. A picture of the problem can be attached, pasted or
   dropped on the input box (when the server has a vision model): it is
   scaled down, read on the server into text, and put in the box to check

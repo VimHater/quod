@@ -6,6 +6,8 @@
 //	GET  /v1/jobs/{id}/events[?after=N][&detail=full]   → SSE stream (resumable)
 //	POST /v1/jobs/{id}/confirm   {stmt, accept, correction}
 //	POST /v1/jobs/{id}/cancel
+//	DELETE /v1/jobs/{id}                                → delete a finished job
+//	DELETE /v1/jobs                                     → delete all finished jobs
 //	GET  /healthz, /readyz
 //
 // Sign-in (see auth.OAuth; off unless OAuth is set):
@@ -103,6 +105,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/jobs", s.withManager(s.createJob))
 	mux.HandleFunc("GET /v1/jobs", s.withManager(s.listJobs))
 	mux.HandleFunc("GET /v1/jobs/{id}", s.withManager(s.getJob))
+	mux.HandleFunc("DELETE /v1/jobs", s.withManager(s.deleteJobs))
+	mux.HandleFunc("DELETE /v1/jobs/{id}", s.withManager(s.deleteJob))
 	mux.HandleFunc("GET /v1/jobs/{id}/events", s.withManager(s.events))
 	mux.HandleFunc("POST /v1/jobs/{id}/confirm", s.withManager(s.confirm))
 	mux.HandleFunc("POST /v1/jobs/{id}/cancel", s.withManager(s.cancel))
@@ -143,7 +147,7 @@ func principal(r *http.Request) *auth.Principal {
 // jobs are reported as not found, so job ids leak nothing.
 func ownedJob(w http.ResponseWriter, r *http.Request, m *jobs.Manager) (*jobs.Job, bool) {
 	j, err := m.Get(r.PathValue("id"))
-	if err == nil && j.Owner.ID != principal(r).ID {
+	if err == nil && j.OwnerID() != principal(r).ID {
 		err = jobs.ErrNotFound
 	}
 	if err != nil {
@@ -312,43 +316,36 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request, m *jobs.Manag
 	writeJSON(w, http.StatusAccepted, j.View(false))
 }
 
-type jobSummary struct {
-	ID        string     `json:"id"`
-	State     jobs.State `json:"state"`
-	Input     string     `json:"input"`
-	Title     string     `json:"title,omitempty"`
-	Created   time.Time  `json:"created"`
-	Proved    int        `json:"proved"`
-	Disproved int        `json:"disproved,omitempty"`
-	Total     int        `json:"total"`
-	CostUSD   float64    `json:"cost_usd"`
-	Awaiting  bool       `json:"awaiting_confirmation,omitempty"`
-}
-
 func (s *Server) listJobs(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
 	limit := 50
 	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 {
 		limit = min(v, 500)
 	}
-	out := []jobSummary{}
-	for _, j := range m.List(principal(r).ID) {
-		if len(out) == limit {
-			break
-		}
-		v := j.View(false)
-		sum := jobSummary{ID: v.ID, State: v.State, Input: truncate(v.Input, 200), Title: v.Title, Created: v.Created,
-			Total: len(v.Statements), CostUSD: v.CostUSD, Awaiting: v.Pending != nil}
-		for _, st := range v.Statements {
-			switch st.Status {
-			case pipeline.StatusProved:
-				sum.Proved++
-			case pipeline.StatusDisproved:
-				sum.Disproved++
-			}
-		}
-		out = append(out, sum)
+	out, err := m.Summaries(principal(r).ID, limit)
+	if err != nil {
+		s.log().Error("listing jobs", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", "listing jobs failed")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"jobs": out})
+}
+
+// deleteJob removes a finished job, also from the stored history.
+func (s *Server) deleteJob(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
+	if err := m.Delete(principal(r).ID, r.PathValue("id")); err != nil {
+		writeManagerError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteJobs removes all the caller's finished jobs.
+func (s *Server) deleteJobs(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
+	if err := m.DeleteAll(principal(r).ID); err != nil {
+		writeManagerError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) getJob(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
@@ -633,6 +630,8 @@ func writeManagerError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	case errors.Is(err, jobs.ErrNoPending):
 		writeError(w, http.StatusConflict, "no_pending_confirmation", err.Error())
+	case errors.Is(err, jobs.ErrActive):
+		writeError(w, http.StatusConflict, "job_active", err.Error())
 	case errors.Is(err, jobs.ErrQueueFull):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "queue_full", err.Error())
@@ -679,14 +678,6 @@ func readJSON(w http.ResponseWriter, r *http.Request, limit int64, v any) bool {
 		return false
 	}
 	return true
-}
-
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n]) + "…"
 }
 
 // ShutdownContext is a helper for graceful stop: it returns a context that

@@ -192,6 +192,6 @@ func (l *Logins) Principal(ctx context.Context, u User) (*Principal, error) {
 		return nil, ErrInvalid
 	}
 	p := k.Principal()
-	p.ID, p.Name = u.ID, u.Name
+	p.ID, p.Name, p.KeepHistory = u.ID, u.Name, true
 	return p, nil
 }

@@ -109,9 +109,13 @@ type Job struct {
 	Options   Options
 	BudgetUSD float64 // effective budget after clamping
 	Created   time.Time
-	Owner     auth.Principal // who submitted it; only they can see or control it
+	Submitter auth.Principal // whose limits it counts against
+
+	saveMu sync.Mutex // serializes History saves; taken before mu
 
 	mu        sync.Mutex
+	owner     auth.Principal // who can see and control it: the submitter, or the user who claimed it
+	deleted   bool           // removed by its owner: never save it again
 	state     State
 	started   time.Time
 	finished  time.Time
@@ -137,6 +141,13 @@ func newJob(id, input string, opts Options, budget float64) *Job {
 	}
 	j.appendLocked(Event{Event: pipeline.Event{Type: EvState}, State: StateQueued})
 	return j
+}
+
+// OwnerID is the ID of the principal who can see and control the job.
+func (j *Job) OwnerID() string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.owner.ID
 }
 
 // State returns the current state.
@@ -312,7 +323,7 @@ func (j *Job) View(full bool) View {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	v := View{
-		ID: j.ID, Owner: j.Owner.Name, State: j.state, Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD,
+		ID: j.ID, Owner: j.owner.Name, State: j.state, Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD,
 		Created: j.Created, Error: j.errMsg, Events: len(j.events), Title: j.title,
 	}
 	if !j.started.IsZero() {

@@ -125,6 +125,9 @@ func (s *Server) authCallback(w http.ResponseWriter, r *http.Request) {
 type exchangeRequest struct {
 	Code     string `json:"code"`
 	Verifier string `json:"verifier"`
+	// OwnerTicket is the browser's visitor ticket (see sessionRequest): the
+	// jobs it stands for become the user's.
+	OwnerTicket string `json:"owner_ticket,omitempty"`
 }
 
 type userView struct {
@@ -151,8 +154,28 @@ func (s *Server) authExchange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "signing in failed")
 		return
 	}
+	s.claimJobs(r, req.OwnerTicket, u)
 	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "expires_at": exp.UTC(),
 		"user": userView{ID: u.ID, Name: u.Name, Provider: u.Provider}})
+}
+
+// claimJobs gives the jobs a visitor started before signing in to the user.
+func (s *Server) claimJobs(r *http.Request, ticket string, u auth.User) {
+	m := s.manager.Load()
+	if ticket == "" || m == nil || s.Sessions == nil {
+		return
+	}
+	owner, ok := s.Sessions.TicketOwner(ticket)
+	if !ok {
+		return
+	}
+	p, err := s.Logins.Principal(r.Context(), u)
+	if err != nil {
+		return
+	}
+	if n := m.Claim(owner, p); n > 0 {
+		s.log().Info("visitor jobs claimed", "user", u.ID, "jobs", n)
+	}
 }
 
 func (s *Server) authLogout(w http.ResponseWriter, r *http.Request) {

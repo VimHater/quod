@@ -90,6 +90,20 @@ var migrations = []string{
 		expires_at INTEGER NOT NULL
 	);
 	CREATE INDEX logins_user ON logins(user_id);`,
+	`CREATE TABLE jobs (                 -- signed-in users' jobs, see jobs.History
+		id         TEXT PRIMARY KEY,
+		owner      TEXT NOT NULL,        -- users.id
+		state      TEXT NOT NULL,
+		created_at INTEGER NOT NULL,     -- unix milliseconds
+		title      TEXT NOT NULL,
+		input      TEXT NOT NULL,        -- shortened; the full one is in data
+		proved     INTEGER NOT NULL,
+		disproved  INTEGER NOT NULL,
+		total      INTEGER NOT NULL,
+		cost_usd   REAL NOT NULL,
+		data       BLOB NOT NULL         -- the whole job, gzipped JSON
+	);
+	CREATE INDEX jobs_owner ON jobs(owner, created_at);`,
 }
 
 const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs, allowed_origins`
@@ -132,6 +146,9 @@ func OpenKeyStore(path string) (*KeyStore, error) {
 
 // Close closes the database.
 func (s *KeyStore) Close() error { return s.db.Close() }
+
+// DB is the open database, for other stores that share it.
+func (s *KeyStore) DB() *sql.DB { return s.db }
 
 // Path is the database file.
 func (s *KeyStore) Path() string { return s.path }

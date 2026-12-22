@@ -36,8 +36,11 @@ function loadSettings() {
 function saveSettings(s) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
-// Chat history lives in this browser: the server forgets jobs after a day
-// (and on restart). Each entry keeps the input, the last
+// A visitor's history lives in this browser: the server forgets their jobs
+// after a day (and on restart). A signed-in user's jobs are stored on the
+// server; their entries (with .account) are only held in memory here and
+// never written to localStorage, so signing out leaves none behind. A
+// visitor's entry keeps the input, the last
 // known state and, once finished, a compact copy of the result.
 const HISTORY_MAX = 100, HISTORY_BYTES = 2_000_000;
 
@@ -57,22 +60,25 @@ function loadHistory() {
 let history = loadHistory();
 
 function saveHistory() {
-  history = history.slice(0, HISTORY_MAX);
+  const local = history.filter((e) => !e.account).slice(0, HISTORY_MAX);
   for (;;) {
-    const json = JSON.stringify(history);
-    if (json.length <= HISTORY_BYTES || history.length <= 1) {
-      try { localStorage.setItem(HISTORY_KEY, json); return; } catch {}
-      if (history.length <= 1) return; // storage full or blocked: keep it in memory only
+    const json = JSON.stringify(local);
+    if (json.length <= HISTORY_BYTES || local.length <= 1) {
+      let saved = false;
+      try { localStorage.setItem(HISTORY_KEY, json); saved = true; } catch {}
+      if (saved || local.length <= 1) break; // storage full or blocked: keep it in memory only
     }
-    history.pop(); // drop the oldest until it fits
+    local.pop(); // drop the oldest until it fits
   }
+  history = history.filter((e) => e.account || local.includes(e));
 }
 
 // remember updates the job's history entry (creating it first).
 function remember(id, fields) {
   let e = history.find((x) => x.id === id);
-  if (!e) { e = { id, created: new Date().toISOString() }; history.unshift(e); }
+  if (!e) { e = { id, created: new Date().toISOString(), account: login?.user?.id }; history.unshift(e); }
   Object.assign(e, fields);
+  if (e.account) delete e.job; // the server has it
   saveHistory();
   renderHistory();
 }
@@ -284,6 +290,11 @@ if (login && !(Date.parse(login.expires_at) > Date.now())) login = null;
 let providers = [];
 
 function setLogin(v) {
+  if (login && login.user?.id !== v?.user?.id) { // signed out: the account's jobs leave this page
+    history = history.filter((e) => !e.account);
+    clearThread();
+    renderHistory();
+  }
   login = v;
   try { v ? localStorage.setItem(LOGIN_KEY, JSON.stringify(v)) : localStorage.removeItem(LOGIN_KEY); } catch {}
   renderAccount();
@@ -315,7 +326,8 @@ async function finishSignIn() {
   if (!verifier) { accountNote("Sign-in failed (start it again from this tab)."); return; }
   try {
     const res = await fetch(base() + "/v1/auth/exchange", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, verifier }),
+      method: "POST", headers: { "Content-Type": "application/json" }, // The ticket hands the jobs started before signing in to the account.
+      body: JSON.stringify({ code, verifier, owner_ticket: localStorage.getItem(OWNER_KEY) || "" }),
     });
     const json = await res.json().catch(() => null);
     if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
@@ -359,6 +371,8 @@ function renderAccount() {
   box.hidden = !login && !providers.length;
   $("#signed-in").hidden = !login;
   $("#signed-out").hidden = !!login;
+  $("#jobs-where").textContent = login ? "Jobs are saved to your account."
+    : providers.length ? "History is kept in this browser only. Sign in to save it." : "History is kept in this browser only.";
   if (login) {
     $("#account-name").textContent = login.user?.name || login.user?.id || "signed in";
     $("#account-name").title = (login.user?.provider ? `Signed in with ${login.user.provider}` : "Signed in");
@@ -978,6 +992,7 @@ async function openJob(id) {
   } catch (e) {
     if (e.status === 404) {
       remember(id, { state: saved?.state === "unknown" ? "expired" : saved?.state || "expired" });
+      if (saved?.account) { refreshJobs(); alertInThread(saved.input || "", "This job was deleted."); return; }
       alertInThread(saved?.input || "", "The server no longer has this job (it keeps jobs for a day) and it finished before this page kept results.");
       return;
     }
@@ -1003,11 +1018,38 @@ function markCurrentJob() {
   }
 }
 
-// refreshJobs updates unfinished history entries from the server, then
-// redraws the sidebar.
+const serverFields = (j) => ({ state: j.awaiting_confirmation ? "awaiting_confirmation" : j.state,
+  proved: j.proved, disproved: j.disproved, total: j.total });
+
+// refreshAccountJobs makes the account's entries match the server's list.
+async function refreshAccountJobs() {
+  const me = login.user?.id;
+  try {
+    const { jobs } = await api("GET", "/v1/jobs?limit=500");
+    if (login?.user?.id !== me) return; // signed out meanwhile
+    const old = new Map(history.map((e) => [e.id, e]));
+    const mine = jobs.map((j) => {
+      const e = old.get(j.id) || { id: j.id };
+      Object.assign(e, { account: me, input: e.input || j.input, title: j.title || e.title, created: j.created }, serverFields(j));
+      delete e.job;
+      return e;
+    });
+    const ids = new Set(jobs.map((j) => j.id));
+    // Unfinished visitor entries the account did not take over are gone.
+    const rest = history.filter((e) => !e.account && !ids.has(e.id));
+    for (const e of rest) if (!e.job) e.state = "expired";
+    history = [...mine, ...rest].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0));
+    saveHistory();
+    renderHistory();
+  } catch {}
+}
+
+// refreshJobs updates the account's jobs, or a visitor's unfinished history
+// entries, from the server, then redraws the sidebar.
 async function refreshJobs() {
   renderHistory();
   if (!configured()) return;
+  if (login) return refreshAccountJobs();
   const open = history.filter((e) => !e.job && !["expired"].includes(e.state));
   if (!open.length) return;
   try {
@@ -1016,8 +1058,7 @@ async function refreshJobs() {
     for (const e of open) {
       const j = byId.get(e.id);
       if (!j) { e.state = "expired"; continue; }
-      Object.assign(e, { input: e.input || j.input, title: e.title || j.title, state: j.awaiting_confirmation ? "awaiting_confirmation" : j.state,
-        proved: j.proved, disproved: j.disproved, total: j.total, created: e.created || j.created });
+      Object.assign(e, { input: e.input || j.input, title: e.title || j.title, created: e.created || j.created }, serverFields(j));
     }
     saveHistory();
     renderHistory();
@@ -1037,14 +1078,31 @@ function trashIcon() {
   return svg;
 }
 
-// forgetJob removes one job from this browser's history (the server keeps
-// it until it expires; a running job keeps running).
-function forgetJob(id) {
+// forgetJob removes one job: an account's from the server, a visitor's from
+// this browser's history (the server keeps that until it expires; a running
+// job keeps running).
+async function forgetJob(id) {
+  if (history.find((e) => e.id === id)?.account) {
+    if (!confirm("Delete this job from your account? This can't be undone.")) return;
+    try {
+      await api("DELETE", `/v1/jobs/${encodeURIComponent(id)}`);
+    } catch (e) {
+      if (e.status !== 404) { accountNote(e.code === "job_active" ? "This job is still running. Cancel it first." : "Couldn't delete it: " + e.message); return; }
+    }
+  }
   history = history.filter((e) => e.id !== id);
   for (const a of [...answered]) if (a.startsWith(id + ":")) answered.delete(a);
   saveHistory();
   if (exchanges.some((x) => x.id === id)) clearThread();
   renderHistory();
+}
+
+// shortTime is "MM-DD HH:MM" in the reader's time zone.
+function shortTime(iso) {
+  const d = new Date(iso || NaN);
+  if (isNaN(d)) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function renderHistory() {
@@ -1063,7 +1121,7 @@ function renderHistory() {
     else if (j.state === "expired") { sub = "no longer on the server"; }
     else if (j.state === "unknown" || !j.state) sub = "…";
     else { sub = j.state; cls = "bad"; }
-    const when = (j.created || "").slice(5, 16).replace("T", " ");
+    const when = shortTime(j.created);
     const name = j.title || oneLine(j.input) || j.id;
     return el("li", { class: "job-item" },
       el("button", { type: "button", class: "job-open", "data-id": j.id, title: j.input || j.id, onclick: () => openJob(j.id) },
@@ -1323,12 +1381,15 @@ $("#confirm-toggle").checked = !!settings.confirm;
 $("#confirm-toggle").addEventListener("change", (e) => { settings.confirm = e.target.checked; saveSettings(settings); });
 $("#new-job").addEventListener("click", () => { clearThread(); document.body.classList.remove("show-jobs"); $("#input").focus(); });
 $("#refresh-jobs").addEventListener("click", refreshJobs);
-$("#clear-history").addEventListener("click", () => {
-  if (!confirm("Remove every job from this browser's history? The server keeps finished jobs for a day.")) return;
+$("#clear-history").addEventListener("click", async () => {
+  if (login) {
+    if (!confirm("Delete every finished job from your account and this browser's history? This can't be undone.")) return;
+    try { await api("DELETE", "/v1/jobs"); } catch (e) { accountNote("Couldn't clear the history: " + e.message); return; }
+  } else if (!confirm("Remove every job from this browser's history? The server keeps finished jobs for a day.")) return;
   history = [];
   saveHistory();
   clearThread();
-  renderHistory();
+  refreshJobs(); // running jobs of an account stay
 });
 for (const b of document.querySelectorAll(".example")) {
   b.addEventListener("click", () => { $("#input").value = b.textContent; autosize(); $("#input").focus(); });

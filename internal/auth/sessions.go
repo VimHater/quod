@@ -87,6 +87,16 @@ func (s *Sessions) Issue(name, ticket string) (token, newTicket string, expires 
 	return token, owner + "." + s.sign(owner), expires, nil
 }
 
+// TicketOwner returns the anonymous owner a valid owner ticket stands for.
+func (s *Sessions) TicketOwner(ticket string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ticketKey == nil {
+		return "", false // no ticket issued yet
+	}
+	return s.ticketOwner(ticket)
+}
+
 // ticketOwner returns the owner a ticket was signed for (s.mu held).
 func (s *Sessions) ticketOwner(ticket string) (string, bool) {
 	owner, sig, ok := strings.Cut(ticket, ".")

@@ -6,12 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"mathprover/internal/auth"
 	"mathprover/internal/jobs"
@@ -28,6 +30,20 @@ type loginHarness struct {
 	ts     *httptest.Server
 	store  *auth.KeyStore
 	github *httptest.Server
+	srv    *Server
+}
+
+// restart replaces the job manager, as a server restart would.
+func (h *loginHarness) restart() {
+	h.t.Helper()
+	hist, err := jobs.NewHistory(h.store.DB())
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if old := h.srv.manager.Load(); old != nil {
+		old.Shutdown(context.Background())
+	}
+	h.srv.SetManager(jobs.NewManager(jobs.Deps{Chatter: &fakeLLM{}, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: llm.DefaultModels(), History: hist}, jobs.Config{}))
 }
 
 func newLoginHarness(t *testing.T) *loginHarness {
@@ -61,14 +77,14 @@ func newLoginHarness(t *testing.T) *loginHarness {
 	p := auth.GitHub("cid", "sec")
 	p.AuthURL, p.TokenURL, p.UserURL = gh.URL+"/authorize", gh.URL+"/token", gh.URL+"/user"
 	cors, _ := ParseCORSOrigins(page)
-	mgr := jobs.NewManager(jobs.Deps{Chatter: &fakeLLM{}, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: llm.DefaultModels()}, jobs.Config{})
 	srv := &Server{Auth: logins, Log: discardLogger(), CORS: cors, Limits: Limits{UnauthBurst: 100}, Sessions: sessions, Challenge: fakeChallenge{host: "me.github.io"}, SessionKey: "web",
 		Logins: logins, OAuth: &auth.OAuth{Providers: []*auth.Provider{p}, Store: store,
 			Callback: func(p string) string { return "https://api.example/v1/auth/" + p + "/callback" }}}
-	srv.SetManager(mgr)
 	ts := httptest.NewServer(srv.Handler())
-	t.Cleanup(func() { ts.Close(); mgr.Shutdown(context.Background()) })
-	return &loginHarness{t: t, ts: ts, store: store, github: gh}
+	h := &loginHarness{t: t, ts: ts, store: store, github: gh, srv: srv}
+	h.restart()
+	t.Cleanup(func() { ts.Close(); srv.manager.Load().Shutdown(context.Background()) })
+	return h
 }
 
 var noRedirect = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -212,19 +228,122 @@ func TestSignInRefusals(t *testing.T) {
 	}
 }
 
+// session starts a visitor session.
+func (h *loginHarness) session(ticket string) (tok, newTicket string) {
+	h.t.Helper()
+	var sr struct {
+		Token       string `json:"token"`
+		OwnerTicket string `json:"owner_ticket"`
+	}
+	body, _ := json.Marshal(map[string]string{"turnstile_token": "ok", "owner_ticket": ticket})
+	if code := h.call("POST", "/v1/session", "", string(body), &sr); code != 200 {
+		h.t.Fatalf("session: %d", code)
+	}
+	return sr.Token, sr.OwnerTicket
+}
+
+// login signs in as a GitHub user and returns the login token.
+func (h *loginHarness) login(name, ticket string) string {
+	h.t.Helper()
+	verifier := strings.Repeat("v", 50)
+	body, _ := json.Marshal(map[string]string{"code": h.signIn(name, verifier), "verifier": verifier, "owner_ticket": ticket})
+	var lr loginResponse
+	if code := h.call("POST", "/v1/auth/exchange", "", string(body), &lr); code != 200 {
+		h.t.Fatalf("exchange: %d", code)
+	}
+	return lr.Token
+}
+
+// run submits a job and waits for it to finish.
+func (h *loginHarness) run(tok string) string {
+	h.t.Helper()
+	var job struct{ ID, State string }
+	if code := h.call("POST", "/v1/jobs", tok, `{"input":"x"}`, &job); code != 202 {
+		h.t.Fatalf("submit: %d", code)
+	}
+	for i := 0; i < 500; i++ {
+		if h.call("GET", "/v1/jobs/"+job.ID, tok, "", &job); jobs.State(job.State).Terminal() {
+			return job.ID
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	h.t.Fatal("job did not finish")
+	return ""
+}
+
+func (h *loginHarness) list(tok string) []jobs.Summary {
+	h.t.Helper()
+	var l struct{ Jobs []jobs.Summary }
+	if code := h.call("GET", "/v1/jobs", tok, "", &l); code != 200 {
+		h.t.Fatalf("list: %d", code)
+	}
+	return l.Jobs
+}
+
+func (h *loginHarness) events(tok, id string) string {
+	h.t.Helper()
+	req, _ := http.NewRequest("GET", h.ts.URL+"/v1/jobs/"+id+"/events", nil)
+	req.Header.Set("Origin", page)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return string(b)
+}
+
+func TestHistorySurvivesRestart(t *testing.T) {
+	h := newLoginHarness(t)
+	visitor, ticket := h.session("")
+	early := h.run(visitor) // before signing in: claimed below
+	alice := h.login("alice", ticket)
+	bob := h.login("bobby1", "")
+	id := h.run(alice)
+	if l := h.list(visitor); len(l) != 0 {
+		t.Errorf("visitor still sees %d claimed job(s)", len(l))
+	}
+	other, _ := h.session("")
+	unsaved := h.run(other)
+
+	var before, after jobs.View
+	h.call("GET", "/v1/jobs/"+id+"?detail=full", alice, "", &before)
+	evBefore := h.events(alice, id)
+	h.restart()
+	if code := h.call("GET", "/v1/jobs/"+id+"?detail=full", alice, "", &after); code != 200 {
+		t.Fatalf("after restart: %d", code)
+	}
+	a, _ := json.Marshal(before)
+	b, _ := json.Marshal(after)
+	if string(a) != string(b) {
+		t.Errorf("job changed:\n%s\n%s", a, b)
+	}
+	if ev := h.events(alice, id); ev != evBefore || !strings.Contains(ev, "event: end") {
+		t.Errorf("events changed:\n%s\n%s", evBefore, ev)
+	}
+	if l := h.list(alice); len(l) != 2 || l[0].ID != id || l[1].ID != early || l[0].State != jobs.StateDone || l[0].Total != 1 || l[0].Proved != 1 {
+		t.Errorf("list = %+v", l)
+	}
+	// others see and delete nothing; visitors' jobs are not stored
+	if len(h.list(bob)) != 0 || h.call("GET", "/v1/jobs/"+id, bob, "", nil) != 404 || h.call("DELETE", "/v1/jobs/"+id, bob, "", nil) != 404 {
+		t.Error("another user can reach the job")
+	}
+	if code := h.call("GET", "/v1/jobs/"+unsaved, other, "", nil); code != 404 {
+		t.Errorf("visitor job after restart: %d", code)
+	}
+	if h.call("DELETE", "/v1/jobs/"+id, alice, "", nil) != 204 || h.call("GET", "/v1/jobs/"+id, alice, "", nil) != 404 || len(h.list(alice)) != 1 {
+		t.Error("delete one")
+	}
+	last := h.run(alice) // still in memory, and stored
+	if h.call("DELETE", "/v1/jobs", alice, "", nil) != 204 || len(h.list(alice)) != 0 || h.call("GET", "/v1/jobs/"+last, alice, "", nil) != 404 {
+		t.Error("delete all")
+	}
+}
+
 func TestVisitorsSeeOnlyTheirJobs(t *testing.T) {
 	h := newLoginHarness(t)
-	session := func(ticket string) (tok, newTicket string) {
-		var sr struct {
-			Token       string `json:"token"`
-			OwnerTicket string `json:"owner_ticket"`
-		}
-		body, _ := json.Marshal(map[string]string{"turnstile_token": "ok", "owner_ticket": ticket})
-		if code := h.call("POST", "/v1/session", "", string(body), &sr); code != 200 {
-			t.Fatalf("session: %d", code)
-		}
-		return sr.Token, sr.OwnerTicket
-	}
+	session := h.session
 	a, ticketA := session("")
 	b, _ := session("")
 	var job struct{ ID string }

@@ -22,6 +22,8 @@ type Principal struct {
 	// page shares the page's key ("key:k_3f9a1c2b") while owning only their
 	// own jobs. Empty means ID.
 	Quota string `json:"quota,omitempty"`
+	// KeepHistory stores this caller's jobs durably (signed-in users).
+	KeepHistory bool `json:"-"`
 	// DailyBudgetUSD caps this caller's LLM spending per UTC day; 0 means
 	// only the server-wide caps apply.
 	DailyBudgetUSD float64 `json:"daily_budget_usd,omitempty"`

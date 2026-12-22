@@ -38,6 +38,7 @@ type Deps struct {
 	Suggester   pipeline.Suggester     // name hints for unknown identifiers; nil disables them
 	Models      llm.Models
 	LeanVersion string
+	History     *History // stores signed-in users' jobs; nil disables it
 }
 
 // Config bounds what clients can ask for. Zero values take defaults.
@@ -197,7 +198,8 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
-// Manager owns all jobs. Jobs live in memory and are lost on restart.
+// Manager owns all jobs. Jobs live in memory and are lost on restart,
+// except those kept in Deps.History.
 type Manager struct {
 	deps Deps
 	cfg  Config
@@ -345,7 +347,7 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	}
 
 	j := newJob(newID(), input, opts, budget)
-	j.Owner = *owner
+	j.Submitter, j.owner = *owner, *owner
 	ctx, cancel := context.WithTimeout(m.base, m.cfg.JobTimeout)
 	j.cancel = cancel
 	m.jobs[j.ID] = j
@@ -363,11 +365,13 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	defer func() {
 		m.mu.Lock()
 		m.active--
-		if m.ownerActive[j.Owner.QuotaID()]--; m.ownerActive[j.Owner.QuotaID()] <= 0 {
-			delete(m.ownerActive, j.Owner.QuotaID())
+		if m.ownerActive[j.Submitter.QuotaID()]--; m.ownerActive[j.Submitter.QuotaID()] <= 0 {
+			delete(m.ownerActive, j.Submitter.QuotaID())
 		}
 		m.mu.Unlock()
 	}()
+	m.save(j) // so a crash leaves a trace of it
+	defer m.save(j)
 
 	select {
 	case m.sem <- struct{}{}:
@@ -437,21 +441,24 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	m.mu.Lock()
 	m.rollDayLocked()
 	m.daySpent += usd
-	m.ownerSpent[j.Owner.QuotaID()] += usd
+	m.ownerSpent[j.Submitter.QuotaID()] += usd
 	m.mu.Unlock()
 
 	j.finish(res, err, m.base.Err() != nil)
 }
 
-// Get returns a job by id.
+// Get returns a job by id, from memory or else the history.
 func (m *Manager) Get(id string) (*Job, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	j, ok := m.jobs[id]
-	if !ok {
-		return nil, ErrNotFound
+	m.mu.Unlock()
+	switch {
+	case ok:
+		return j, nil
+	case m.deps.History != nil:
+		return m.deps.History.load(id)
 	}
-	return j, nil
+	return nil, ErrNotFound
 }
 
 // List returns ownerID's jobs ("" = all), newest first.
@@ -459,7 +466,7 @@ func (m *Manager) List(ownerID string) []*Job {
 	m.mu.Lock()
 	out := make([]*Job, 0, len(m.jobs))
 	for _, j := range m.jobs {
-		if ownerID == "" || j.Owner.ID == ownerID {
+		if ownerID == "" || j.OwnerID() == ownerID {
 			out = append(out, j)
 		}
 	}
