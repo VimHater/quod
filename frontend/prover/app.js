@@ -422,7 +422,9 @@ async function authHeaders(extra = {}) {
   return { ...extra, Authorization: "Bearer " + (await token()) };
 }
 
-async function api(method, path, body, retried = false) {
+// api calls the server. A GET that fails to connect is tried twice more; other
+// methods are not, as the server may have acted on the lost request.
+async function api(method, path, body, retried = false, tries = 0) {
   if (!configured()) throw new ApiError(0, "not_configured", "This page has no server configured.");
   let res;
   try {
@@ -433,9 +435,13 @@ async function api(method, path, body, retried = false) {
     });
   } catch (e) {
     if (e instanceof ApiError) throw e;
+    if (method === "GET" && tries < 2) {
+      await new Promise((r) => setTimeout(r, 1000 * (tries + 1)));
+      return api(method, path, body, retried, tries + 1);
+    }
     throw new ApiError(0, "network", `Cannot reach ${base()} (network error or CORS not allowed for this page).`);
   }
-  if (res.status === 401 && !retried) { dropCredentials(); return api(method, path, body, true); }
+  if (res.status === 401 && !retried) { dropCredentials(); return api(method, path, body, true, tries); }
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch {}
