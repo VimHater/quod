@@ -6,6 +6,9 @@
 //	GET  /v1/jobs/{id}/events[?after=N][&detail=full]   → SSE stream (resumable)
 //	POST /v1/jobs/{id}/confirm   {stmt, accept, correction}
 //	POST /v1/jobs/{id}/cancel
+//	POST /v1/jobs/{id}/messages  {text, options}        → ask about the job (202, job view with its chat)
+//	GET  /v1/jobs/{id}/chat/events[?after=REV]          → SSE stream of the chat until it is idle
+//	POST /v1/jobs/{id}/chat/stop                        → stop answering
 //	DELETE /v1/jobs/{id}                                → delete a finished job
 //	DELETE /v1/jobs                                     → delete all finished jobs
 //	GET  /healthz, /readyz
@@ -109,6 +112,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/jobs/{id}", s.withManager(s.deleteJob))
 	mux.HandleFunc("GET /v1/jobs/{id}/events", s.withManager(s.events))
 	mux.HandleFunc("POST /v1/jobs/{id}/confirm", s.withManager(s.confirm))
+	mux.HandleFunc("POST /v1/jobs/{id}/messages", s.withManager(s.say))
+	mux.HandleFunc("GET /v1/jobs/{id}/chat/events", s.withManager(s.chatEvents))
+	mux.HandleFunc("POST /v1/jobs/{id}/chat/stop", s.withManager(s.stopChat))
 	mux.HandleFunc("POST /v1/jobs/{id}/cancel", s.withManager(s.cancel))
 	return s.recoverer(s.logger(s.cors(s.auth(mux))))
 }
@@ -402,6 +408,28 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 	if !ok {
 		return
 	}
+	full := r.URL.Query().Get("detail") == "full"
+	s.stream(w, r, func(after int) (msgs []sseMessage, changed <-chan struct{}, done bool) {
+		evs, changed, done := j.Since(after)
+		for _, e := range evs {
+			if !full {
+				e = e.WithoutFeedback()
+			}
+			msgs = append(msgs, sseMessage{e.Seq, string(e.Type), e})
+		}
+		return msgs, changed, done
+	})
+}
+
+type sseMessage struct {
+	id   int
+	kind string
+	data any
+}
+
+// stream sends what since returns as SSE, until it reports done with
+// nothing left to send. since gets the last id sent.
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, since func(after int) (msgs []sseMessage, changed <-chan struct{}, done bool)) {
 	pid := principal(r).ID
 	if !s.streams.acquire(pid) {
 		w.Header().Set("Retry-After", "10")
@@ -416,7 +444,6 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 			after = n
 		}
 	}
-	full := r.URL.Query().Get("detail") == "full"
 
 	rc := http.NewResponseController(w)
 	h := w.Header()
@@ -437,17 +464,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 	ticker := time.NewTicker(hb)
 	defer ticker.Stop()
 	for {
-		evs, changed, terminal := j.Since(after)
+		evs, changed, terminal := since(after)
 		for _, e := range evs {
-			if !full {
-				e = e.WithoutFeedback()
-			}
-			data, _ := json.Marshal(e)
+			data, _ := json.Marshal(e.data)
 			_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
-			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.Seq, e.Type, data); err != nil {
+			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.id, e.kind, data); err != nil {
 				return
 			}
-			after = e.Seq
+			after = e.id
 		}
 		if len(evs) > 0 {
 			if err := rc.Flush(); err != nil {
@@ -632,6 +656,8 @@ func writeManagerError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "no_pending_confirmation", err.Error())
 	case errors.Is(err, jobs.ErrActive):
 		writeError(w, http.StatusConflict, "job_active", err.Error())
+	case errors.Is(err, jobs.ErrChatBusy):
+		writeError(w, http.StatusConflict, "chat_busy", err.Error())
 	case errors.Is(err, jobs.ErrQueueFull):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "queue_full", err.Error())

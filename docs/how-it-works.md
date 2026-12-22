@@ -29,7 +29,8 @@ internal/
     tasks.go            split, formalize, back-translate, prove sessions, explain
     extract.go          code/signature extraction from replies
   pipeline/           orchestration: statement chaining, repair loop, events, confirm hook
-  jobs/               job manager: queue, limits, budgets, event log, confirm hand-off
+  jobs/               job manager: queue, limits, budgets, event log, confirm hand-off;
+                      chat.go: the assistant answering questions about a job
   server/             HTTP handlers, SSE, auth middleware
   auth/               principals, access key store (SQLite)
   dotenv/             .env loader
@@ -246,3 +247,16 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   3; Lean names the replacement); linter and unused-variable warnings stay
   out of the prompt. The axiom check's own error after a broken proof
   ("unknown constant") is dropped as noise.
+
+## Chat about a job
+
+The first message of a chat goes straight to the pipeline. Each later one is
+answered by the prover model at `low` effort, in a loop: the model either
+answers, or calls `prove` (starts a normal job and waits for its result;
+several calls in one reply run side by side) or `read_job`, and then sees the
+results. After 8 model calls it has to answer without tools. It sees the
+newest messages that fit in about 60 kB and a short card per job (status,
+Lean statement, proof, explanation, last error), not the event logs. Job
+results reach it marked as coming from the server, and it is told to call
+something proved only if a job says so. Its text is still unchecked; the
+proof cards show what Lean accepted.

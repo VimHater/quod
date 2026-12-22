@@ -177,6 +177,19 @@ Pick the server with `-s URL` before the command (for example
   (the page sends its `owner_ticket` with `POST /v1/auth/exchange`); other
   visitors' and access keys' jobs are never stored. A job cut off by a crash
   shows as failed after the restart.
+- **Chat about a job:** `POST /v1/jobs/{id}/messages {"text": ...,
+  "options": {...}}` asks about a job's result or for a variant. A model (the
+  job's prover model at `low` effort) answers, and may start further jobs
+  with its `prove` tool and read them with `read_job`. The chat belongs to
+  that first job: the same id and owner, stored and deleted with it; jobs
+  started from it carry its id as `parent`, count against the usual limits,
+  and are not in `GET /v1/jobs`. The job's view has the `chat` (items `user`,
+  `assistant`, `job`, `note`) and `chat_busy`; `GET
+  /v1/jobs/{id}/chat/events` streams the items as SSE, each again as a whole
+  when it changes, until the answer is finished; `POST
+  /v1/jobs/{id}/chat/stop` stops it. What the assistant writes is not checked
+  by Lean; only jobs are. There is no limit on messages yet, beyond the daily
+  LLM budgets.
 - **Deleting:** `DELETE /v1/jobs/{id}` deletes one finished job of the
   caller, `DELETE /v1/jobs` all of them; an active job gives `409
   job_active` (cancel it first).
@@ -197,9 +210,10 @@ the prover.
   DeepSeek only, $10 and 30 jobs per day, this origin only). Visitors share
   that key's limits; each sees only their own jobs. "Sign in" (shown when
   the server offers it) signs in with GitHub or Google for limits of one's
-  own. The sidebar lists the account's jobs, or for a visitor those
-  started from this browser. Jobs are listed on the left;
-  each job is a message and a reply with one card per statement (live status,
+  own. The sidebar lists the account's chats, or for a visitor those
+  started from this browser. The first message of a chat is a proof job, and
+  the next ones ask about it (see "Chat about a job"); what the assistant
+  writes is marked "Not checked by Lean". Each job is a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
   demand, confirmation in place, and the Lean file to download. Messages,
   back-translations and explanations render as Markdown with LaTeX

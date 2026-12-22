@@ -53,14 +53,14 @@
     <aside class="jobs" id="jobs" aria-label="Jobs">
       <button type="button" id="new-job" class="new-job">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-        New job
+        New chat
       </button>
       <div class="jobs-head">
-        <h2>Your jobs</h2>
-        <button type="button" class="ghost small" id="refresh-jobs" aria-label="Refresh jobs">Refresh</button>
+        <h2>Your chats</h2>
+        <button type="button" class="ghost small" id="refresh-jobs" aria-label="Refresh chats">Refresh</button>
       </div>
       <ul id="job-list" class="job-list"></ul>
-      <p id="jobs-note" class="muted jobs-note">No jobs yet.</p>
+      <p id="jobs-note" class="muted jobs-note">No chats yet.</p>
       <button type="button" class="ghost small clear-history" id="clear-history" hidden>Clear history</button>
       <p class="muted jobs-note" id="jobs-where">History is kept in this browser only.</p>
     </aside>
@@ -99,6 +99,7 @@
             <label class="pick">Aux <select id="aux-model"></select></label>
             <label class="check"><input type="checkbox" id="confirm-toggle"> Confirm statements</label>
             <span class="spacer"></span>
+            <button type="button" class="send" id="stop" hidden>Stop</button>
             <button type="submit" class="primary send" id="submit">Prove</button>
           </div>
         </div>

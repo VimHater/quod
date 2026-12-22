@@ -371,7 +371,7 @@ function renderAccount() {
   box.hidden = !login && !providers.length;
   $("#signed-in").hidden = !login;
   $("#signed-out").hidden = !!login;
-  $("#jobs-where").textContent = login ? "Jobs are saved to your account."
+  $("#jobs-where").textContent = login ? "Chats are saved to your account."
     : providers.length ? "History is kept in this browser only. Sign in to save it." : "History is kept in this browser only.";
   if (login) {
     $("#account-name").textContent = login.user?.name || login.user?.id || "signed in";
@@ -449,16 +449,15 @@ async function api(method, path, body, retried = false) {
   return json;
 }
 
-// streamEvents follows a job's SSE stream with fetch (EventSource cannot
+// streamEvents follows an SSE stream (path) with fetch (EventSource cannot
 // send the Authorization header), resuming with Last-Event-ID on drops.
 // A finished job replays its whole history and ends.
-async function streamEvents(jobId, onEvent, signal, onDrop) {
+async function streamEvents(path, onEvent, signal, onDrop) {
   let last = 0, tries = 0;
-  const q = settings.feedback ? "?detail=full" : "";
   for (;;) {
     let ended = false;
     try {
-      const res = await fetch(`${base()}/v1/jobs/${encodeURIComponent(jobId)}/events${q}`, {
+      const res = await fetch(base() + path, {
         headers: await authHeaders({ "Accept": "text/event-stream", "Last-Event-ID": String(last) }),
         signal,
       });
@@ -497,7 +496,7 @@ async function streamEvents(jobId, onEvent, signal, onDrop) {
     } catch (e) {
       if (signal?.aborted) return;
       if (e instanceof ApiError && e.status && e.status !== 429 && e.status < 500) throw e;
-      if (++tries > 10) throw new ApiError(0, "stream", "Lost the event stream (the job continues on the server).");
+      if (++tries > 10) throw new ApiError(0, "stream", "Lost the connection (the work continues on the server; reopen this chat to see it).");
     }
     if (ended || signal?.aborted) return;
     onDrop?.(last);
@@ -584,16 +583,22 @@ const emptyState = $("#empty");
 function clearThread() {
   for (const x of exchanges) x.abort.abort();
   exchanges = [];
+  chat.abort?.abort();
+  chat = newChat();
   thread.replaceChildren(emptyState);
   emptyState.hidden = false;
   shownJob = null;
   markCurrentJob();
+  renderComposer();
 }
 
-function newExchange(input, images = []) {
+// newExchange shows a job: the user's message and the reply. child is a job
+// started from the chat: it has no message of its own, and the sidebar and
+// the history know it only as part of the chat.
+function newExchange(input, images = [], child = false) {
   emptyState.hidden = true;
   const x = {
-    id: null, abort: new AbortController(), stmts: new Map(), t0: null, finished: false,
+    id: null, child, abort: new AbortController(), stmts: new Map(), t0: null, finished: false,
     status: el("p", { class: "reply-status" }, "Submitting…"),
     list: el("div", { class: "reply-body" }),
     summary: el("span", { class: "summary" }),
@@ -611,14 +616,19 @@ function newExchange(input, images = []) {
   const reply = el("div", { class: "reply" },
     el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
     el("div", { class: "reply-body" }, x.status, x.cards, foot, x.events));
-  const user = [];
-  if (images.length) user.push(el("div", { class: "user-images" }, images.map((u) => el("img", { src: u, alt: "Image sent with the message" }))));
-  user.push(richText(el("div", { class: "user-msg" }), input));
+  const user = child ? [] : userMessage(input, images);
   x.root = el("section", { class: "exchange", "aria-label": "Job" }, ...user, reply);
   thread.append(x.root);
   thread.scrollTop = thread.scrollHeight;
   exchanges.push(x);
   return x;
+}
+
+function userMessage(text, images = []) {
+  const parts = [];
+  if (images.length) parts.push(el("div", { class: "user-images" }, images.map((u) => el("img", { src: u, alt: "Image sent with the message" }))));
+  parts.push(richText(el("div", { class: "user-msg" }), text));
+  return parts;
 }
 
 function logEvent(x, ev) {
@@ -728,9 +738,9 @@ async function onEvent(x, ev) {
   const act = c && activity(ev);
   if (act) c.activity.textContent = act;
   switch (ev.type) {
-    case "split": if (x.id && ev.title) remember(x.id, { title: ev.title }); x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
+    case "split": if (x.id && !x.child && ev.title) remember(x.id, { title: ev.title }); x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
     case "state":
-      if (x.id && ev.state) remember(x.id, { state: ev.state });
+      if (x.id && !x.child && ev.state) remember(x.id, { state: ev.state });
       if (["queued", "running"].includes(ev.state) && !x.stmts.size) x.status.textContent = ev.state === "queued" ? "Queued…" : "Working…";
       if (["done", "failed", "canceled"].includes(ev.state)) x.cancelBtn.hidden = true;
       break;
@@ -827,11 +837,14 @@ function showConfirm(x, c, p) {
 
 function renderFinal(x, job) {
   x.cancelBtn.hidden = true;
-  if (job.id && ["done", "failed", "canceled"].includes(job.state)) {
+  x.saved = compactJob(job, x.status.textContent);
+  x.finished = true;
+  if (x.child) { saveChat(); renderThinking(); }
+  if (!x.child && job.id && ["done", "failed", "canceled"].includes(job.state)) {
     const ss = job.statements || [];
     remember(job.id, { input: job.input, title: job.title || history.find((e) => e.id === job.id)?.title, state: job.state, proved: ss.filter((s) => s.status === "proved").length,
       disproved: ss.filter((s) => s.status === "disproved").length,
-      total: ss.length, job: compactJob(job, x.status.textContent) });
+      total: ss.length, job: x.saved });
   }
   for (const s of job.statements || []) {
     const c = card(x, s.index);
@@ -900,7 +913,7 @@ function copyButton(getText, label) {
 async function follow(x) {
   x.cancelBtn.hidden = false;
   try {
-    await streamEvents(x.id, (ev) => onEvent(x, ev), x.abort.signal,
+    await streamEvents(`/v1/jobs/${encodeURIComponent(x.id)}/events${settings.feedback ? "?detail=full" : ""}`, (ev) => onEvent(x, ev), x.abort.signal,
       (last) => logEvent(x, { type: "note", message: `stream dropped after event ${last}, reconnecting…` }));
   } catch (e) {
     if (!x.abort.signal.aborted) { x.status.textContent = e.message; x.status.className = "reply-status bad"; }
@@ -910,6 +923,139 @@ async function follow(x) {
     renderFinal(x, await api("GET", `/v1/jobs/${encodeURIComponent(x.id)}${settings.feedback ? "?detail=full" : ""}`));
   } catch (e) { x.summary.textContent = e.message; x.summary.className = "summary bad"; }
   refreshJobs(); refreshStatus();
+}
+
+// ------------------------------------------------------------------ chat
+//
+// The first message starts a proof job; the following ones go to the chat
+// about it (POST /v1/jobs/{id}/messages), where a model answers and may
+// start more jobs. The server sends the chat as numbered items, each again
+// as a whole when it changes.
+
+let chat = newChat(); // the chat shown in the thread
+
+function newChat() {
+  return { items: new Map(), busy: false, sending: false, abort: null,
+    thinking: el("div", { class: "reply thinking" }, el("div", { class: "avatar", "aria-hidden": "true" }, "q"), el("p", { class: "reply-status muted" }, "Thinking…")) };
+}
+
+// rootJob is the job the shown chat started with, once it has an id.
+const rootJob = () => exchanges.find((x) => x.id && !x.child);
+
+function showItem(it, images) {
+  const wasNear = nearBottom();
+  let v = chat.items.get(it.n);
+  if (v) {
+    if (v.it.text !== it.text && v.body) richText(v.body, it.text || "");
+    v.it = it;
+  } else {
+    v = { it };
+    chat.items.set(it.n, v);
+    if (it.type === "job") {
+      const x = newExchange("", [], true);
+      x.id = it.job_id;
+      v.x = x;
+      x.status.textContent = "Starting a proof job…";
+      if (it.job) { x.status.textContent = it.job.splitText || ""; x.logBtn.hidden = true; renderFinal(x, it.job); } // from this browser's history
+      else follow(x);
+    } else if (it.type === "user") {
+      thread.append(el("section", { class: "exchange", "aria-label": "Your message" }, ...userMessage(it.text, images)));
+    } else if (it.type === "note") {
+      thread.append(el("section", { class: "exchange" }, el("p", { class: "chat-note" }, it.text)));
+    } else {
+      v.body = richText(el("div", { class: "chat-text" }), it.text || "");
+      thread.append(el("section", { class: "exchange", "aria-label": "Answer" }, el("div", { class: "reply" },
+        el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
+        el("div", { class: "reply-body" }, v.body, el("p", { class: "chat-label", title: "Written by the model. Only results on proof cards are checked by Lean." }, "Not checked by Lean")))));
+    }
+  }
+  renderThinking();
+  keepBottom(wasNear || (!!images && it.type === "user"));
+}
+
+// renderThinking shows "Thinking…" at the end while the model has neither
+// begun to write nor a job running.
+function renderThinking() {
+  const last = [...chat.items.values()].pop();
+  const waiting = chat.busy && (!last || last.it.type === "user" || (last.it.type === "job" && last.x.finished));
+  if (waiting) thread.append(chat.thinking); else chat.thinking.remove();
+}
+
+function renderComposer() {
+  const root = rootJob();
+  $("#submit").textContent = root ? "Send" : "Prove";
+  $("#submit").hidden = chat.busy;
+  $("#stop").hidden = !chat.busy;
+  $("#input").placeholder = root ? "Ask about the result, or for a variant to prove… (Ctrl/⌘ Enter to send)"
+    : "State what to prove, or attach / paste a picture of it… (Ctrl/⌘ Enter to send)";
+}
+
+// followChat shows the chat's changes until the answer is finished.
+async function followChat(rootId) {
+  const c = chat;
+  c.busy = true;
+  c.abort = new AbortController();
+  renderComposer(); renderThinking();
+  try {
+    await streamEvents(`/v1/jobs/${encodeURIComponent(rootId)}/chat/events`, (it) => { if (c === chat) showItem(it); }, c.abort.signal);
+  } catch (e) {
+    if (c === chat && !c.abort.signal.aborted) threadNote(e.message);
+  }
+  if (c !== chat) return;
+  c.busy = false;
+  renderComposer(); renderThinking();
+  saveChat();
+  refreshStatus();
+}
+
+// saveChat keeps a visitor's chat with its job in this browser's history.
+function saveChat() {
+  const root = rootJob();
+  const e = root && history.find((h) => h.id === root.id);
+  if (!e || e.account) return;
+  e.chat = [...chat.items.values()].map((v) => (v.x ? { ...v.it, job: v.x.saved } : v.it));
+  saveHistory();
+}
+
+async function say(root, text) {
+  chat.sending = true;
+  $("#submit").disabled = true;
+  const c = chat;
+  try {
+    const job = await api("POST", `/v1/jobs/${encodeURIComponent(root.id)}/messages`, { text, options: jobOptions() });
+    if (c !== chat) return;
+    $("#input").value = "";
+    autosize();
+    const images = takeAttachments();
+    for (const it of job.chat || []) showItem(it, it === job.chat.findLast((i) => i.type === "user") ? images : undefined);
+    followChat(root.id);
+  } catch (e) {
+    if (c !== chat) return;
+    threadNote(e.status === 404 ? "The server no longer has this chat, so it can't go on. Start a new one with “New chat”."
+      : e.code === "chat_busy" ? "The previous message is still being answered." : e.message);
+  } finally {
+    c.sending = false;
+    $("#submit").disabled = false;
+  }
+}
+
+function threadNote(msg) {
+  thread.append(el("section", { class: "exchange" }, el("p", { class: "chat-note bad" }, msg)));
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function stopAnswer() {
+  const root = rootJob();
+  if (!root) return;
+  $("#stop").disabled = true;
+  try { await api("POST", `/v1/jobs/${encodeURIComponent(root.id)}/chat/stop`); } catch (e) { threadNote(e.message); }
+  $("#stop").disabled = false;
+}
+
+// showChat shows the chat of a job just opened.
+function showChat(job) {
+  for (const it of job.chat || []) showItem(it);
+  if (job.chat_busy) followChat(job.id); else renderComposer();
 }
 
 async function cancelJob(x) {
@@ -926,15 +1072,13 @@ function chosen(selectValue, defaults, offered) {
   return offered.find(allowed) || "";
 }
 
-async function submit(e) {
-  e?.preventDefault();
-  const input = $("#input").value.trim();
-  if (!input) { $("#input").focus(); return; }
-  if (!models) { await refreshModels(); }
-  if (!models) { alertInThread(input, "The server does not list its models, so this page cannot limit the job to GPT and DeepSeek models. Use the testing page instead."); return; }
+// jobOptions are the settings sent with a job or message; throws if this
+// page may use none of the server's models.
+function jobOptions() {
+  if (!models) throw new Error("The server does not list its models, so this page cannot limit the job to GPT and DeepSeek models. Use the testing page instead.");
   const prover = chosen($("#prover-model").value, models.default_prover, models.provers || []);
   const aux = chosen($("#aux-model").value, models.default_aux, models.aux || []);
-  if (!prover || !aux) { alertInThread(input, "This server offers no GPT or DeepSeek model."); return; }
+  if (!prover || !aux) throw new Error("This server offers no GPT or DeepSeek model.");
   const options = { prover_model: prover, aux_model: aux };
   if ($("#confirm-toggle").checked) options.confirm = true;
   if (!settings.split) options.no_split = true;
@@ -945,9 +1089,20 @@ async function submit(e) {
   if (settings.budget > 0) options.budget_usd = Number(settings.budget);
   if (settings.plan) options.plan = settings.plan;
   if (settings.planAttempts > 0) options.plan_attempts = Number(settings.planAttempts);
+  return options;
+}
 
-  if (readsInFlight) return; // the Prove button says "Reading…" meanwhile
-  if (shownJob) clearThread(); // a job opened from the list: start a new thread
+async function submit(e) {
+  e?.preventDefault();
+  const input = $("#input").value.trim();
+  if (!input) { $("#input").focus(); return; }
+  if (readsInFlight || chat.busy || chat.sending) return; // the button says "Reading…" or "Stop" meanwhile
+  if ($("#submit").disabled) return;
+  if (!models) { await refreshModels(); }
+  const root = rootJob();
+  if (root) return say(root, input);
+  let options;
+  try { options = jobOptions(); } catch (err) { alertInThread(input, err.message); return; }
   const x = newExchange(input, takeAttachments());
   $("#input").value = "";
   autosize();
@@ -955,6 +1110,7 @@ async function submit(e) {
   try {
     const job = await api("POST", "/v1/jobs", { input, options });
     x.id = job.id;
+    if (exchanges.includes(x)) { shownJob = job.id; renderComposer(); }
     remember(job.id, { input, state: job.state || "queued", created: job.created || new Date().toISOString() });
     x.status.textContent = "Queued…";
     refreshJobs();
@@ -989,10 +1145,11 @@ async function openJob(id) {
     x.id = job.id;
     x.status.textContent = "Loading…";
     follow(x);
+    showChat(job);
   } catch (e) {
     if (e.status === 404) {
       remember(id, { state: saved?.state === "unknown" ? "expired" : saved?.state || "expired" });
-      if (saved?.account) { refreshJobs(); alertInThread(saved.input || "", "This job was deleted."); return; }
+      if (saved?.account) { refreshJobs(); alertInThread(saved.input || "", "This chat was deleted."); return; }
       alertInThread(saved?.input || "", "The server no longer has this job (it keeps jobs for a day) and it finished before this page kept results.");
       return;
     }
@@ -1007,6 +1164,16 @@ function showSaved(entry) {
   x.status.textContent = entry.job.splitText || "";
   x.logBtn.hidden = true; // events are not kept
   renderFinal(x, entry.job);
+  for (const it of entry.chat || []) showItem(it);
+  saveChat(); // showing it saved it piece by piece
+  renderComposer();
+  // The server may know more, e.g. an answer finished after the page closed.
+  const c = chat;
+  api("GET", `/v1/jobs/${encodeURIComponent(entry.id)}`).then((job) => {
+    if (c !== chat || c.busy) return;
+    showChat(job);
+    saveChat();
+  }, () => {});
 }
 
 // ------------------------------------------------------------------ sidebar, status, models
@@ -1083,11 +1250,11 @@ function trashIcon() {
 // job keeps running).
 async function forgetJob(id) {
   if (history.find((e) => e.id === id)?.account) {
-    if (!confirm("Delete this job from your account? This can't be undone.")) return;
+    if (!confirm("Delete this chat and its proofs from your account? This can't be undone.")) return;
     try {
       await api("DELETE", `/v1/jobs/${encodeURIComponent(id)}`);
     } catch (e) {
-      if (e.status !== 404) { accountNote(e.code === "job_active" ? "This job is still running. Cancel it first." : "Couldn't delete it: " + e.message); return; }
+      if (e.status !== 404) { accountNote(e.code === "job_active" ? "This chat is still working. Stop it first." : "Couldn't delete it: " + e.message); return; }
     }
   }
   history = history.filter((e) => e.id !== id);
@@ -1108,7 +1275,7 @@ function shortTime(iso) {
 function renderHistory() {
   const list = $("#job-list"), note = $("#jobs-note");
   note.hidden = history.length > 0;
-  note.textContent = configured() ? "No jobs yet." : "This page has no server configured.";
+  note.textContent = configured() ? "No chats yet." : "This page has no server configured.";
   $("#clear-history").hidden = !history.length;
   list.replaceChildren(...history.map((j) => {
     let sub, cls = "";
@@ -1297,7 +1464,7 @@ function updateComposer() {
   const busy = readsInFlight > 0;
   $("#attachments").hidden = !attachments.length;
   $("#submit").disabled = busy;
-  $("#submit").textContent = busy ? "Reading…" : "Prove";
+  if (busy) $("#submit").textContent = "Reading…"; else renderComposer();
 }
 
 async function readImages(files) {
@@ -1383,7 +1550,7 @@ $("#new-job").addEventListener("click", () => { clearThread(); document.body.cla
 $("#refresh-jobs").addEventListener("click", refreshJobs);
 $("#clear-history").addEventListener("click", async () => {
   if (login) {
-    if (!confirm("Delete every finished job from your account and this browser's history? This can't be undone.")) return;
+    if (!confirm("Delete every finished chat from your account and this browser's history? This can't be undone.")) return;
     try { await api("DELETE", "/v1/jobs"); } catch (e) { accountNote("Couldn't clear the history: " + e.message); return; }
   } else if (!confirm("Remove every job from this browser's history? The server keeps finished jobs for a day.")) return;
   history = [];
@@ -1417,6 +1584,8 @@ $("#sign-in").addEventListener("click", () => {
   m.hidden = !m.hidden;
   $("#sign-in").setAttribute("aria-expanded", String(!m.hidden));
 });
+
+$("#stop").addEventListener("click", stopAnswer);
 
 fillModelSelects();
 renderAccount();

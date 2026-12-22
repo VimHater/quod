@@ -135,6 +135,7 @@ type Request struct {
 type Progress struct {
 	ReasoningChunks int
 	ContentChunks   int
+	Text            string // the reply so far (empty if the provider does not stream it)
 }
 
 // Usage is token accounting for one call.
@@ -533,6 +534,7 @@ func readStream(body io.Reader, onProgress func(Progress)) (*Response, error) {
 			if d := c.Delta.Content; d != nil && *d != "" {
 				content.WriteString(*d)
 				p.ContentChunks++
+				p.Text = content.String()
 			}
 			// Tool calls stream as fragments keyed by index: the first carries
 			// id and name, later ones append to the arguments string.

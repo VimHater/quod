@@ -31,6 +31,7 @@ type loginHarness struct {
 	store  *auth.KeyStore
 	github *httptest.Server
 	srv    *Server
+	llm    llm.Chatter // default &fakeLLM{}
 }
 
 // restart replaces the job manager, as a server restart would.
@@ -43,7 +44,10 @@ func (h *loginHarness) restart() {
 	if old := h.srv.manager.Load(); old != nil {
 		old.Shutdown(context.Background())
 	}
-	h.srv.SetManager(jobs.NewManager(jobs.Deps{Chatter: &fakeLLM{}, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: llm.DefaultModels(), History: hist}, jobs.Config{}))
+	if h.llm == nil {
+		h.llm = &fakeLLM{}
+	}
+	h.srv.SetManager(jobs.NewManager(jobs.Deps{Chatter: h.llm, Checkers: pipeline.StaticSource{C: fakeLean{}}, Models: llm.DefaultModels(), History: hist}, jobs.Config{}))
 }
 
 func newLoginHarness(t *testing.T) *loginHarness {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"time"
 
@@ -92,6 +93,8 @@ type record struct {
 	Error     string           `json:"error,omitempty"`
 	Result    *pipeline.Result `json:"result,omitempty"`
 	Events    []Event          `json:"events"`
+	Chat      []ChatItem       `json:"chat,omitempty"`
+	ChatBusy  bool             `json:"chat_busy,omitempty"`
 }
 
 // save stores the job's current state if its owner keeps a history.
@@ -105,7 +108,7 @@ func (h *History) save(j *Job) error {
 	owner, keep := j.owner, j.owner.KeepHistory && !j.deleted
 	rec := record{Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD, OwnerName: owner.Name, Created: j.Created,
 		State: j.state, Started: j.started, Finished: j.finished, Title: j.title, Error: j.errMsg, Result: j.result,
-		Events: j.events[:len(j.events):len(j.events)]}
+		Events: j.events[:len(j.events):len(j.events)], Chat: slices.Clone(j.chat), ChatBusy: j.chatBusy}
 	j.mu.Unlock()
 	if !keep {
 		return nil
@@ -123,15 +126,18 @@ func (h *History) save(j *Job) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`INSERT INTO jobs (id, owner, state, created_at, title, input, proved, disproved, total, cost_usd, data)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	if _, err := tx.Exec(`INSERT INTO jobs (id, owner, state, created_at, title, input, proved, disproved, total, cost_usd, data, parent)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET owner = excluded.owner, state = excluded.state, title = excluded.title, proved = excluded.proved,
 			disproved = excluded.disproved, total = excluded.total, cost_usd = excluded.cost_usd, data = excluded.data`,
-		j.ID, owner.ID, rec.State, j.Created.UnixMilli(), sum.Title, sum.Input, sum.Proved, sum.Disproved, sum.Total, sum.CostUSD, buf.Bytes()); err != nil {
+		j.ID, owner.ID, rec.State, j.Created.UnixMilli(), sum.Title, sum.Input, sum.Proved, sum.Disproved, sum.Total, sum.CostUSD, buf.Bytes(), j.Parent); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM jobs WHERE owner = ? AND id NOT IN
-		(SELECT id FROM jobs WHERE owner = ? ORDER BY created_at DESC LIMIT ?)`, owner.ID, owner.ID, h.max); err != nil {
+	if _, err := tx.Exec(`DELETE FROM jobs WHERE owner = ? AND parent = '' AND id NOT IN
+		(SELECT id FROM jobs WHERE owner = ? AND parent = '' ORDER BY created_at DESC LIMIT ?)`, owner.ID, owner.ID, h.max); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM jobs WHERE owner = ? AND parent != '' AND parent NOT IN (SELECT id FROM jobs)`, owner.ID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -139,9 +145,9 @@ func (h *History) save(j *Job) error {
 
 // load rebuilds a stored job. It has finished: nothing changes it any more.
 func (h *History) load(id string) (*Job, error) {
-	var owner string
+	var owner, parent string
 	var data []byte
-	err := h.db.QueryRow(`SELECT owner, data FROM jobs WHERE id = ?`, id).Scan(&owner, &data)
+	err := h.db.QueryRow(`SELECT owner, parent, data FROM jobs WHERE id = ?`, id).Scan(&owner, &parent, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -157,9 +163,15 @@ func (h *History) load(id string) (*Job, error) {
 		return nil, fmt.Errorf("stored job %s: %w", id, err)
 	}
 	p := auth.Principal{ID: owner, Name: rec.OwnerName, KeepHistory: true}
-	j := &Job{ID: id, Input: rec.Input, Options: rec.Options, BudgetUSD: rec.BudgetUSD, Created: rec.Created, Submitter: p,
+	j := &Job{ID: id, Input: rec.Input, Options: rec.Options, BudgetUSD: rec.BudgetUSD, Created: rec.Created, Submitter: p, Parent: parent,
 		owner: p, state: rec.State, started: rec.Started, finished: rec.Finished, title: rec.Title, errMsg: rec.Error,
-		result: rec.Result, events: rec.Events, changed: make(chan struct{}), confirmCh: make(chan pipeline.Decision, 1)}
+		result: rec.Result, events: rec.Events, changed: make(chan struct{}), confirmCh: make(chan pipeline.Decision, 1), chat: rec.Chat}
+	for _, it := range j.chat {
+		j.chatRev = max(j.chatRev, it.Rev)
+	}
+	if rec.ChatBusy {
+		j.addItemLocked(ChatItem{Type: ItemNote, Text: "The server restarted before the answer was finished."})
+	}
 	if !j.state.Terminal() { // saved when it started; the server stopped before it finished
 		j.errMsg = "the server restarted while this job was running"
 		j.setStateLocked(StateFailed)
@@ -169,7 +181,7 @@ func (h *History) load(id string) (*Job, error) {
 
 func (h *History) list(owner string, limit int) ([]Summary, error) {
 	rows, err := h.db.Query(`SELECT id, state, created_at, title, input, proved, disproved, total, cost_usd
-		FROM jobs WHERE owner = ? ORDER BY created_at DESC LIMIT ?`, owner, limit)
+		FROM jobs WHERE owner = ? AND parent = '' ORDER BY created_at DESC LIMIT ?`, owner, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +200,7 @@ func (h *History) list(owner string, limit int) ([]Summary, error) {
 }
 
 func (h *History) delete(owner, id string) (found bool, err error) {
-	res, err := h.db.Exec(`DELETE FROM jobs WHERE owner = ? AND id = ?`, owner, id)
+	res, err := h.db.Exec(`DELETE FROM jobs WHERE owner = ? AND (id = ? OR parent = ?)`, owner, id, id)
 	if err != nil {
 		return false, err
 	}
@@ -208,11 +220,15 @@ func (m *Manager) save(j *Job) {
 	}
 }
 
-// Summaries lists ownerID's newest jobs, in memory and stored.
+// Summaries lists ownerID's newest jobs, in memory and stored. Jobs started
+// from a chat are left out: they are part of its first job.
 func (m *Manager) Summaries(ownerID string, limit int) ([]Summary, error) {
 	out := []Summary{}
 	seen := map[string]bool{}
 	for _, j := range m.List(ownerID) {
+		if j.Parent != "" {
+			continue
+		}
 		out = append(out, j.Summary())
 		seen[j.ID] = true
 	}
@@ -231,7 +247,8 @@ func (m *Manager) Summaries(ownerID string, limit int) ([]Summary, error) {
 	return out[:min(limit, len(out))], nil
 }
 
-// Delete removes ownerID's finished job from memory and the history.
+// Delete removes ownerID's finished job, with its chat and the jobs started
+// from it, from memory and the history.
 func (m *Manager) Delete(ownerID, id string) error {
 	m.mu.Lock()
 	j := m.jobs[id]
@@ -240,7 +257,7 @@ func (m *Manager) Delete(ownerID, id string) error {
 		j.saveMu.Lock() // a save in progress ends first; later ones see deleted
 		defer j.saveMu.Unlock()
 		j.mu.Lock()
-		mine, terminal := j.owner.ID == ownerID, j.state.Terminal()
+		mine, terminal := j.owner.ID == ownerID, j.state.Terminal() && !j.chatBusy
 		if mine && terminal {
 			j.deleted = true
 		}
@@ -253,7 +270,21 @@ func (m *Manager) Delete(ownerID, id string) error {
 		}
 		m.mu.Lock()
 		delete(m.jobs, id)
+		var children []*Job
+		for _, c := range m.jobs {
+			if c.Parent == id {
+				children = append(children, c)
+				delete(m.jobs, c.ID)
+			}
+		}
 		m.mu.Unlock()
+		for _, c := range children { // finished, as the chat is idle
+			c.saveMu.Lock()
+			c.mu.Lock()
+			c.deleted = true
+			c.mu.Unlock()
+			c.saveMu.Unlock()
+		}
 	}
 	found := j != nil
 	if m.deps.History != nil {
@@ -288,7 +319,9 @@ func (m *Manager) DeleteAll(ownerID string) error {
 // they were submitted under. It returns how many jobs moved.
 func (m *Manager) Claim(from string, to *auth.Principal) int {
 	n := 0
-	for _, j := range m.List(from) {
+	// Oldest first: a chat's first job is stored before the jobs started from
+	// it, which the history drops when it does not know their parent.
+	for _, j := range slices.Backward(m.List(from)) {
 		j.mu.Lock()
 		mine := j.owner.ID == from
 		if mine {

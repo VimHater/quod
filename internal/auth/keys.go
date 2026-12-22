@@ -104,6 +104,8 @@ var migrations = []string{
 		data       BLOB NOT NULL         -- the whole job, gzipped JSON
 	);
 	CREATE INDEX jobs_owner ON jobs(owner, created_at);`,
+	`ALTER TABLE jobs ADD COLUMN parent TEXT NOT NULL DEFAULT ''; -- the chat (its first job) it was started from
+	CREATE INDEX jobs_parent ON jobs(parent);`,
 }
 
 const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs, allowed_origins`

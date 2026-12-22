@@ -6,6 +6,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -109,6 +110,7 @@ type Job struct {
 	Options   Options
 	BudgetUSD float64 // effective budget after clamping
 	Created   time.Time
+	Parent    string         // the chat (its first job) this was started from; "" = none
 	Submitter auth.Principal // whose limits it counts against
 
 	saveMu sync.Mutex // serializes History saves; taken before mu
@@ -129,6 +131,14 @@ type Job struct {
 	confirmCh chan pipeline.Decision
 	cancel    context.CancelFunc
 	canceled  bool // cancel requested by a client
+
+	// The chat about this job; see chat.go.
+	chat        []ChatItem
+	chatRev     int
+	chatChanged chan struct{} // like changed, for the chat; made on demand
+	chatAt      time.Time     // last change
+	chatBusy    bool          // a message is being answered
+	chatCancel  context.CancelFunc
 }
 
 func newJob(id, input string, opts Options, budget float64) *Job {
@@ -316,6 +326,12 @@ type View struct {
 	LLMCalls   int                         `json:"llm_calls"`
 	Error      string                      `json:"error,omitempty"`
 	Events     int                         `json:"events"` // last event seq
+	// Parent is the first job of the chat this job was started from.
+	Parent string `json:"parent,omitempty"`
+	// Chat is the conversation about this job; ChatBusy means a message is
+	// being answered.
+	Chat     []ChatItem `json:"chat,omitempty"`
+	ChatBusy bool       `json:"chat_busy,omitempty"`
 }
 
 // View snapshots the job. full keeps Lean feedback text in attempts.
@@ -325,6 +341,7 @@ func (j *Job) View(full bool) View {
 	v := View{
 		ID: j.ID, Owner: j.owner.Name, State: j.state, Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD,
 		Created: j.Created, Error: j.errMsg, Events: len(j.events), Title: j.title,
+		Parent: j.Parent, Chat: slices.Clone(j.chat), ChatBusy: j.chatBusy,
 	}
 	if !j.started.IsZero() {
 		t := j.started

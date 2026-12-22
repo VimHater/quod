@@ -1,0 +1,249 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"mathprover/internal/jobs"
+	"mathprover/internal/llm"
+)
+
+// chatLLM answers chat calls with script, one entry per call, and all other
+// prompts like fakeLLM.
+type chatLLM struct {
+	fakeLLM
+	mu     sync.Mutex
+	script []func(ctx context.Context, r llm.Request) (*llm.Response, error)
+	seen   []llm.Request
+}
+
+func (c *chatLLM) Chat(ctx context.Context, r llm.Request) (*llm.Response, error) {
+	if !strings.Contains(r.Messages[0].Content, "You are the assistant of a theorem prover") {
+		return c.fakeLLM.Chat(ctx, r)
+	}
+	c.mu.Lock()
+	c.seen = append(c.seen, r)
+	if len(c.script) == 0 {
+		c.mu.Unlock()
+		return nil, fmt.Errorf("unexpected chat call")
+	}
+	f := c.script[0]
+	c.script = c.script[1:]
+	c.mu.Unlock()
+	return f(ctx, r)
+}
+
+func says(text string) func(context.Context, llm.Request) (*llm.Response, error) {
+	return func(_ context.Context, r llm.Request) (*llm.Response, error) {
+		r.OnProgress(llm.Progress{Text: text[:1]})
+		return &llm.Response{Content: text}, nil
+	}
+}
+
+func calls(names ...string) func(context.Context, llm.Request) (*llm.Response, error) {
+	return func(context.Context, llm.Request) (*llm.Response, error) {
+		resp := &llm.Response{}
+		for i, n := range names {
+			c := llm.ToolCall{ID: fmt.Sprint("c", i), Type: "function"}
+			c.Function.Name, c.Function.Arguments, _ = strings.Cut(n, " ")
+			resp.ToolCalls = append(resp.ToolCalls, c)
+		}
+		return resp, nil
+	}
+}
+
+func newChatHarness(t *testing.T) (*loginHarness, *chatLLM) {
+	h := newLoginHarness(t)
+	c := &chatLLM{}
+	h.llm = c
+	h.restart()
+	return h, c
+}
+
+func (h *loginHarness) say(tok, id, text string) (int, errorBody) {
+	h.t.Helper()
+	var e errorBody
+	body, _ := json.Marshal(map[string]string{"text": text})
+	return h.call("POST", "/v1/jobs/"+id+"/messages", tok, string(body), &e), e
+}
+
+// chat reads the chat stream to its end and returns the job's chat.
+func (h *loginHarness) chat(tok, id string) []jobs.ChatItem {
+	h.t.Helper()
+	req, _ := http.NewRequest("GET", h.ts.URL+"/v1/jobs/"+id+"/chat/events", nil)
+	req.Header.Set("Origin", page)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil || !strings.Contains(string(b), "event: end") {
+		h.t.Fatalf("chat stream: %v\n%s", err, b)
+	}
+	streamed := map[int]jobs.ChatItem{}
+	for _, l := range strings.Split(string(b), "\n") {
+		var it jobs.ChatItem
+		if d, ok := strings.CutPrefix(l, "data: "); ok && json.Unmarshal([]byte(d), &it) == nil && it.N > 0 {
+			streamed[it.N] = it
+		}
+	}
+	var v jobs.View
+	h.call("GET", "/v1/jobs/"+id, tok, "", &v)
+	if v.ChatBusy || len(streamed) != len(v.Chat) {
+		h.t.Errorf("busy %v, %d items streamed, %d stored", v.ChatBusy, len(streamed), len(v.Chat))
+	}
+	for _, it := range v.Chat {
+		if streamed[it.N].Text != it.Text {
+			h.t.Errorf("item %d: streamed %q, stored %q", it.N, streamed[it.N].Text, it.Text)
+		}
+	}
+	return v.Chat
+}
+
+func shape(items []jobs.ChatItem) string {
+	var out []string
+	for _, it := range items {
+		out = append(out, it.Type+":"+it.Text)
+	}
+	return strings.Join(out, " | ")
+}
+
+func TestChatProvesAVariant(t *testing.T) {
+	h, c := newChatHarness(t)
+	tok := h.login("alice", "")
+	id := h.run(tok)
+	c.script = append(c.script, calls(`prove {"statement":"variant A"}`, `prove {"statement":"variant B"}`), says("Both hold."), says("Because."))
+	if code, e := h.say(tok, id, "What about variants?"); code != 202 {
+		t.Fatalf("say: %d %+v", code, e)
+	}
+	items := h.chat(tok, id)
+	if len(items) != 4 || items[0].Text != "What about variants?" || items[1].Type != "job" || items[2].Type != "job" || items[3].Text != "Both hold." {
+		t.Fatalf("chat = %s", shape(items))
+	}
+	var child jobs.View
+	h.call("GET", "/v1/jobs/"+items[1].JobID, tok, "", &child)
+	if child.Parent != id || child.State != jobs.StateDone || !child.Options.NoSplit {
+		t.Errorf("child = %+v", child)
+	}
+	// the model saw the job and the tool results, with what Lean settled
+	first, second := c.seen[0].Messages, c.seen[1].Messages
+	if u := first[1].Content; !strings.Contains(u, "[prover] job "+id) || !strings.Contains(u, "PROVED") || !strings.Contains(u, "What about variants?") {
+		t.Errorf("context = %s", u)
+	}
+	if r := second[len(second)-1]; r.Role != "tool" || !strings.Contains(r.Content, "PROVED") || c.seen[0].Effort != llm.EffortLow {
+		t.Errorf("tool result = %+v", r)
+	}
+	// jobs of a chat are not listed on their own, nor do they take messages
+	if l := h.list(tok); len(l) != 1 || l[0].ID != id {
+		t.Errorf("list = %+v", l)
+	}
+	if code, _ := h.say(tok, child.ID, "x"); code != 400 {
+		t.Errorf("message to a chat's job: %d", code)
+	}
+
+	// the chat goes on after a restart, knowing what was said
+	h.restart()
+	if code, e := h.say(tok, id, "Why?"); code != 202 {
+		t.Fatalf("say after restart: %d %+v", code, e)
+	}
+	if items = h.chat(tok, id); len(items) != 6 || items[5].Text != "Because." {
+		t.Fatalf("chat = %s", shape(items))
+	}
+	m := c.seen[2].Messages
+	if len(m) != 4 || m[2].Content != "Both hold." || !strings.Contains(m[3].Content, "[prover] job "+child.ID) || !strings.Contains(m[3].Content, "Why?") {
+		t.Errorf("messages = %+v", m)
+	}
+	// others cannot reach it; deleting the job deletes the chat's jobs
+	bob := h.login("bobby1", "")
+	if code, _ := h.say(bob, id, "x"); code != 404 {
+		t.Errorf("another user writes: %d", code)
+	}
+	if h.call("GET", "/v1/jobs/"+id+"/chat/events", bob, "", nil) != 404 || h.call("POST", "/v1/jobs/"+id+"/chat/stop", bob, "", nil) != 404 {
+		t.Error("another user reads or stops")
+	}
+	if h.call("DELETE", "/v1/jobs/"+id, tok, "", nil) != 204 || h.call("GET", "/v1/jobs/"+child.ID, tok, "", nil) != 404 {
+		t.Error("the chat's job outlived it")
+	}
+}
+
+func TestVisitorChatStopAndErrors(t *testing.T) {
+	h, c := newChatHarness(t)
+	tok, _ := h.session("")
+	id := h.run(tok)
+	started := make(chan struct{})
+	c.script = append(c.script, func(ctx context.Context, _ llm.Request) (*llm.Response, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	h.say(tok, id, "one")
+	<-started
+	if code, e := h.say(tok, id, "two"); code != 409 || e.Error.Code != "chat_busy" {
+		t.Errorf("second message: %d %+v", code, e)
+	}
+	if code := h.call("DELETE", "/v1/jobs/"+id, tok, "", nil); code != 409 {
+		t.Errorf("delete while answering: %d", code)
+	}
+	if code := h.call("POST", "/v1/jobs/"+id+"/chat/stop", tok, "", nil); code != 202 {
+		t.Errorf("stop: %d", code)
+	}
+	if got := shape(h.chat(tok, id)); got != "user:one | note:Stopped." {
+		t.Errorf("chat = %s", got)
+	}
+	// a provider error shows as a note without its details
+	c.script = append(c.script, func(context.Context, llm.Request) (*llm.Response, error) {
+		return nil, fmt.Errorf("secret-host refused")
+	})
+	h.say(tok, id, "three")
+	if got := shape(h.chat(tok, id)); !strings.HasSuffix(got, "note:The model did not answer. Try again in a moment.") {
+		t.Errorf("chat = %s", got)
+	}
+	// stopping also cancels a job the answer started
+	c.fakeLLM.gate = make(chan struct{})
+	c.script = append(c.script, calls(`prove {"statement":"slow"}`))
+	h.say(tok, id, "four")
+	var v jobs.View
+	for range 500 {
+		if h.call("GET", "/v1/jobs/"+id, tok, "", &v); len(v.Chat) > 0 && v.Chat[len(v.Chat)-1].Type == "job" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	job := v.Chat[len(v.Chat)-1].JobID
+	h.call("POST", "/v1/jobs/"+id+"/chat/stop", tok, "", nil)
+	h.chat(tok, id)
+	var child jobs.View
+	if h.call("GET", "/v1/jobs/"+job, tok, "", &child); child.State != jobs.StateCanceled {
+		t.Errorf("job after stop: %s %s", child.State, child.Error)
+	}
+	if code, _ := h.say(tok, id, "  "); code != 400 {
+		t.Errorf("empty message: %d", code)
+	}
+}
+
+func TestChatMovesToTheAccount(t *testing.T) {
+	h, c := newChatHarness(t)
+	anon, ticket := h.session("")
+	id := h.run(anon)
+	c.script = append(c.script, calls(`prove {"statement":"variant"}`), says("Holds."))
+	h.say(anon, id, "Variant?")
+	before := h.chat(anon, id)
+	tok := h.login("alice", ticket)
+	h.restart() // only what was stored is left
+	after := h.chat(tok, id)
+	if len(after) != 3 || shape(after) != shape(before) {
+		t.Fatalf("chat = %s, was %s", shape(after), shape(before))
+	}
+	if code := h.call("GET", "/v1/jobs/"+after[1].JobID, tok, "", nil); code != 200 {
+		t.Errorf("the chat's job after sign-in: %d", code)
+	}
+}

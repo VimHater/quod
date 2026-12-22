@@ -251,6 +251,10 @@ func (m *Manager) Config() Config { return m.cfg }
 
 // Submit validates and enqueues a job owned by owner (nil = anonymous).
 func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Job, error) {
+	return m.submit(input, opts, owner, "")
+}
+
+func (m *Manager) submit(input string, opts Options, owner *auth.Principal, parent string) (*Job, error) {
 	if owner == nil {
 		owner = auth.Anonymous
 	}
@@ -260,58 +264,11 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 		return nil, fmt.Errorf("%w: input is empty", ErrInvalid)
 	case len(input) > m.cfg.MaxInputBytes:
 		return nil, fmt.Errorf("%w: input is %d bytes, limit is %d", ErrInvalid, len(input), m.cfg.MaxInputBytes)
-	case opts.BudgetUSD < 0 || opts.Attempts < 0 || opts.Parallel < 0 || opts.ParallelStatements < 0 || opts.PlanAttempts < 0 || opts.StepAttempts < 0:
-		return nil, fmt.Errorf("%w: negative option", ErrInvalid)
 	}
-	switch opts.Plan {
-	case PlanDefault, PlanAfter, PlanFirst, PlanOff:
-	default:
-		return nil, fmt.Errorf("%w: plan must be one of after, first, off", ErrInvalid)
-	}
-	choices := m.Models()
-	var err error
-	if opts.ProverModel, err = normalizeChoice("prover", opts.ProverModel, choices.Provers); err != nil {
+	opts, err := m.checkOptions(opts, owner)
+	if err != nil {
 		return nil, err
 	}
-	if opts.AuxModel, err = normalizeChoice("aux", opts.AuxModel, choices.Aux); err != nil {
-		return nil, err
-	}
-	if opts.StepModel, err = normalizeChoice("step", opts.StepModel, choices.Provers); err != nil {
-		return nil, err
-	}
-	if len(owner.AllowedModels) > 0 {
-		// A restricted key never falls back to a default it may not use:
-		// pin the narrowed defaults, then check every model the job names.
-		mine := m.ModelsFor(owner)
-		if opts.ProverModel == "" {
-			opts.ProverModel = mine.DefaultProver
-		}
-		if opts.AuxModel == "" {
-			opts.AuxModel = mine.DefaultAux
-		}
-		if opts.ProverModel == "" || opts.AuxModel == "" {
-			return nil, fmt.Errorf("%w: no offered model is allowed for %s", ErrModelNotAllowed, owner.Name)
-		}
-		for _, l := range []string{opts.ProverModel, opts.AuxModel, opts.StepModel} {
-			for _, x := range llm.ModelList(l) {
-				if !owner.ModelAllowed(x) {
-					return nil, fmt.Errorf("%w: %q (allowed: %s)", ErrModelNotAllowed, x, strings.Join(owner.AllowedModels, ", "))
-				}
-			}
-		}
-	}
-	opts.PlanAttempts = min(opts.PlanAttempts, m.cfg.MaxPlanAttempts)
-	opts.StepAttempts = min(opts.StepAttempts, m.cfg.MaxAttempts)
-	// 0 keeps the pipeline's stage ladder; > 0 overrides every stage.
-	opts.Attempts = min(opts.Attempts, m.cfg.MaxAttempts)
-	opts.Parallel = min(opts.Parallel, m.cfg.MaxParallel)
-	if opts.ParallelStatements == 0 || opts.ParallelStatements > m.cfg.MaxParallelStatements {
-		opts.ParallelStatements = m.cfg.MaxParallelStatements
-	}
-	if opts.BudgetUSD == 0 {
-		opts.BudgetUSD = m.cfg.DefaultBudgetUSD
-	}
-	opts.BudgetUSD = min(opts.BudgetUSD, m.cfg.MaxBudgetUSD)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -328,25 +285,13 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	if owner.DailyJobs > 0 && m.ownerJobs[owner.QuotaID()] >= owner.DailyJobs {
 		return nil, fmt.Errorf("%w (%d per UTC day)", ErrDailyJobs, owner.DailyJobs)
 	}
-	// Approximate caps: concurrent jobs may together overshoot by about
-	// one job's budget.
-	budget := opts.BudgetUSD
-	if m.cfg.DailyBudgetUSD > 0 {
-		left := m.cfg.DailyBudgetUSD - m.daySpent
-		if left <= 0 {
-			return nil, ErrDailyBudget
-		}
-		budget = min(budget, left)
-	}
-	if owner.DailyBudgetUSD > 0 {
-		left := owner.DailyBudgetUSD - m.ownerSpent[owner.QuotaID()]
-		if left <= 0 {
-			return nil, fmt.Errorf("%w for %s", ErrDailyBudget, owner.Name)
-		}
-		budget = min(budget, left)
+	budget, err := m.budgetLocked(owner, opts.BudgetUSD)
+	if err != nil {
+		return nil, err
 	}
 
 	j := newJob(newID(), input, opts, budget)
+	j.Parent = parent
 	j.Submitter, j.owner = *owner, *owner
 	ctx, cancel := context.WithTimeout(m.base, m.cfg.JobTimeout)
 	j.cancel = cancel
@@ -357,6 +302,96 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	m.wg.Add(1)
 	go m.run(ctx, cancel, j)
 	return j, nil
+}
+
+// checkOptions validates opts for owner, clamps them to the limits and
+// fills in defaults.
+func (m *Manager) checkOptions(opts Options, owner *auth.Principal) (Options, error) {
+	switch {
+	case opts.BudgetUSD < 0 || opts.Attempts < 0 || opts.Parallel < 0 || opts.ParallelStatements < 0 || opts.PlanAttempts < 0 || opts.StepAttempts < 0:
+		return opts, fmt.Errorf("%w: negative option", ErrInvalid)
+	}
+	switch opts.Plan {
+	case PlanDefault, PlanAfter, PlanFirst, PlanOff:
+	default:
+		return opts, fmt.Errorf("%w: plan must be one of after, first, off", ErrInvalid)
+	}
+	choices := m.Models()
+	var err error
+	if opts.ProverModel, err = normalizeChoice("prover", opts.ProverModel, choices.Provers); err != nil {
+		return opts, err
+	}
+	if opts.AuxModel, err = normalizeChoice("aux", opts.AuxModel, choices.Aux); err != nil {
+		return opts, err
+	}
+	if opts.StepModel, err = normalizeChoice("step", opts.StepModel, choices.Provers); err != nil {
+		return opts, err
+	}
+	if len(owner.AllowedModels) > 0 {
+		// A restricted key never falls back to a default it may not use:
+		// pin the narrowed defaults, then check every model the job names.
+		mine := m.ModelsFor(owner)
+		if opts.ProverModel == "" {
+			opts.ProverModel = mine.DefaultProver
+		}
+		if opts.AuxModel == "" {
+			opts.AuxModel = mine.DefaultAux
+		}
+		if opts.ProverModel == "" || opts.AuxModel == "" {
+			return opts, fmt.Errorf("%w: no offered model is allowed for %s", ErrModelNotAllowed, owner.Name)
+		}
+		for _, l := range []string{opts.ProverModel, opts.AuxModel, opts.StepModel} {
+			for _, x := range llm.ModelList(l) {
+				if !owner.ModelAllowed(x) {
+					return opts, fmt.Errorf("%w: %q (allowed: %s)", ErrModelNotAllowed, x, strings.Join(owner.AllowedModels, ", "))
+				}
+			}
+		}
+	}
+	opts.PlanAttempts = min(opts.PlanAttempts, m.cfg.MaxPlanAttempts)
+	opts.StepAttempts = min(opts.StepAttempts, m.cfg.MaxAttempts)
+	// 0 keeps the pipeline's stage ladder; > 0 overrides every stage.
+	opts.Attempts = min(opts.Attempts, m.cfg.MaxAttempts)
+	opts.Parallel = min(opts.Parallel, m.cfg.MaxParallel)
+	if opts.ParallelStatements == 0 || opts.ParallelStatements > m.cfg.MaxParallelStatements {
+		opts.ParallelStatements = m.cfg.MaxParallelStatements
+	}
+	if opts.BudgetUSD == 0 {
+		opts.BudgetUSD = m.cfg.DefaultBudgetUSD
+	}
+	opts.BudgetUSD = min(opts.BudgetUSD, m.cfg.MaxBudgetUSD)
+	return opts, nil
+}
+
+// budgetLocked returns how much of want owner may still spend today (m.mu
+// held). The daily caps are approximate: concurrent jobs may together
+// overshoot by about one job's budget.
+func (m *Manager) budgetLocked(owner *auth.Principal, want float64) (float64, error) {
+	m.rollDayLocked()
+	if m.cfg.DailyBudgetUSD > 0 {
+		left := m.cfg.DailyBudgetUSD - m.daySpent
+		if left <= 0 {
+			return 0, ErrDailyBudget
+		}
+		want = min(want, left)
+	}
+	if owner.DailyBudgetUSD > 0 {
+		left := owner.DailyBudgetUSD - m.ownerSpent[owner.QuotaID()]
+		if left <= 0 {
+			return 0, fmt.Errorf("%w for %s", ErrDailyBudget, owner.Name)
+		}
+		want = min(want, left)
+	}
+	return want, nil
+}
+
+// charge books LLM spending against owner's and the server's day.
+func (m *Manager) charge(owner *auth.Principal, usd float64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rollDayLocked()
+	m.daySpent += usd
+	m.ownerSpent[owner.QuotaID()] += usd
 }
 
 func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
@@ -438,11 +473,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	res, err := p.Run(ctx, j.Input, hooks)
 
 	usd, _ := agent.Spent()
-	m.mu.Lock()
-	m.rollDayLocked()
-	m.daySpent += usd
-	m.ownerSpent[j.Submitter.QuotaID()] += usd
-	m.mu.Unlock()
+	m.charge(&j.Submitter, usd)
 
 	j.finish(res, err, m.base.Err() != nil)
 }
@@ -539,22 +570,10 @@ func (m *Manager) Transcribe(ctx context.Context, images []string, owner *auth.P
 		m.mu.Unlock()
 		return "", fmt.Errorf("%w (%d image readings per UTC day)", ErrDailyJobs, readsPerJob*owner.DailyJobs)
 	}
-	budget := m.cfg.DefaultBudgetUSD
-	if m.cfg.DailyBudgetUSD > 0 {
-		left := m.cfg.DailyBudgetUSD - m.daySpent
-		if left <= 0 {
-			m.mu.Unlock()
-			return "", ErrDailyBudget
-		}
-		budget = min(budget, left)
-	}
-	if owner.DailyBudgetUSD > 0 {
-		left := owner.DailyBudgetUSD - m.ownerSpent[owner.QuotaID()]
-		if left <= 0 {
-			m.mu.Unlock()
-			return "", fmt.Errorf("%w for %s", ErrDailyBudget, owner.Name)
-		}
-		budget = min(budget, left)
+	budget, err := m.budgetLocked(owner, m.cfg.DefaultBudgetUSD)
+	if err != nil {
+		m.mu.Unlock()
+		return "", err
 	}
 	m.ownerReads[owner.QuotaID()]++
 	m.mu.Unlock()
@@ -564,10 +583,7 @@ func (m *Manager) Transcribe(ctx context.Context, images []string, owner *auth.P
 	agent := llm.NewAgent(m.deps.Chatter, llm.Options{BudgetUSD: budget})
 	text, err := agent.Transcribe(ctx, llm.ModelSpec{Model: model, Effort: llm.EffortNone, MaxTokens: 4096}, images)
 	usd, _ := agent.Spent()
-	m.mu.Lock()
-	m.daySpent += usd
-	m.ownerSpent[owner.QuotaID()] += usd
-	m.mu.Unlock()
+	m.charge(owner, usd)
 	return text, err
 }
 
@@ -668,8 +684,14 @@ func (m *Manager) prune(now time.Time) {
 	var done []fin
 	for id, j := range m.jobs {
 		j.mu.Lock()
-		terminal, at := j.state.Terminal(), j.finished
+		terminal, at := j.state.Terminal() && !j.chatBusy, j.finished
+		if j.chatAt.After(at) {
+			at = j.chatAt
+		}
 		j.mu.Unlock()
+		if _, ok := m.jobs[j.Parent]; ok {
+			continue // kept as long as its chat
+		}
 		if !terminal {
 			continue
 		}

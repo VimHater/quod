@@ -109,9 +109,12 @@ func (a *AnthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 		}
 		if req.OnProgress != nil {
 			if d, ok := ev.AsAny().(anthropic.ContentBlockDeltaEvent); ok {
-				switch d.Delta.AsAny().(type) {
+				switch delta := d.Delta.AsAny().(type) {
 				case anthropic.ThinkingDelta:
 					p.ReasoningChunks++
+				case anthropic.TextDelta:
+					p.ContentChunks++
+					p.Text += delta.Text
 				default:
 					p.ContentChunks++
 				}
