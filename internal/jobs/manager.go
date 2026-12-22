@@ -319,11 +319,11 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	if m.active >= m.cfg.MaxRunning+m.cfg.MaxQueued {
 		return nil, ErrQueueFull
 	}
-	if m.ownerActive[owner.ID] >= m.cfg.MaxActivePerKey {
+	if m.ownerActive[owner.QuotaID()] >= m.cfg.MaxActivePerKey {
 		return nil, fmt.Errorf("%w (limit %d); wait for one to finish or cancel it", ErrOwnerBusy, m.cfg.MaxActivePerKey)
 	}
 	m.rollDayLocked()
-	if owner.DailyJobs > 0 && m.ownerJobs[owner.ID] >= owner.DailyJobs {
+	if owner.DailyJobs > 0 && m.ownerJobs[owner.QuotaID()] >= owner.DailyJobs {
 		return nil, fmt.Errorf("%w (%d per UTC day)", ErrDailyJobs, owner.DailyJobs)
 	}
 	// Approximate caps: concurrent jobs may together overshoot by about
@@ -337,7 +337,7 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 		budget = min(budget, left)
 	}
 	if owner.DailyBudgetUSD > 0 {
-		left := owner.DailyBudgetUSD - m.ownerSpent[owner.ID]
+		left := owner.DailyBudgetUSD - m.ownerSpent[owner.QuotaID()]
 		if left <= 0 {
 			return nil, fmt.Errorf("%w for %s", ErrDailyBudget, owner.Name)
 		}
@@ -350,8 +350,8 @@ func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Jo
 	j.cancel = cancel
 	m.jobs[j.ID] = j
 	m.active++
-	m.ownerActive[owner.ID]++
-	m.ownerJobs[owner.ID]++
+	m.ownerActive[owner.QuotaID()]++
+	m.ownerJobs[owner.QuotaID()]++
 	m.wg.Add(1)
 	go m.run(ctx, cancel, j)
 	return j, nil
@@ -363,8 +363,8 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	defer func() {
 		m.mu.Lock()
 		m.active--
-		if m.ownerActive[j.Owner.ID]--; m.ownerActive[j.Owner.ID] <= 0 {
-			delete(m.ownerActive, j.Owner.ID)
+		if m.ownerActive[j.Owner.QuotaID()]--; m.ownerActive[j.Owner.QuotaID()] <= 0 {
+			delete(m.ownerActive, j.Owner.QuotaID())
 		}
 		m.mu.Unlock()
 	}()
@@ -437,7 +437,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	m.mu.Lock()
 	m.rollDayLocked()
 	m.daySpent += usd
-	m.ownerSpent[j.Owner.ID] += usd
+	m.ownerSpent[j.Owner.QuotaID()] += usd
 	m.mu.Unlock()
 
 	j.finish(res, err, m.base.Err() != nil)
@@ -528,7 +528,7 @@ func (m *Manager) Transcribe(ctx context.Context, images []string, owner *auth.P
 
 	m.mu.Lock()
 	m.rollDayLocked()
-	if owner.DailyJobs > 0 && m.ownerReads[owner.ID] >= readsPerJob*owner.DailyJobs {
+	if owner.DailyJobs > 0 && m.ownerReads[owner.QuotaID()] >= readsPerJob*owner.DailyJobs {
 		m.mu.Unlock()
 		return "", fmt.Errorf("%w (%d image readings per UTC day)", ErrDailyJobs, readsPerJob*owner.DailyJobs)
 	}
@@ -542,14 +542,14 @@ func (m *Manager) Transcribe(ctx context.Context, images []string, owner *auth.P
 		budget = min(budget, left)
 	}
 	if owner.DailyBudgetUSD > 0 {
-		left := owner.DailyBudgetUSD - m.ownerSpent[owner.ID]
+		left := owner.DailyBudgetUSD - m.ownerSpent[owner.QuotaID()]
 		if left <= 0 {
 			m.mu.Unlock()
 			return "", fmt.Errorf("%w for %s", ErrDailyBudget, owner.Name)
 		}
 		budget = min(budget, left)
 	}
-	m.ownerReads[owner.ID]++
+	m.ownerReads[owner.QuotaID()]++
 	m.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -559,7 +559,7 @@ func (m *Manager) Transcribe(ctx context.Context, images []string, owner *auth.P
 	usd, _ := agent.Spent()
 	m.mu.Lock()
 	m.daySpent += usd
-	m.ownerSpent[owner.ID] += usd
+	m.ownerSpent[owner.QuotaID()] += usd
 	m.mu.Unlock()
 	return text, err
 }
@@ -581,9 +581,9 @@ func (m *Manager) OwnerUsage(p *auth.Principal) Usage {
 	defer m.mu.Unlock()
 	m.rollDayLocked()
 	u := Usage{
-		SpentTodayUSD: m.ownerSpent[p.ID], DailyBudgetUSD: p.DailyBudgetUSD,
-		ActiveJobs: m.ownerActive[p.ID], MaxActiveJobs: m.cfg.MaxActivePerKey,
-		JobsToday: m.ownerJobs[p.ID], DailyJobs: p.DailyJobs,
+		SpentTodayUSD: m.ownerSpent[p.QuotaID()], DailyBudgetUSD: p.DailyBudgetUSD,
+		ActiveJobs: m.ownerActive[p.QuotaID()], MaxActiveJobs: m.cfg.MaxActivePerKey,
+		JobsToday: m.ownerJobs[p.QuotaID()], DailyJobs: p.DailyJobs,
 	}
 	if p.DailyBudgetUSD > 0 {
 		left := max(p.DailyBudgetUSD-u.SpentTodayUSD, 0)

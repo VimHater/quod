@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -40,6 +41,9 @@ func main() {
 		corsOrigins = flag.String("cors-origins", "", "comma-separated browser origins allowed to call the API (e.g. https://user.github.io)")
 		sessionKey  = flag.String("session-key", "", "issue short-lived sessions (POST /v1/session) to browsers that pass a Cloudflare Turnstile check, acting as the access key with this name (needs QUOD_TURNSTILE_SECRET); empty = off")
 		sessionTTL  = flag.Duration("session-ttl", time.Hour, "lifetime of a session from -session-key")
+		userKey     = flag.String("user-key", "", "let people sign in with GitHub/Google (needs -public-url and QUOD_GITHUB_CLIENT_ID/_SECRET and/or QUOD_GOOGLE_CLIENT_ID/_SECRET); signed-in users get the limits of the access key with this name, counted per user; empty = off")
+		publicURL   = flag.String("public-url", "", "the server's public base URL, e.g. https://host; sign-in callbacks are <public-url>/v1/auth/<provider>/callback")
+		loginTTL    = flag.Duration("login-ttl", 30*24*time.Hour, "how long a sign-in lasts")
 		rateUnauth  = flag.Float64("rate-unauth", 20, "requests per minute per client IP without a valid key")
 		rateKey     = flag.Float64("rate-key", 120, "requests per minute per access key")
 		maxJobsKey  = flag.Int("max-jobs-per-key", 2, "queued + running jobs per access key")
@@ -96,6 +100,8 @@ func main() {
 	var authn auth.Authenticator
 	var sessions *auth.Sessions
 	var challenge auth.Challenge
+	var oauth *auth.OAuth
+	var logins *auth.Logins
 	switch *authMode {
 	case "keys":
 		store, err := auth.OpenKeyStore(*dbPath)
@@ -121,6 +127,22 @@ func main() {
 			challenge = &auth.Turnstile{Secret: secret}
 			authn = sessions
 			log.Info("sessions enabled", "key", *sessionKey, "ttl", *sessionTTL)
+		}
+		if *userKey != "" {
+			oauth, err = signIn(store, *publicURL, *loginTTL)
+			if err != nil {
+				fatal(log, "sign-in", err)
+			}
+			if _, err := store.Active(context.Background(), *userKey); err != nil {
+				log.Warn("user key not found yet; signed-in requests fail until it exists", "key", *userKey, "err", err)
+			}
+			logins = &auth.Logins{Store: store, Template: *userKey, Next: authn}
+			authn = logins
+			names := []string{}
+			for _, p := range oauth.Providers {
+				names = append(names, p.Name)
+			}
+			log.Info("sign-in enabled", "providers", names, "key", *userKey, "login_ttl", *loginTTL)
 		}
 	case "none":
 		log.Warn("authentication disabled (-auth none): development only, localhost only")
@@ -176,7 +198,7 @@ func main() {
 	// Listen first so /healthz answers while Lean loads; job endpoints
 	// return 503 until the pool is ready.
 	srv := &server.Server{Auth: authn, Log: log, Proxies: trust, CORS: cors,
-		Sessions: sessions, Challenge: challenge, SessionKey: *sessionKey,
+		Sessions: sessions, Challenge: challenge, SessionKey: *sessionKey, OAuth: oauth, Logins: logins,
 		Limits: server.Limits{UnauthPerMin: *rateUnauth, KeyPerMin: *rateKey, MaxStreamsPerKey: *maxStreams}}
 	httpSrv := &http.Server{
 		Addr:              *addr,
@@ -391,4 +413,32 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// signIn configures the OAuth providers whose client id and secret are in
+// the environment.
+func signIn(store *auth.KeyStore, publicURL string, ttl time.Duration) (*auth.OAuth, error) {
+	u, err := url.Parse(publicURL)
+	if publicURL == "" || err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+		return nil, errors.New("-user-key needs -public-url like https://host")
+	}
+	base := strings.TrimRight(publicURL, "/")
+	o := &auth.OAuth{Store: store, LoginTTL: ttl,
+		Callback: func(p string) string { return base + "/v1/auth/" + p + "/callback" }}
+	for _, p := range []struct {
+		env  string
+		make func(id, secret string) *auth.Provider
+	}{{"GITHUB", auth.GitHub}, {"GOOGLE", auth.Google}} {
+		id, secret := os.Getenv("QUOD_"+p.env+"_CLIENT_ID"), os.Getenv("QUOD_"+p.env+"_CLIENT_SECRET")
+		switch {
+		case id != "" && secret != "":
+			o.Providers = append(o.Providers, p.make(id, secret))
+		case id != "" || secret != "":
+			return nil, fmt.Errorf("QUOD_%s_CLIENT_ID and QUOD_%s_CLIENT_SECRET must both be set", p.env, p.env)
+		}
+	}
+	if len(o.Providers) == 0 {
+		return nil, errors.New("-user-key needs QUOD_GITHUB_CLIENT_ID/_SECRET or QUOD_GOOGLE_CLIENT_ID/_SECRET")
+	}
+	return o, nil
 }

@@ -37,8 +37,7 @@ function saveSettings(s) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
 // Chat history lives in this browser: the server forgets jobs after a day
-// (and on restart), and everyone using this page shares one key, so its job
-// list would show other visitors' jobs. Each entry keeps the input, the last
+// (and on restart). Each entry keeps the input, the last
 // known state and, once finished, a compact copy of the result.
 const HISTORY_MAX = 100, HISTORY_BYTES = 2_000_000;
 
@@ -225,6 +224,7 @@ const configured = () => !!(base() && CONFIG.turnstileSiteKey);
 // ------------------------------------------------------------------ session
 
 const SESSION_KEY = "quod.prover.session";
+const OWNER_KEY = "quod.prover.owner"; // owner ticket: later sessions see the same jobs
 let session = null; // { token, expires_at }
 // Kept in localStorage so other tabs and reloads reuse it until it expires
 // instead of passing the bot check again.
@@ -236,9 +236,11 @@ function dropSession() {
   try { localStorage.removeItem(SESSION_KEY); } catch {}
 }
 
-// token returns a session token, passing the bot check for a new one when
-// needed (one at a time, shared by concurrent callers).
+// token returns the sign-in token if signed in, else a session token,
+// passing the bot check for a new one when needed (one at a time, shared by
+// concurrent callers).
 async function token() {
+  if (login?.token && Date.parse(login.expires_at) - Date.now() > 60_000) return login.token;
   if (session?.token && Date.parse(session.expires_at) - Date.now() > 60_000) return session.token;
   sessionPending ??= newSession().finally(() => { sessionPending = null; });
   return sessionPending;
@@ -250,7 +252,7 @@ async function newSession() {
   try {
     res = await fetch(base() + "/v1/session", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ turnstile_token: proof }),
+      body: JSON.stringify({ turnstile_token: proof, owner_ticket: localStorage.getItem(OWNER_KEY) || "" }),
     });
   } catch {
     throw new ApiError(0, "network", `Cannot reach ${base()}.`);
@@ -258,9 +260,112 @@ async function newSession() {
   let json = null;
   try { json = await res.json(); } catch {}
   if (!res.ok) throw new ApiError(res.status, json?.error?.code || "session", json?.error?.message || `HTTP ${res.status}`);
-  session = json;
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify(json)); } catch {}
+  session = { token: json.token, expires_at: json.expires_at };
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    if (json.owner_ticket) localStorage.setItem(OWNER_KEY, json.owner_ticket);
+  } catch {}
   return json.token;
+}
+
+// ------------------------------------------------------------------ sign-in
+//
+// Signing in (GitHub or Google) is optional. The server sends the browser
+// back here with a one-time code in the URL fragment; the page trades it,
+// together with the verifier it kept in sessionStorage, for a login token
+// (see auth.OAuth on the server). The token is kept in localStorage and
+// sent instead of a session token.
+
+const LOGIN_KEY = "quod.prover.login";
+const VERIFIER_KEY = "quod.prover.verifier";
+let login = null; // { token, expires_at, user: { id, name, provider } }
+try { login = JSON.parse(localStorage.getItem(LOGIN_KEY) || "null"); } catch {}
+if (login && !(Date.parse(login.expires_at) > Date.now())) login = null;
+let providers = [];
+
+function setLogin(v) {
+  login = v;
+  try { v ? localStorage.setItem(LOGIN_KEY, JSON.stringify(v)) : localStorage.removeItem(LOGIN_KEY); } catch {}
+  renderAccount();
+}
+
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function startSignIn(provider) {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  try { sessionStorage.setItem(VERIFIER_KEY, verifier); } catch {}
+  const here = location.href.split("#")[0];
+  location.assign(`${base()}/v1/auth/${encodeURIComponent(provider)}/start?` + new URLSearchParams({ return_to: here, challenge }));
+}
+
+// finishSignIn handles "#login_code=..." or "#login_error=..." after the
+// provider sent the browser back.
+async function finishSignIn() {
+  const frag = new URLSearchParams(location.hash.slice(1));
+  const code = frag.get("login_code"), error = frag.get("login_error");
+  if (!code && !error) return;
+  clearFragment();
+  let verifier = null;
+  try { verifier = sessionStorage.getItem(VERIFIER_KEY); sessionStorage.removeItem(VERIFIER_KEY); } catch {}
+  if (error) {
+    accountNote(error === "access_denied" ? "Sign-in canceled." : error === "disabled" ? "This account is disabled." : "Sign-in failed. Try again.");
+    return;
+  }
+  if (!verifier) { accountNote("Sign-in failed (start it again from this tab)."); return; }
+  try {
+    const res = await fetch(base() + "/v1/auth/exchange", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, verifier }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
+    setLogin(json);
+  } catch (e) {
+    accountNote("Sign-in failed: " + e.message);
+  }
+}
+
+function clearFragment() {
+  try { window.history.replaceState(null, "", location.href.split("#")[0]); } catch { location.hash = ""; }
+}
+
+async function signOut() {
+  const tok = login?.token;
+  setLogin(null);
+  if (tok) {
+    try { await fetch(base() + "/v1/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + tok } }); } catch {}
+  }
+  refreshStatus(); refreshJobs(); refreshModels();
+}
+
+function accountNote(text) {
+  const n = $("#account-note");
+  n.textContent = text;
+  n.hidden = !text;
+  if (text) setTimeout(() => { if (n.textContent === text) n.hidden = true; }, 8000);
+}
+
+async function loadProviders() {
+  if (!base()) return;
+  try {
+    const res = await fetch(base() + "/v1/auth/providers");
+    if (res.ok) providers = (await res.json()).providers || [];
+  } catch {}
+  renderAccount();
+}
+
+function renderAccount() {
+  const box = $("#account");
+  box.hidden = !login && !providers.length;
+  $("#signed-in").hidden = !login;
+  $("#signed-out").hidden = !!login;
+  if (login) {
+    $("#account-name").textContent = login.user?.name || login.user?.id || "signed in";
+    $("#account-name").title = (login.user?.provider ? `Signed in with ${login.user.provider}` : "Signed in");
+  } else {
+    $("#provider-list").replaceChildren(...providers.map((p) =>
+      el("button", { type: "button", class: "ghost provider", onclick: () => startSignIn(p.name) }, `Continue with ${p.label}`)));
+  }
 }
 
 // solveChallenge runs Cloudflare Turnstile in #challenge. It stays invisible
@@ -293,6 +398,12 @@ function solveChallenge() {
   });
 }
 
+// dropCredentials forgets whichever token was refused: a sign-in that ended
+// (expired, signed out elsewhere, disabled) falls back to a visitor session.
+function dropCredentials() {
+  if (login) { setLogin(null); accountNote("You were signed out."); } else dropSession();
+}
+
 async function authHeaders(extra = {}) {
   return { ...extra, Authorization: "Bearer " + (await token()) };
 }
@@ -310,7 +421,7 @@ async function api(method, path, body, retried = false) {
     if (e instanceof ApiError) throw e;
     throw new ApiError(0, "network", `Cannot reach ${base()} (network error or CORS not allowed for this page).`);
   }
-  if (res.status === 401 && !retried) { dropSession(); return api(method, path, body, true); }
+  if (res.status === 401 && !retried) { dropCredentials(); return api(method, path, body, true); }
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch {}
@@ -337,7 +448,7 @@ async function streamEvents(jobId, onEvent, signal, onDrop) {
         headers: await authHeaders({ "Accept": "text/event-stream", "Last-Event-ID": String(last) }),
         signal,
       });
-      if (res.status === 401) { dropSession(); throw new ApiError(0, "session", "session expired"); }
+      if (res.status === 401) { dropCredentials(); throw new ApiError(0, "session", "session expired"); }
       if (!res.ok) {
         const t = await res.text();
         let m = t; try { m = JSON.parse(t).error.message; } catch {}
@@ -1233,5 +1344,20 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+$("#sign-out").addEventListener("click", signOut);
+document.addEventListener("click", (e) => {
+  if (!$("#provider-list").hidden && !$("#signed-out").contains(e.target)) {
+    $("#provider-list").hidden = true;
+    $("#sign-in").setAttribute("aria-expanded", "false");
+  }
+});
+$("#sign-in").addEventListener("click", () => {
+  const m = $("#provider-list");
+  m.hidden = !m.hidden;
+  $("#sign-in").setAttribute("aria-expanded", String(!m.hidden));
+});
+
 fillModelSelects();
-refreshStatus(); refreshJobs(); refreshModels();
+renderAccount();
+loadProviders();
+finishSignIn().finally(() => { refreshStatus(); refreshJobs(); refreshModels(); });

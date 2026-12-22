@@ -6,6 +6,23 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .status { font-size: 13px; color: var(--muted); }
 .status.ok { color: var(--ok); }
 .status.bad { color: var(--bad); }
+
+/* sign-in */
+.account { position: relative; }
+.account #signed-in { display: flex; align-items: center; gap: 8px; }
+.account #signed-in[hidden], .account #signed-out[hidden] { display: none; }
+.account-name { font-size: 13px; color: var(--fg-2); max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / .12); min-width: 13em;
+}
+.provider-list[hidden] { display: none; }
+.provider-list .provider { justify-content: flex-start; white-space: nowrap; }
+.account-note {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; margin: 0; padding: 6px 10px; font-size: 13px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); white-space: nowrap;
+}
 .jobs-toggle { display: none; padding: 6px 8px; }
 
 .layout { flex: 1; display: flex; min-height: 0; }
@@ -153,6 +170,7 @@ fieldset input[type="number"], fieldset select {
   }
   body.show-jobs .jobs { display: flex; }
   .status { display: none; }
+  .account-name { display: none; }
   .top { flex-wrap: nowrap; gap: 10px 14px; padding: 8px 12px; }
   .brand span { display: none; }
   .nav { flex-wrap: nowrap; gap: 12px; white-space: nowrap; }

@@ -74,6 +74,22 @@ var migrations = []string{
 	`ALTER TABLE api_keys ADD COLUMN allowed_models TEXT NOT NULL DEFAULT ''; -- comma-separated patterns
 	ALTER TABLE api_keys ADD COLUMN daily_jobs INTEGER NOT NULL DEFAULT 0;`,
 	`ALTER TABLE api_keys ADD COLUMN allowed_origins TEXT NOT NULL DEFAULT ''; -- comma-separated`,
+	`CREATE TABLE users (
+		id            TEXT PRIMARY KEY,  -- provider:subject, e.g. github:12345
+		provider      TEXT NOT NULL,
+		subject       TEXT NOT NULL,     -- the provider's stable user id
+		name          TEXT NOT NULL DEFAULT '',
+		created_at    INTEGER NOT NULL,  -- unix seconds
+		last_login_at INTEGER NOT NULL,
+		disabled_at   INTEGER            -- NULL = may sign in
+	);
+	CREATE TABLE logins (
+		hash       TEXT PRIMARY KEY,     -- SHA-256 of the ql_ token
+		user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		created_at INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
+	CREATE INDEX logins_user ON logins(user_id);`,
 }
 
 const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs, allowed_origins`

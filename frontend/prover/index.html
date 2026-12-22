@@ -35,6 +35,17 @@
     </nav>
     <span class="spacer"></span>
     <span class="status" id="status" role="status">connecting…</span>
+    <div class="account" id="account" hidden>
+      <div id="signed-out">
+        <button class="ghost" id="sign-in" type="button" aria-controls="provider-list" aria-expanded="false">Sign in</button>
+        <div class="provider-list" id="provider-list" hidden></div>
+      </div>
+      <div id="signed-in" hidden>
+        <span class="account-name" id="account-name"></span>
+        <button class="ghost small" id="sign-out" type="button">Sign out</button>
+      </div>
+      <p class="account-note" id="account-note" role="status" hidden></p>
+    </div>
     <button class="ghost" id="open-settings" type="button" aria-haspopup="dialog">Settings</button>
   </header>
 

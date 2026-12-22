@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,9 +17,12 @@ import (
 // Sessions are short-lived bearer tokens (qs_...) for a public web page, so
 // the page never holds a permanent key. A session is issued after a bot
 // check (see Turnstile) and acts as a named access key, the template: it
-// gets that key's identity and limits, looked up again on every request, so
-// revoking the key ends its sessions at once. Sessions live in memory; a
-// restart ends them and clients simply ask for a new one.
+// gets that key's limits, looked up again on every request, so revoking the
+// key ends its sessions at once, and its counters are shared by all
+// visitors (Principal.Quota). Each visitor owns only their own jobs, under
+// an anonymous ID ("anon:...") that a browser keeps across sessions by
+// presenting the owner ticket it was given. Sessions, tickets and jobs all
+// live in memory; a restart ends them and clients simply ask again.
 type Sessions struct {
 	// Next authenticates tokens that are not sessions (access keys).
 	Next Authenticator
@@ -26,12 +31,14 @@ type Sessions struct {
 	TTL    time.Duration // default 1h
 	Max    int           // live sessions at most; default 10000
 
-	mu sync.Mutex
-	m  map[string]session // by token hash
+	mu        sync.Mutex
+	m         map[string]session // by token hash
+	ticketKey []byte             // signs owner tickets; random per process
 }
 
 type session struct {
 	key     string // template key name
+	owner   string // anonymous owner ID
 	expires time.Time
 }
 
@@ -40,8 +47,10 @@ const sessionPrefix = "qs_"
 // ErrTooManySessions means the session table is full.
 var ErrTooManySessions = errors.New("auth: too many live sessions")
 
-// Issue starts a session acting as the key named name.
-func (s *Sessions) Issue(name string) (token string, expires time.Time, err error) {
+// Issue starts a session acting as the key named name. ticket is the owner
+// ticket of an earlier session of the same browser ("" or invalid: a new
+// anonymous owner); the returned ticket is the one to present next time.
+func (s *Sessions) Issue(name, ticket string) (token, newTicket string, expires time.Time, err error) {
 	ttl, max := s.TTL, s.Max
 	if ttl <= 0 {
 		ttl = time.Hour
@@ -62,13 +71,35 @@ func (s *Sessions) Issue(name string) (token string, expires time.Time, err erro
 			}
 		}
 		if len(s.m) >= max {
-			return "", time.Time{}, ErrTooManySessions
+			return "", "", time.Time{}, ErrTooManySessions
 		}
+	}
+	if s.ticketKey == nil {
+		s.ticketKey = randomBytes(32)
+	}
+	owner, ok := s.ticketOwner(ticket)
+	if !ok {
+		owner = "anon:" + keyEnc.EncodeToString(randomBytes(10))
 	}
 	token = sessionPrefix + keyEnc.EncodeToString(randomBytes(32))
 	expires = now.Add(ttl)
-	s.m[hashSecret(token)] = session{key: name, expires: expires}
-	return token, expires, nil
+	s.m[hashSecret(token)] = session{key: name, owner: owner, expires: expires}
+	return token, owner + "." + s.sign(owner), expires, nil
+}
+
+// ticketOwner returns the owner a ticket was signed for (s.mu held).
+func (s *Sessions) ticketOwner(ticket string) (string, bool) {
+	owner, sig, ok := strings.Cut(ticket, ".")
+	if !ok || !strings.HasPrefix(owner, "anon:") {
+		return "", false
+	}
+	return owner, hmac.Equal([]byte(sig), []byte(s.sign(owner)))
+}
+
+func (s *Sessions) sign(owner string) string {
+	m := hmac.New(sha256.New, s.ticketKey)
+	m.Write([]byte(owner))
+	return keyEnc.EncodeToString(m.Sum(nil))
 }
 
 // Authenticate implements Authenticator: sessions here, anything else by Next.
@@ -94,7 +125,13 @@ func (s *Sessions) Authenticate(r *http.Request) (*Principal, error) {
 	if !found {
 		return nil, ErrInvalid
 	}
-	return s.Lookup(r.Context(), se.key)
+	p, err := s.Lookup(r.Context(), se.key)
+	if err != nil {
+		return nil, err
+	}
+	visitor := *p
+	visitor.ID, visitor.Name, visitor.Quota = se.owner, p.Name+" visitor", p.QuotaID()
+	return &visitor, nil
 }
 
 // KeyPrincipal adapts a KeyStore for Sessions.Lookup.

@@ -921,7 +921,7 @@ func TestSessionsEndpoint(t *testing.T) {
 	var st struct {
 		Principal auth.Principal `json:"principal"`
 	}
-	if code := call("GET", "/v1/status", "https://me.github.io", sr.Token, "", &st); code != 200 || st.Principal.Name != "web" {
+	if code := call("GET", "/v1/status", "https://me.github.io", sr.Token, "", &st); code != 200 || st.Principal.Name != "web visitor" {
 		t.Errorf("status with session: %d %+v", code, st)
 	}
 	// the origin lock applies to sessions and to the key itself

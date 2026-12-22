@@ -7,6 +7,15 @@
 //	POST /v1/jobs/{id}/confirm   {stmt, accept, correction}
 //	POST /v1/jobs/{id}/cancel
 //	GET  /healthz, /readyz
+//
+// Sign-in (see auth.OAuth; off unless OAuth is set):
+//
+//	GET  /v1/auth/providers                             → enabled providers
+//	GET  /v1/auth/{provider}/start?return_to&challenge  → 302 to the provider
+//	GET  /v1/auth/{provider}/callback                   → 302 back to the page
+//	POST /v1/auth/exchange       {code, verifier}       → login token
+//	POST /v1/auth/logout                                → ends this login
+//	GET  /v1/me                                         → the caller
 package server
 
 import (
@@ -55,6 +64,10 @@ type Server struct {
 	Sessions   *auth.Sessions
 	Challenge  auth.Challenge
 	SessionKey string
+	// OAuth and Logins enable signing in; Auth should then go through
+	// Logins.
+	OAuth  *auth.OAuth
+	Logins *auth.Logins
 
 	manager atomic.Pointer[jobs.Manager]
 
@@ -78,6 +91,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("POST /v1/session", s.session)
+	mux.HandleFunc("GET /v1/auth/providers", s.authProviders)
+	mux.HandleFunc("GET /v1/auth/{provider}/start", s.authStart)
+	mux.HandleFunc("GET /v1/auth/{provider}/callback", s.authCallback)
+	mux.HandleFunc("POST /v1/auth/exchange", s.authExchange)
+	mux.HandleFunc("POST /v1/auth/logout", s.authLogout)
+	mux.HandleFunc("GET /v1/me", s.me)
 	mux.HandleFunc("GET /v1/status", s.withManager(s.status))
 	mux.HandleFunc("POST /v1/transcribe", s.withManager(s.transcribe))
 	mux.HandleFunc("GET /v1/models", s.withManager(s.models))
@@ -172,11 +191,15 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 
 type sessionRequest struct {
 	TurnstileToken string `json:"turnstile_token"`
+	// OwnerTicket is the owner_ticket of this browser's previous session,
+	// so the new one sees the same jobs.
+	OwnerTicket string `json:"owner_ticket,omitempty"`
 }
 
 type sessionResponse struct {
-	Token   string    `json:"token"`
-	Expires time.Time `json:"expires_at"`
+	Token       string    `json:"token"`
+	OwnerTicket string    `json:"owner_ticket"`
+	Expires     time.Time `json:"expires_at"`
 }
 
 // session exchanges a passed bot check for a short-lived token.
@@ -215,13 +238,13 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "challenge_failed", "the bot check was solved on another site")
 		return
 	}
-	tok, exp, err := s.Sessions.Issue(s.SessionKey)
+	tok, ticket, exp, err := s.Sessions.Issue(s.SessionKey, req.OwnerTicket)
 	if err != nil {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusServiceUnavailable, "too_many_sessions", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, sessionResponse{Token: tok, Expires: exp.UTC()})
+	writeJSON(w, http.StatusOK, sessionResponse{Token: tok, OwnerTicket: ticket, Expires: exp.UTC()})
 }
 
 func hostOfAny(host string, origins []string) bool {
@@ -485,7 +508,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			return
 		}
 		ri := info(r)
-		if r.URL.Path == "/v1/session" {
+		if publicPath(r.URL.Path) {
 			// No credentials yet: every attempt counts against the client
 			// IP's budget for unauthenticated requests.
 			if ok, wait := s.unauth.allow(ri.ip.String()); !ok {

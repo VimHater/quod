@@ -111,26 +111,60 @@ Pick the server with `-s URL` before the command (for example
     Turnstile secret key in `QUOD_TURNSTILE_SECRET`): `POST /v1/session
     {"turnstile_token": ...}` checks the token with Cloudflare and returns
     `{"token": "qs_...", "expires_at": ...}`, valid for `-session-ttl`
-    (1 h). A session acts as the key named by `-session-key`: its limits,
-    origins and jobs, looked up on every request, so revoking that key ends
-    its sessions at once. The key's own secret is never handed out. The
-    check must be solved on a page of one of the key's origins. Sessions
-    live in memory (a restart ends them; the page asks again) and each try
-    counts against the client IP's unauthenticated rate limit.
+    (1 h). A session acts as the key named by `-session-key`: its limits
+    and origins, looked up on every request, so revoking that key ends its
+    sessions at once, and all visitors share its daily job and spending
+    counters. Each visitor owns only their own jobs, under an anonymous id
+    (`anon:...`): the response's `owner_ticket`, sent back as
+    `owner_ticket` with the next `POST /v1/session`, keeps that id across
+    sessions. The key's own secret is never handed out. The check must be
+    solved on a page of one of the key's origins. Sessions and tickets live
+    in memory (a restart ends them, like the jobs; the page asks again) and
+    each try counts against the client IP's unauthenticated rate limit.
+  - **Signing in with GitHub or Google** (`-user-key user -public-url
+    https://host`, with `QUOD_GITHUB_CLIENT_ID`/`QUOD_GITHUB_CLIENT_SECRET`
+    and/or `QUOD_GOOGLE_CLIENT_ID`/`QUOD_GOOGLE_CLIENT_SECRET`): optional
+    for the page's visitors. A signed-in user gets the limits and origins
+    of the key named by `-user-key`, counted for them alone, and owns their
+    jobs as `github:<id>` or `google:<id>`. Only the provider's user id and
+    display name are stored (no e-mail address is requested). The page
+    sends the browser to `GET /v1/auth/{provider}/start` with its own URL
+    (`return_to`, which must be on a `-cors-origins` origin) and the SHA-256
+    of a random verifier; the provider sends it back through
+    `/v1/auth/{provider}/callback`, which returns to the page with a
+    one-time code in the URL fragment; `POST /v1/auth/exchange {code,
+    verifier}` then returns a login token (`ql_...`, valid `-login-ttl`, 30
+    days), stored hashed in the database and sent as a bearer token. `POST
+    /v1/auth/logout` ends it; `GET /v1/me` says who the caller is. No
+    cookies are used, so the page and the API can be on different sites.
+    `quod-admin users list|disable|enable` manages users; disabling signs
+    them out at once, and revoking the `-user-key` key stops every
+    signed-in user.
+
+    Registering the apps (the callback URL is
+    `<public-url>/v1/auth/<provider>/callback`):
+    - GitHub: Settings → Developer settings → OAuth Apps → New OAuth App.
+      Homepage: the page's URL; callback:
+      `https://host/v1/auth/github/callback`.
+    - Google: Google Cloud console → APIs & Services → Credentials → Create
+      credentials → OAuth client ID → Web application; authorized redirect
+      URI: `https://host/v1/auth/google/callback`. The consent screen needs
+      only the `openid` and `profile` scopes.
   - Keys live in a SQLite database (`-db`, default `quod.db`, mode 0600) as
     SHA-256 hashes only. Every request is checked against the database, so
     a created or revoked key takes effect on the next request, without a
     restart. `quod-admin` and the server can use the database at the same
     time.
   - `-auth none` disables authentication, for local development only.
-  - Login (OAuth) can be added later as another authenticator; jobs and
-    budgets only see the caller's identity.
 
   ```sh
   go build -o bin/quod-admin ./cmd/quod-admin
   bin/quod-admin keys create --name alice --daily-budget 2   # prints the key once
   bin/quod-admin keys create --name web --models gpt,deepseek --daily-budget 10 --daily-jobs 30 \
     --origins https://user.github.io > /dev/null   # sessions only: nobody needs the secret
+  bin/quod-admin keys create --name user --models gpt,deepseek --daily-budget 2 --daily-jobs 20 \
+    --origins https://user.github.io > /dev/null   # limits of each signed-in user
+  bin/quod-admin users list
   bin/quod-admin keys list
   bin/quod-admin keys revoke alice
   bin/quod-admin db backup quod-backup.db    # consistent copy while the server runs (mode 0600)
@@ -151,8 +185,9 @@ the prover.
   Turnstile site key; the page passes the (usually invisible) bot check and
   gets an hour-long session acting as the server's `web` key (GPT and
   DeepSeek only, $10 and 30 jobs per day, this origin only). Visitors share
-  that key's limits and jobs, so the sidebar lists only the jobs started from
-  this browser. Jobs are listed on the left;
+  that key's limits; each sees only their own jobs. "Sign in" (shown when
+  the server offers it) signs in with GitHub or Google for limits of one's
+  own. The sidebar lists the jobs started from this browser. Jobs are listed on the left;
   each job is a message and a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
   demand, confirmation in place, and the Lean file to download. Messages,

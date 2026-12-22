@@ -17,6 +17,11 @@ type Principal struct {
 	// (later "github:12345"). Jobs are owned by ID.
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Quota, if set, is the ID whose job, spending and image-reading
+	// counters this caller shares, e.g. every anonymous visitor of a public
+	// page shares the page's key ("key:k_3f9a1c2b") while owning only their
+	// own jobs. Empty means ID.
+	Quota string `json:"quota,omitempty"`
 	// DailyBudgetUSD caps this caller's LLM spending per UTC day; 0 means
 	// only the server-wide caps apply.
 	DailyBudgetUSD float64 `json:"daily_budget_usd,omitempty"`
@@ -31,6 +36,14 @@ type Principal struct {
 	// requests may come from (exact match on the Origin header; requests
 	// without one are refused). Empty means any origin.
 	AllowedOrigins []string `json:"allowed_origins,omitempty"`
+}
+
+// QuotaID is the ID the caller's limits are counted under.
+func (p *Principal) QuotaID() string {
+	if p.Quota != "" {
+		return p.Quota
+	}
+	return p.ID
 }
 
 // OriginAllowed reports whether a request with this Origin header may use
