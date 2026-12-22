@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"mathprover/internal/jobs"
+	"mathprover/internal/lean"
 	"mathprover/internal/llm"
 )
 
@@ -245,5 +246,130 @@ func TestChatMovesToTheAccount(t *testing.T) {
 	}
 	if code := h.call("GET", "/v1/jobs/"+after[1].JobID, tok, "", nil); code != 200 {
 		t.Errorf("the chat's job after sign-in: %d", code)
+	}
+}
+
+// scratchLean answers Lean code from the chat with run.
+type scratchLean struct {
+	mu      sync.Mutex
+	queries []string // code run by Query (reused worker)
+	runs    []string // code run by Run (isolated)
+	run     func(ctx context.Context, code string) (*lean.Result, error)
+}
+
+func (s *scratchLean) Query(ctx context.Context, code string, _ time.Duration) (*lean.Result, error) {
+	s.mu.Lock()
+	s.queries = append(s.queries, code)
+	s.mu.Unlock()
+	return s.run(ctx, code)
+}
+
+func (s *scratchLean) Run(ctx context.Context, code string, _ time.Duration) (*lean.Result, error) {
+	s.mu.Lock()
+	s.runs = append(s.runs, code)
+	s.mu.Unlock()
+	return s.run(ctx, code)
+}
+
+func message(severity, text string) *lean.Result {
+	return &lean.Result{Messages: []lean.Message{{Severity: severity, Pos: lean.Pos{Line: 2}, Data: text}}}
+}
+
+func TestChatLeanTools(t *testing.T) {
+	h, c := newChatHarness(t)
+	sl := &scratchLean{run: func(_ context.Context, code string) (*lean.Result, error) {
+		switch {
+		case strings.Contains(code, "loop"):
+			return nil, fmt.Errorf("%w after 30s", lean.ErrTimeout)
+		case strings.Contains(code, "bad"):
+			return message("error", "type mismatch"), nil
+		case strings.Contains(code, "crash"):
+			return nil, fmt.Errorf("secret /home/path")
+		}
+		return message("info", "Nat.pow_mod : stated"), nil
+	}}
+	h.lean = sl
+	h.restart()
+	tok := h.login("alice", "")
+	id := h.run(tok)
+	c.script = append(c.script,
+		calls(`search_mathlib {"kind":"name","query":"nat pow mod"}`),
+		calls(`search_mathlib {"kind":"goal","query":"(a : ℕ) : a = a"}`),
+		calls(`run_lean {"code":"import Mathlib\n#eval 1"}`),
+		calls(`run_lean {"code":"#check bad"}`),
+		calls(`run_lean {"code":"#eval loop"}`),
+		calls(`run_lean {"code":"#eval crash"}`),
+		calls(`run_lean {"code":"#eval IO.println 1"}`),
+		says("Done."))
+	h.say(tok, id, "Check.")
+	items := h.chat(tok, id)
+	var got []string
+	for _, it := range items[1 : len(items)-1] {
+		got = append(got, it.Type+" "+it.Status+" "+it.Output)
+	}
+	want := []string{
+		"search ok Nat.pow_mod : stated", "search ok Nat.pow_mod : stated", "lean ok No errors.\nline 2: Nat.pow_mod : stated",
+		"lean error Lean reports errors.\nline 2: error: type mismatch", "lean error Lean did not finish within 30 s and was stopped",
+		"lean error Lean could not run the code", // no internals, and the forbidden code is not run at all
+	}
+	if strings.Join(got, "\n--\n") != strings.Join(want, "\n--\n") {
+		t.Errorf("items:\n%s", strings.Join(got, "\n--\n"))
+	}
+	// only the server's own commands run on a worker that is kept
+	if len(sl.queries) != 1 || len(sl.runs) != 5 || sl.runs[1] != "\n#eval 1" {
+		t.Errorf("queries %q, runs %q", sl.queries, sl.runs)
+	}
+	if last := c.seen[7].Messages; !strings.Contains(last[len(last)-1].Content, `forbidden construct "IO"`) {
+		t.Errorf("last tool result = %+v", last[len(last)-1])
+	}
+	// later messages know what was run
+	c.script = append(c.script, says("Yes."))
+	h.say(tok, id, "Sure?")
+	h.chat(tok, id)
+	m := c.seen[8].Messages
+	if u := m[len(m)-1].Content; !strings.Contains(u, "Lean code you ran:\n#check bad\nResult (error)") || !strings.Contains(u, "Sure?") {
+		t.Errorf("context = %s", u)
+	}
+	// calls per answer are limited
+	n := len(sl.runs)
+	many := make([]string, 12)
+	for i := range many {
+		many[i] = `run_lean {"code":"#eval 1"}`
+	}
+	c.script = append(c.script, calls(many...), says("Enough."))
+	h.say(tok, id, "Many")
+	h.chat(tok, id)
+	if len(sl.runs)-n != 8 {
+		t.Errorf("%d runs in one answer", len(sl.runs)-n)
+	}
+	// stopping ends running code
+	started := make(chan struct{})
+	sl.run = func(ctx context.Context, _ string) (*lean.Result, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	c.script = append(c.script, calls(`run_lean {"code":"#eval 1"}`))
+	h.say(tok, id, "Slow")
+	<-started
+	h.call("POST", "/v1/jobs/"+id+"/chat/stop", tok, "", nil)
+	items = h.chat(tok, id)
+	if it := items[len(items)-2]; it.Status != "error" || it.Output != "stopped" {
+		t.Errorf("stopped run = %+v", it)
+	}
+}
+
+func TestChatWithoutLean(t *testing.T) {
+	h, c := newChatHarness(t)
+	tok := h.login("alice", "")
+	id := h.run(tok)
+	c.script = append(c.script, calls(`run_lean {"code":"#eval 1"}`), says("No."))
+	h.say(tok, id, "x")
+	h.chat(tok, id)
+	if len(c.seen[0].Tools) != 2 || strings.Contains(c.seen[0].Messages[0].Content, "run_lean") {
+		t.Error("the model was offered Lean")
+	}
+	if m := c.seen[1].Messages; !strings.Contains(m[len(m)-1].Content, "unknown tool") {
+		t.Errorf("result = %+v", m[len(m)-1])
 	}
 }

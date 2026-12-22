@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mathprover/internal/auth"
@@ -28,6 +29,8 @@ const (
 	ItemAssistant = "assistant" // written by the model, not checked by Lean
 	ItemJob       = "job"       // a proof job started from the chat
 	ItemNote      = "note"      // from the server: why there is no answer
+	ItemSearch    = "search"    // a Mathlib search by the assistant
+	ItemLean      = "lean"      // Lean code run by the assistant
 )
 
 // ChatItem is one entry of a chat, after the root job itself.
@@ -36,8 +39,11 @@ type ChatItem struct {
 	Rev   int       `json:"rev"` // the chat's revision when it last changed
 	Time  time.Time `json:"time"`
 	Type  string    `json:"type"`
-	Text  string    `json:"text,omitempty"` // a job's: the statement
+	Text  string    `json:"text,omitempty"` // a job's: the statement; a search's: the query; Lean: the code
 	JobID string    `json:"job_id,omitempty"`
+	// Of searches and Lean code:
+	Status string `json:"status,omitempty"` // "running", "ok" or "error"
+	Output string `json:"output,omitempty"`
 }
 
 var (
@@ -47,7 +53,7 @@ var (
 
 const (
 	// maxChatSteps bounds the model calls answering one message.
-	maxChatSteps = 8
+	maxChatSteps = 12
 	// maxChatContext is roughly how many bytes of a chat the model sees; the
 	// oldest messages are left out first.
 	maxChatContext = 60_000
@@ -90,6 +96,14 @@ func (j *Job) addItem(it ChatItem) int {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	return j.addItemLocked(it)
+}
+
+// finishItem sets the outcome of a search or Lean run.
+func (j *Job) finishItem(n int, status, output string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	it := &j.chat[n-1]
+	it.Status, it.Output, it.Rev = status, output, j.chatChangedLocked()
 }
 
 func (j *Job) setItemText(n int, text string) {
@@ -251,6 +265,7 @@ func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job,
 // without calling a tool.
 func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.ModelSpec, j *Job, opts Options) error {
 	msgs := m.chatMessages(j)
+	leanCalls := &atomic.Int32{}
 	for step := 1; ; step++ {
 		item, last := 0, time.Time{}
 		show := func(text string) {
@@ -265,6 +280,9 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 			last = time.Now()
 		}
 		tools := chatTools
+		if m.deps.ChatLean != nil {
+			tools = slices.Concat(chatTools, chatLeanTools)
+		}
 		if step >= maxChatSteps {
 			tools = nil // answer with what there is
 		}
@@ -289,7 +307,7 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 		results := make([]string, len(resp.ToolCalls))
 		var wg sync.WaitGroup
 		for i, c := range resp.ToolCalls {
-			wg.Go(func() { results[i] = m.runChatTool(ctx, j, opts, c) })
+			wg.Go(func() { results[i] = m.runChatTool(ctx, j, opts, leanCalls, c) })
 		}
 		wg.Wait()
 		if err := ctx.Err(); err != nil {
@@ -302,8 +320,8 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 }
 
 // runChatTool runs one tool call and returns the text for the model.
-func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, call llm.ToolCall) string {
-	var args struct{ Statement, ID string }
+func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, leanCalls *atomic.Int32, call llm.ToolCall) string {
+	var args struct{ Statement, ID, Kind, Query, Code string }
 	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 		return "error: the arguments must be a JSON object: " + err.Error()
 	}
@@ -320,6 +338,17 @@ func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, call
 			return "error: this conversation has no such job"
 		}
 		return jobCard(j)
+	case "search_mathlib", "run_lean":
+		if m.deps.ChatLean == nil {
+			break
+		}
+		if leanCalls.Add(1) > maxChatLean {
+			return fmt.Sprintf("error: not run: the limit of %d Lean calls per answer is reached; answer with what you have", maxChatLean)
+		}
+		if call.Function.Name == "run_lean" {
+			return m.runLean(ctx, root, args.Code)
+		}
+		return m.searchMathlib(ctx, root, args.Kind, strings.TrimSpace(args.Query))
 	}
 	return fmt.Sprintf("error: unknown tool %q", call.Function.Name)
 }
@@ -406,6 +435,12 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 				card = jobCard(j)
 			}
 			cards = append(cards, prover(card))
+		case ItemSearch, ItemLean:
+			what := "Lean code you ran"
+			if it.Type == ItemSearch {
+				what = "Mathlib search you made"
+			}
+			cards = append(cards, prover(fmt.Sprintf("%s:\n%s\nResult (%s):\n%s", what, clip(it.Text, 1500), it.Status, clip(it.Output, 1500))))
 		}
 	}
 	// Keep the newest turns that fit, starting with a user turn.

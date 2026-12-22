@@ -104,6 +104,7 @@ type REPL struct {
 	cfg     Config
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
+	out     *cappedReader
 	dec     *json.Decoder
 	stderr  *tailBuffer
 	exited  chan struct{}
@@ -152,11 +153,13 @@ func Start(ctx context.Context, cfg Config) (*REPL, error) {
 		return nil, fmt.Errorf("lean: start %s: %w", cfg.REPLBin, err)
 	}
 
+	out := &cappedReader{r: stdout}
 	r := &REPL{
 		cfg:     cfg,
 		cmd:     cmd,
 		stdin:   stdin,
-		dec:     json.NewDecoder(stdout),
+		out:     out,
+		dec:     json.NewDecoder(out),
 		stderr:  stderr,
 		exited:  make(chan struct{}),
 		started: time.Now(),
@@ -342,6 +345,7 @@ func (r *REPL) roundTrip(ctx context.Context, timeout time.Duration, req, out an
 	defer cancel()
 
 	var raw json.RawMessage
+	r.out.left = maxReply
 	done := make(chan error, 1)
 	go func() {
 		if _, err := r.stdin.Write(payload); err != nil {
@@ -374,6 +378,26 @@ func (r *REPL) roundTrip(ctx context.Context, timeout time.Duration, req, out an
 		return &ReplError{Msg: *perr.Message}
 	}
 	return json.Unmarshal(raw, out)
+}
+
+// maxReply bounds one reply of the REPL. Lean code decides how much it
+// prints, and the reply is held in the server's memory.
+const maxReply = 64 << 20
+
+// cappedReader fails once more than left bytes have been read; left is set
+// for each reply.
+type cappedReader struct {
+	r    io.Reader
+	left int
+}
+
+func (c *cappedReader) Read(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, fmt.Errorf("lean: reply longer than %d MB", maxReply>>20)
+	}
+	n, err := c.r.Read(p[:min(len(p), c.left)])
+	c.left -= n
+	return n, err
 }
 
 func (r *REPL) kill() {

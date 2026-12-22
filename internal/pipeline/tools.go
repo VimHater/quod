@@ -64,33 +64,15 @@ func (t *leanTools) Run(ctx context.Context, call llm.ToolCall) (string, bool) {
 	str := func(k string) string { s, _ := args[k].(string); return strings.TrimSpace(s) }
 	switch call.Function.Name {
 	case "search_lemmas":
-		q := str("query")
-		if q == "" || len(q) > 200 || strings.ContainsAny(q, "\n\r") {
-			return "error: query must be a non-empty single line (max 200 chars)", false
-		}
 		limit := 15
 		if f, ok := args["limit"].(float64); ok && f >= 1 {
 			limit = min(int(f), 40)
 		}
-		return t.query(ctx, fmt.Sprintf("#harness_search %s %d", leanString(q), limit)), false
+		return t.query(ctx, str("query"), func(q string) (string, error) { return SearchCommand(q, limit) }), false
 	case "check_name":
-		n := strings.TrimPrefix(str("name"), "@")
-		if !reConstName.MatchString(n) || len(n) > 200 {
-			return "error: give a single constant name such as Nat.pow_mod", false
-		}
-		return t.query(ctx, "#check @"+n), false
+		return t.query(ctx, str("name"), CheckNameCommand), false
 	case "find_lemma":
-		goal := str("goal")
-		if goal == "" || strings.ContainsAny(goal, "\n\r") || len(goal) > 1000 {
-			return "error: goal must be a single line of the form \"<binders> : <prop>\"", false
-		}
-		if !strings.Contains(goal, ":") {
-			goal = ": " + goal
-		}
-		if err := (lean.Statement{Name: "quod_goal", Signature: goal}).Validate(); err != nil {
-			return "error: " + err.Error(), false
-		}
-		return t.query(ctx, "example "+goal+" := by\n  exact?"), false
+		return t.query(ctx, str("goal"), FindLemmaCommand), false
 	case "check_proof":
 		body := str("tactics")
 		if body == "" {
@@ -130,8 +112,46 @@ func (t *leanTools) checkProof(ctx context.Context, body string) (string, bool) 
 	return fb, false
 }
 
-// query runs a read-only Lean command and formats its messages.
-func (t *leanTools) query(ctx context.Context, code string) string {
+// SearchCommand returns the Lean command listing up to limit theorems whose
+// name contains every fragment of q.
+func SearchCommand(q string, limit int) (string, error) {
+	if q == "" || len(q) > 200 || strings.ContainsAny(q, "\n\r") {
+		return "", errors.New("query must be a non-empty single line (max 200 chars)")
+	}
+	return fmt.Sprintf("#harness_search %s %d", leanString(q), limit), nil
+}
+
+// CheckNameCommand returns the Lean command showing the type of a constant.
+func CheckNameCommand(name string) (string, error) {
+	name = strings.TrimPrefix(name, "@")
+	if !reConstName.MatchString(name) || len(name) > 200 {
+		return "", errors.New("give a single constant name such as Nat.pow_mod")
+	}
+	return "#check @" + name, nil
+}
+
+// FindLemmaCommand returns Lean code searching the library for a term that
+// closes goal ("<binders> : <prop>").
+func FindLemmaCommand(goal string) (string, error) {
+	if goal == "" || strings.ContainsAny(goal, "\n\r") || len(goal) > 1000 {
+		return "", errors.New("goal must be a single line of the form \"<binders> : <prop>\"")
+	}
+	if !strings.Contains(goal, ":") {
+		goal = ": " + goal
+	}
+	if err := (lean.Statement{Name: "quod_goal", Signature: goal}).Validate(); err != nil {
+		return "", err
+	}
+	return "example " + goal + " := by\n  exact?", nil
+}
+
+// query runs the read-only Lean command made from arg and formats its
+// messages.
+func (t *leanTools) query(ctx context.Context, arg string, command func(string) (string, error)) string {
+	code, err := command(arg)
+	if err != nil {
+		return "error: " + err.Error()
+	}
 	res, err := t.j.p.check.Query(ctx, t.tgt.Base(), code, toolTimeout)
 	if errors.Is(err, lean.ErrTimeout) {
 		return "error: Lean timed out on this query (try something more specific)"
@@ -139,6 +159,11 @@ func (t *leanTools) query(ctx context.Context, code string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
+	return RenderQuery(res)
+}
+
+// RenderQuery formats the messages of a read-only command for a model.
+func RenderQuery(res *lean.Result) string {
 	var b strings.Builder
 	for _, m := range res.Messages {
 		if m.Severity == "warning" && strings.Contains(m.Data, "declaration uses") {

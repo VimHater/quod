@@ -83,8 +83,10 @@ func CheckForbiddenAllow(text string, allow ...string) error {
 			}
 			at += loc[3]
 		}
-		if m := reForbiddenHash.FindStringSubmatch(line); m != nil {
-			return &ForbiddenError{Token: "#" + m[1], Line: i + 1}
+		for _, m := range reForbiddenHash.FindAllString(line, -1) {
+			if !slices.Contains(allow, m) {
+				return &ForbiddenError{Token: m, Line: i + 1}
+			}
 		}
 	}
 	return nil

@@ -953,6 +953,7 @@ function showItem(it, images) {
   let v = chat.items.get(it.n);
   if (v) {
     if (v.it.text !== it.text && v.body) richText(v.body, it.text || "");
+    if (v.tool) renderTool(v.tool, it);
     v.it = it;
   } else {
     v = { it };
@@ -966,6 +967,10 @@ function showItem(it, images) {
       else follow(x);
     } else if (it.type === "user") {
       thread.append(el("section", { class: "exchange", "aria-label": "Your message" }, ...userMessage(it.text, images)));
+    } else if (it.type === "search" || it.type === "lean") {
+      v.tool = el("details", { class: "chat-tool" });
+      renderTool(v.tool, it);
+      thread.append(el("section", { class: "exchange", "aria-label": it.type === "lean" ? "Lean code run by the assistant" : "Mathlib search by the assistant" }, v.tool));
     } else if (it.type === "note") {
       thread.append(el("section", { class: "exchange" }, el("p", { class: "chat-note" }, it.text)));
     } else {
@@ -979,11 +984,25 @@ function showItem(it, images) {
   keepBottom(wasNear || (!!images && it.type === "user"));
 }
 
+// renderTool shows a Mathlib search or Lean code the assistant ran. "Lean
+// accepts" is said of the code only: what it states may not be the claim.
+function renderTool(box, it) {
+  const lean = it.type === "lean", running = it.status === "running";
+  const noProof = /^No errors, but/.test(it.output || "");
+  const outcome = running ? "running…" : !lean ? "" : it.status !== "ok" ? "errors" : noProof ? "incomplete (sorry)" : "no errors";
+  box.replaceChildren(
+    el("summary", {}, el("span", {}, lean ? "Ran Lean code" : "Searched Mathlib: "), lean ? "" : el("code", {}, it.text),
+      outcome && el("span", { class: "outcome " + (running || noProof ? "" : it.status === "ok" ? "ok" : "bad") }, " · " + outcome)),
+    lean ? el("pre", { class: "code" }, it.text) : "",
+    it.output ? el("pre", { class: "output" }, it.output) : "");
+}
+
 // renderThinking shows "Thinking…" at the end while the model has neither
 // begun to write nor a job running.
 function renderThinking() {
   const last = [...chat.items.values()].pop();
-  const waiting = chat.busy && (!last || last.it.type === "user" || (last.it.type === "job" && last.x.finished));
+  const waiting = chat.busy && (!last || last.it.type === "user" || (last.it.type === "job" && last.x.finished)
+    || (last.tool && last.it.status !== "running"));
   if (waiting) thread.append(chat.thinking); else chat.thinking.remove();
 }
 

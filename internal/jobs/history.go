@@ -170,6 +170,11 @@ func (h *History) load(id string) (*Job, error) {
 		j.chatRev = max(j.chatRev, it.Rev)
 	}
 	if rec.ChatBusy {
+		for i := range j.chat {
+			if j.chat[i].Status == "running" {
+				j.chat[i].Status, j.chat[i].Output = "error", "stopped"
+			}
+		}
 		j.addItemLocked(ChatItem{Type: ItemNote, Text: "The server restarted before the answer was finished."})
 	}
 	if !j.state.Terminal() { // saved when it started; the server stopped before it finished

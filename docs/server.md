@@ -184,12 +184,22 @@ Pick the server with `-s URL` before the command (for example
   that first job: the same id and owner, stored and deleted with it; jobs
   started from it carry its id as `parent`, count against the usual limits,
   and are not in `GET /v1/jobs`. The job's view has the `chat` (items `user`,
-  `assistant`, `job`, `note`) and `chat_busy`; `GET
+  `assistant`, `job`, `note`, `search`, `lean`) and `chat_busy`; `GET
   /v1/jobs/{id}/chat/events` streams the items as SSE, each again as a whole
   when it changes, until the answer is finished; `POST
   /v1/jobs/{id}/chat/stop` stops it. What the assistant writes is not checked
   by Lean; only jobs are. There is no limit on messages yet, beyond the daily
   LLM budgets.
+- **Lean for the assistant:** it can also search Mathlib (`search_mathlib`)
+  and run short Lean code (`run_lean`: computing, testing small cases,
+  checking pasted code), at most 8 times per answer and 30 s each. This uses
+  separate workers (`-chat-workers`, default 1, about 0.5 GB of RAM of its own
+  each; 0 turns it off; `-chat-sandbox-mem`, default 4G), so it never holds up
+  jobs; when all are busy for 20 s the assistant is told so. The code runs in
+  the same sandbox as jobs (no network, read-only files, memory limit). IO,
+  metaprogramming and axioms are refused, and the worker is thrown away after
+  each run. The code and Lean's answer appear in the chat. Code without errors
+  is not a proof on record: only jobs are re-checked and count as proved.
 - **Deleting:** `DELETE /v1/jobs/{id}` deletes one finished job of the
   caller, `DELETE /v1/jobs` all of them; an active job gives `409
   job_active` (cancel it first).

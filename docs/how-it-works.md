@@ -254,7 +254,8 @@ The first message of a chat goes straight to the pipeline. Each later one is
 answered by the prover model at `low` effort, in a loop: the model either
 answers, or calls `prove` (starts a normal job and waits for its result;
 several calls in one reply run side by side) or `read_job`, and then sees the
-results. After 8 model calls it has to answer without tools. It sees the
+results. It can also search Mathlib and run Lean code on a worker of its own
+(`lean.Scratch`, `jobs/chatlean.go`). After 12 model calls it has to answer without tools. It sees the
 newest messages that fit in about 60 kB and a short card per job (status,
 Lean statement, proof, explanation, last error), not the event logs. Job
 results reach it marked as coming from the server, and it is told to call

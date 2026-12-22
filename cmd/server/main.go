@@ -50,6 +50,8 @@ func main() {
 		maxStreams  = flag.Int("max-streams-per-key", 8, "open event streams per access key")
 		workers     = flag.Int("workers", 2, "warm Lean REPL workers; each job leases one and it is discarded afterwards (~0.5-1GB private RAM each + ~5GB shared)")
 		sandboxKind = flag.String("sandbox", "bwrap", "Lean process isolation: bwrap | none (none only for trusted input)")
+		chatWorkers = flag.Int("chat-workers", 1, "extra Lean workers for the chat assistant (Mathlib search, running snippets); 0 = the assistant has no Lean")
+		chatMem     = flag.String("chat-sandbox-mem", "4G", "memory limit per chat worker; empty = none")
 		sandboxMem  = flag.String("sandbox-mem", "10G", "memory limit per Lean worker (systemd scope); empty = none")
 		sandboxPids = flag.Int("sandbox-tasks", 256, "process/thread limit per Lean worker; 0 = none")
 		maxRunning  = flag.Int("max-running", 2, "jobs running at once")
@@ -245,6 +247,20 @@ func main() {
 	if err != nil {
 		fatal(log, "lean pool", err)
 	}
+	var chatLean jobs.ChatLean
+	if *chatWorkers > 0 {
+		csb := sb
+		if sb.Kind != lean.SandboxNone {
+			csb.MemoryMax = *chatMem
+		}
+		cp, err := lean.NewPool(sigCtx, lean.PoolConfig{
+			Config: lean.Config{ProjectDir: *leanDir, Sandbox: csb}, Size: *chatWorkers, MaxCommands: 500, Logger: log.With("pool", "chat")})
+		if err != nil {
+			fatal(log, "lean chat pool", err)
+		}
+		defer cp.Close()
+		chatLean = lean.Scratch{Pool: cp}
+	}
 	log.Info("Lean ready", "startup", time.Since(t0).Round(100*time.Millisecond))
 
 	var verifier pipeline.Verifier
@@ -288,6 +304,7 @@ func main() {
 	mgr := jobs.NewManager(jobs.Deps{
 		Chatter:     router,
 		Checkers:    pipeline.PoolSource{Pool: pool},
+		ChatLean:    chatLean,
 		Verifier:    verifier,
 		Suggester:   suggester,
 		Models:      models,

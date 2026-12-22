@@ -34,6 +34,7 @@ var (
 type Deps struct {
 	Chatter     llm.Chatter            // one HTTP client shared by all jobs
 	Checkers    pipeline.CheckerSource // per-job Lean access; PoolSource isolates jobs
+	ChatLean    ChatLean               // Lean for the chat assistant; nil = it has none
 	Verifier    pipeline.Verifier      // independent final check; nil disables it
 	Suggester   pipeline.Suggester     // name hints for unknown identifiers; nil disables them
 	Models      llm.Models

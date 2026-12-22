@@ -1,6 +1,9 @@
 package llm
 
-import "context"
+import (
+	"context"
+	"slices"
+)
 
 const chatSystem = `You are the assistant of a theorem prover. The user states mathematics in plain language; the prover turns it into Lean 4 and searches for a proof that Lean checks. You talk with the user about their problem and its results, and you can start new proof jobs.
 
@@ -20,13 +23,25 @@ Rules:
 
 Style: be brief. Write in the language of the user's latest message, as Markdown without headings. Write mathematics in LaTeX, inline as \( ... \) and displayed as \[ ... \], never with $. Use only LaTeX that KaTeX renders. Mention Lean details only when asked.`
 
+const chatLeanAddendum = `
+
+You can also use Lean directly:
+- search_mathlib: find real Mathlib lemmas and their exact statements. Look a lemma up before you name it, unless it appears in a job result.
+- run_lean: run a short piece of Lean code and read its output. Use it to compute, to test small cases before claiming or proving something general, to check Lean code the user pasted, and to find out why code fails. Put the whole code in each call: nothing is kept between calls. When the user wants their code fixed, run your corrected version before you show it.
+Code that Lean accepts here is not a proof on record: say "Lean accepts this code", not that the user's claim is proved, and check that the code states what the user means. Code with sorry proves nothing. When the user wants a statement settled, call prove; it also takes a single Lean theorem as the statement.
+These calls are limited per answer, so make each one count. If Lean is busy or a call fails, say what you could not check.`
+
 // Chat runs one model call of a conversation about proof jobs. msgs is the
 // conversation without the system prompt; onText receives the reply so far
 // as it is written (from the HTTP goroutine; keep it fast).
 func (a *Agent) Chat(ctx context.Context, spec ModelSpec, tools []Tool, onText func(string), msgs ...Message) (*Response, error) {
+	system := chatSystem
+	if slices.ContainsFunc(tools, func(t Tool) bool { return t.Function.Name == "run_lean" }) {
+		system += chatLeanAddendum
+	}
 	return a.callTools(ctx, spec, false, tools, func(p Progress) {
 		if p.Text != "" {
 			onText(p.Text)
 		}
-	}, append([]Message{a.system(chatSystem)}, msgs...)...)
+	}, append([]Message{a.system(system)}, msgs...)...)
 }
