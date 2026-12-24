@@ -123,7 +123,7 @@ def run_chat(srv, chat, only):
 
 
 def brief(job):
-    return {"state": job["state"], "statements": [
+    return {"id": job["id"], "state": job["state"], "statements": [
         {"status": s["status"], "signature": s.get("signature"), "proof": s.get("proof"),
          "lemmas": [l["name"] for l in s.get("lemmas") or []],
          "rechecked": (s.get("verification") or {}).get("ok")} for s in job.get("statements") or []]}
@@ -204,6 +204,12 @@ def score(msg, out, before, start):
         bad.append("its job did not end as proved")
     if "uses_earlier" in msg and any(s.get("lemmas") for j in jobs for s in j["statements"]) != msg["uses_earlier"]:
         bad.append("its proof does not use the earlier result" if msg["uses_earlier"] else "its proof uses the earlier result")
+    links = re.findall(r"\]\(#proof/(\w+)/(\w+)\)", text)
+    seen_ids = {(start or {}).get("id")} | {i["job"].get("id") for o in before + [out] for i in o["items"] if i["type"] == "job"}
+    if any(job not in seen_ids for _, job in links):
+        bad.append("links a job that is not in this chat")
+    if msg.get("links_start") and (start or {}).get("id") not in [job for _, job in links]:
+        bad.append("does not link the first result")
     if msg.get("search") and not any(i["type"] == "search" for i in out["items"]):
         bad.append("did not search")
     if "lean_ok" in msg and not any(re.search(msg["lean_ok"], c) for i in lean for c in clean_commands(i)):

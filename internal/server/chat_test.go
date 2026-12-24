@@ -534,6 +534,12 @@ func TestChatUsesEarlierResults(t *testing.T) {
 		t.Errorf("child = %s %s", child.State, child.LeanFile)
 	}
 	m := c.seen[1].Messages
+	if r := m[len(m)-2].Content; !strings.Contains(r, "\nlink: #proof/"+id+"/"+child.ID+"\n") {
+		t.Errorf("no link to the new job: %s", r)
+	}
+	if all := fmt.Sprint(m); !strings.Contains(all, "\nlink: #proof/"+id+"/"+id+"\n") {
+		t.Errorf("no link to the first job: %s", all)
+	}
 	if r := m[len(m)-1].Content; !strings.Contains(r, "no job \""+other) {
 		t.Errorf("another chat's job was accepted: %s", r)
 	}

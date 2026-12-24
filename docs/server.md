@@ -194,8 +194,12 @@ Pick the server with `-s URL` before the command (for example
   of finished jobs of the same chat (`uses` of its `prove` tool, at most 5).
   Their proved and disproved statements that passed the re-check become
   lemmas for the prover. A statement's `lemmas` lists those its proof
-  names. Jobs of other chats cannot be used. See
-  [how it works](how-it-works.md#pipeline).
+  names, with the `chat` and `job` that proved them. Jobs of other chats
+  cannot be named in `uses`. See [how it works](how-it-works.md#pipeline).
+- **Links to earlier proofs:** every job result the assistant reads has a link
+  `#proof/CHAT/JOB`, also for lemmas from memory, and the assistant is told to
+  copy it when it mentions that result. The page opens the chat at that job.
+  Only the owner of a chat can open it.
 - **Lemma memory** (signed-in users): statements a job settles are stored
   with their Lean code, and related ones are offered as lemmas to the proofs
   of the user's later jobs. No model decides which: see

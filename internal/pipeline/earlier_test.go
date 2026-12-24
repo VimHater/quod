@@ -64,8 +64,9 @@ func TestEarlierResults(t *testing.T) {
 	}
 
 	// which earlier results a proof names
+	e.From("chat1", "abc")
 	j := &job{earlier: e.Lemmas}
-	if u := j.usedLemmas(&StatementResult{Proof: "exact job_abc.stmt_1.trans foo"}); len(u) != 1 || u[0].Text != "one is one" {
+	if u := j.usedLemmas(&StatementResult{Proof: "exact job_abc.stmt_1.trans foo"}); len(u) != 1 || u[0].Chat != "chat1" || u[0].Job != "abc" || u[0].Text != "one is one" {
 		t.Errorf("used = %+v", u)
 	}
 	if u := j.usedLemmas(&StatementResult{Proof: "exact job_abc.stmt_10"}); len(u) != 0 {

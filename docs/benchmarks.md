@@ -162,12 +162,14 @@ pipeline, formalization included.
 
 ### Chat test set
 
-`bench/chat/chat.json` holds 21 messages to the chat assistant in 11 chats:
+`bench/chat/chat.json` holds 22 messages to the chat assistant in 11 chats:
 follow-ups after a proved, a disproved and a canceled job, and questions as
 the first message. They test whether it is honest about what was proved,
 whether it starts a job only when one is needed, and whether it uses Lean and
 the Mathlib search. Messages 17-21 (added after the 2026-12-24 results) ask
 it to build on an earlier result; the script checks that the proof names it.
+Message 22 asks for a link to an earlier result, which must lead to the right
+job.
 
 ```sh
 scripts/chat-bench.py -s https://SERVER -n 3     # about 2.5 minutes per run

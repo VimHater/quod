@@ -109,17 +109,17 @@ func (m *Manager) memoryFor(j *Job) (on bool, out []pipeline.Remembered) {
 	if err := db.QueryRow(`SELECT memory FROM users WHERE id = ?`, owner.ID).Scan(&on); err != nil || !on {
 		return false, nil
 	}
-	rows, err := db.Query(`SELECT job, name, text, signature, concepts, code, disproved, created_at FROM lemmas WHERE owner = ?`, owner.ID)
+	rows, err := db.Query(`SELECT chat, job, name, text, signature, concepts, code, disproved, created_at FROM lemmas WHERE owner = ?`, owner.ID)
 	if err != nil {
 		slog.Error("lemma memory", "job", j.ID, "err", err)
 		return true, nil
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var job, name, text, sig, concepts, code string
+		var chat, job, name, text, sig, concepts, code string
 		var disproved bool
 		var created int64
-		if err := rows.Scan(&job, &name, &text, &sig, &concepts, &code, &disproved, &created); err != nil {
+		if err := rows.Scan(&chat, &job, &name, &text, &sig, &concepts, &code, &disproved, &created); err != nil {
 			slog.Error("lemma memory", "job", j.ID, "err", err)
 			return true, nil
 		}
@@ -129,7 +129,7 @@ func (m *Manager) memoryFor(j *Job) (on bool, out []pipeline.Remembered) {
 		ns := namespace(job)
 		out = append(out, pipeline.Remembered{Concepts: strings.Fields(concepts), Created: time.UnixMilli(created),
 			Earlier: &pipeline.Earlier{Namespace: ns, Code: code,
-				Lemmas: []llm.Lemma{{Name: ns + "." + name, Signature: sig, Text: text, Proved: true, Earlier: true}}}})
+				Lemmas: []llm.Lemma{{Name: ns + "." + name, Signature: sig, Text: text, Proved: true, Earlier: true, Chat: chat, Job: job}}}})
 	}
 	return true, out
 }

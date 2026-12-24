@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -434,6 +435,7 @@ func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, 
 		if e == nil {
 			return nil, fmt.Errorf("uses: job %s settled nothing that could be used", id)
 		}
+		e.From(root.ID, j.ID)
 		out, size = append(out, e), size+len(e.Code)
 	}
 	if len(out) > maxEarlier || size > maxEarlierCode {
@@ -557,6 +559,10 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 
 func prover(card string) string { return "[prover] " + card }
 
+// proofLink is a link to a job's result on the page, which the assistant
+// copies into its answers. See openProof in frontend/prover/app.js.
+func proofLink(chat, job string) string { return "#proof/" + chat + "/" + job }
+
 // jobCard describes a job's result, or its progress, to the model.
 func jobCard(j *Job) string {
 	v := j.View(true)
@@ -568,6 +574,7 @@ func jobCard(j *Job) string {
 	if !v.State.Terminal() {
 		b.WriteString("; it is still running, so nothing is settled yet")
 	}
+	b.WriteString("\nlink: " + proofLink(cmp.Or(j.Parent, j.ID), j.ID))
 	per := maxCard / max(len(v.Statements), 1)
 	for _, s := range v.Statements {
 		b.WriteString("\n\n" + clip(statementCard(s, v.State == StateDone, per/3), per))
@@ -599,6 +606,9 @@ func statementCard(s *pipeline.StatementResult, jobDone bool, part int) string {
 	line("Lean proof", clip(s.Proof, part))
 	for _, l := range s.Lemmas {
 		line("uses the earlier result "+l.Name, clip(l.Text, part/2))
+		if l.Job != "" {
+			line("link to "+l.Name, proofLink(l.Chat, l.Job))
+		}
 	}
 	line("explanation", clip(s.Explanation, part))
 	line("error", clip(s.Error, part/2))

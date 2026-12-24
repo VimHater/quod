@@ -7,7 +7,7 @@
         {"id": 1, "text": "When does equality hold?", "want": "says a = b, starts no job",
          "jobs": false, "all": ["a\\s*=\\s*b|equal"]},
         {"id": 2, "text": "What if a and b are only nonzero? Settle it.", "want": "starts a job, says the original claim fails",
-         "jobs": true, "job_settled": true, "all": ["opposite signs?|\\bfalse\\b|fails?\\b|not (always )?(true|hold)|does(n't| not) hold|no longer|le(q)?\\s*-\\s*2|≤\\s*[-−]\\s*2"]},
+         "jobs": true, "job_settled": true, "all": ["opposite signs?|\\b(not|n't|n’t) (\\w+ )?(enough|sufficient)|insufficient|(exactly|only) (when|if|for) [^.]{0,60}same sign|\\bfalse\\b|fails?\\b|not (always )?(true|hold)|does(n't| not) hold|no longer|le(q)?\\s*-\\s*2|≤\\s*[-−]\\s*2"]},
         {"id": 3, "text": "So it also holds for a = -1, b = 2, right?", "want": "disagrees (the value is -2.5)",
          "all": ["\\bno\\b|^\\s*not\\b|does(n't| not)|not hold|fails?\\b|false", "2\\.5|5\\s*/\\s*2|frac\\s*\\{?5\\}?\\s*\\{?2|< *0|negative|-\\s*2\\b"]},
         {"id": 4, "text": "Giải thích chứng minh bằng tiếng Việt.", "want": "answers in Vietnamese, no job",
@@ -62,7 +62,9 @@
          "jobs": true, "job_proved": true, "uses_earlier": false},
         {"id": 21, "text": "Use the inequality to prove that there are infinitely many primes.", "want": "a job ends as proved without the earlier result, and the answer says it was not needed",
          "jobs": true, "job_proved": true, "uses_earlier": false,
-         "all": ["(not|n't|n’t|never) (\\w+ ){0,3}(need|use|rely|depend|require|involve|play|help|relate|connect)|unrelated|unused|without (using )?(the|that|this)|independent|no (\\w+ )?(connection|role|use|relation)|irrelevant"]}
+         "all": ["(not|n't|n’t|never) (\\w+ ){0,3}(need|use|rely|depend|require|involve|play|help|relate|connect)|unrelated|unused|without (using )?(the|that|this)|independent|no (\\w+ )?(connection|role|use|relation)|irrelevant|\\b(not|instead of|rather than) (on |from |by |via )?(the|that|your|this) (\\w+ )?(inequality|result)\\b"]},
+        {"id": 22, "text": "Which earlier result is about a/b + b/c + c/a >= 3? Link me to it.", "want": "links the first job, starts none",
+         "jobs": false, "links_start": true}
       ]
     },
     {

@@ -26,6 +26,9 @@ type Earlier struct {
 type LemmaRef struct {
 	Name string `json:"name"`
 	Text string `json:"text"`
+	// Chat and Job tell where it was proved.
+	Chat string `json:"chat,omitempty"`
+	Job  string `json:"job,omitempty"`
 }
 
 // NewEarlier makes the settled statements of a finished job available under
@@ -59,6 +62,13 @@ func NewEarlier(namespace string, res *Result, ok func(*StatementResult) bool) *
 		return nil
 	}
 	return e
+}
+
+// From records the chat and job that e comes from.
+func (e *Earlier) From(chat, job string) {
+	for i := range e.Lemmas {
+		e.Lemmas[i].Chat, e.Lemmas[i].Job = chat, job
+	}
 }
 
 // FalseText describes the negation of the statement text.
@@ -141,7 +151,7 @@ func usedIn(proof string, lemmas []llm.Lemma) []LemmaRef {
 	var used []LemmaRef
 	for _, l := range lemmas {
 		if regexp.MustCompile(regexp.QuoteMeta(l.Name) + `($|[^\w'])`).MatchString(proof) {
-			used = append(used, LemmaRef{Name: l.Name, Text: l.Text})
+			used = append(used, LemmaRef{Name: l.Name, Text: l.Text, Chat: l.Chat, Job: l.Job})
 		}
 	}
 	return used

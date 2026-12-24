@@ -144,6 +144,7 @@ func (a *Agent) system(tmpl string) Message {
 // Lemma is a previously formalized (and possibly proved) statement that
 // later statements may reference.
 type Lemma struct {
+	Chat, Job string // where an earlier result was proved; not shown to the model
 	Name      string
 	Signature string
 	Text      string // original natural-language statement

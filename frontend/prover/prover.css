@@ -308,5 +308,7 @@ fieldset input[type="number"], fieldset select {
 .lemmas { margin-top: 8px; font-size: 13px; }
 .lemmas p, .lemmas ul { margin: 0; }
 .lemmas ul { padding-left: 20px; }
+.exchange.linked { animation: linked 2s ease-out; border-radius: 8px; }
+@keyframes linked { from { background: var(--code-bg); } }
 .walkthrough { margin-top: 6px; color: var(--fg-2); }
 .small-note { font-size: 12px; }

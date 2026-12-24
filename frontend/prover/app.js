@@ -97,6 +97,7 @@ function compactJob(job, splitText) {
 }
 
 let settings = loadSettings();
+const PROOF_LINK = /^#proof\/([a-z0-9]+)\/([a-z0-9]+)$/;
 let memory = { on: false, lemmas: [] }; // GET /v1/memory
 let models = null; // GET /v1/models, or null if unavailable
 
@@ -161,7 +162,12 @@ function richText(node, text) {
     FORBID_TAGS: ["img", "picture", "video", "audio", "source", "iframe", "style", "form", "input", "button", "textarea", "select"] });
   const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   node.innerHTML = html.replace(/@@MATH(\d+)@@/g, (_, i) => esc(katexFriendly(math[Number(i)] ?? "")));
-  for (const a of node.querySelectorAll("a")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  for (const a of node.querySelectorAll("a")) {
+    const href = a.getAttribute("href") || "";
+    if (PROOF_LINK.test(href)) { a.className = "proof-link"; continue; } // opens here, see openProof
+    if (href.startsWith("#")) { a.replaceWith(...a.childNodes); continue; } // nothing it could lead to
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+  }
   renderMath(node);
   return node;
 }
@@ -885,7 +891,11 @@ function renderFinal(x, job) {
     }
     if (s.lemmas?.length) {
       c.extra.append(el("div", { class: "lemmas" }, el("p", { class: "muted small-note" }, "Uses what you proved earlier:"),
-        el("ul", {}, ...s.lemmas.map((l) => richText(el("li", {}), l.text)))));
+        el("ul", {}, ...s.lemmas.map((l) => {
+          const li = el("li", {}, richText(el("div", {}), l.text));
+          if (l.job) li.append(el("a", { class: "proof-link", href: `#proof/${l.chat}/${l.job}` }, "Open that proof"));
+          return li;
+        }))));
     }
     if (s.explanation) showExplanation(c, s.explanation);
     if (s.walkthrough) {
@@ -1190,6 +1200,7 @@ async function openJob(id) {
     follow(x);
     showChat(job);
   } catch (e) {
+    if (e.status === 404 && !saved) { alertInThread("", "This chat was deleted, or it belongs to another account."); return; }
     if (e.status === 404) {
       remember(id, { state: saved?.state === "unknown" ? "expired" : saved?.state || "expired" });
       if (saved?.account) { refreshJobs(); alertInThread(saved.input || "", "This chat was deleted."); return; }
@@ -1198,6 +1209,23 @@ async function openJob(id) {
     }
     alertInThread(saved?.input || "", e.message);
   }
+}
+
+// Links to an earlier proof, written by the assistant or shown on a card:
+// #proof/<chat>/<job>. Following one opens the chat at that job.
+async function openProof() {
+  const m = PROOF_LINK.exec(location.hash);
+  if (!m) return;
+  window.history.replaceState(null, "", location.pathname + location.search); // so the same link works again
+  const [, chatId, jobId] = m;
+  const find = () => exchanges.find((x) => x.id === jobId);
+  if (!find()) await openJob(chatId);
+  const x = find();
+  if (!x) return;
+  x.root.scrollIntoView({ block: "start" });
+  x.root.classList.remove("linked");
+  void x.root.offsetWidth; // restart the animation
+  x.root.classList.add("linked");
 }
 
 // showSaved renders a finished job from this browser's history.
@@ -1759,11 +1787,11 @@ async function searchMathlib(e) {
 
 $("#mathlib-form").addEventListener("submit", searchMathlib);
 $("#mathlib-form").addEventListener("change", renderMathlibHint);
-window.addEventListener("hashchange", showTab);
+window.addEventListener("hashchange", () => { showTab(); openProof(); });
 renderMathlibHint();
 showTab();
 
 fillModelSelects();
 renderAccount();
 loadProviders();
-finishSignIn().finally(() => { refreshStatus(); refreshJobs(); refreshModels(); });
+finishSignIn().finally(() => { refreshStatus(); refreshJobs(); refreshModels(); openProof(); });
