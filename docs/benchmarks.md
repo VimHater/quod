@@ -188,6 +188,23 @@ results below.
 
 ## Results
 
+### Chat test set after the instruction change (2026-12-24)
+
+Same model and server, at 85c4e3c, three runs: **48/48**
+([answers and scores](benchmarks/2026-12-24-chat-prompt/README.md)), up from
+40/48. The assistant now starts a proof job only when asked to prove or
+settle something, and says that Lean accepts code only about code it ran.
+
+| # | Before | After |
+|---|---|---|
+| 1 "When does equality hold?" | proof job, 29 s | direct answer, 2 s |
+| 8 "Is it true below 9? Just check." | proof job, 27 s | Lean check, 6 s |
+| 9 "Fix the statement so it is true, and prove it." | 4 s, reused the proof from #8 | own proof job, 27 s |
+| 14 "Does this prove it?" (code with `sorry`) | 6 s | runs the code first, 21 s |
+
+The instructions were written after reading the baseline's failures, so this
+shows that those are fixed, not how the assistant does on new questions.
+
 ### Chat test set baseline (2026-12-24)
 
 GPT-6.2-sol, server at b465af1, three runs: **40/48**
