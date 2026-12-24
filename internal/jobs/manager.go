@@ -37,6 +37,7 @@ type Deps struct {
 	ChatLean    ChatLean               // Lean for the chat assistant; nil = it has none
 	Verifier    pipeline.Verifier      // independent final check; nil disables it
 	Suggester   pipeline.Suggester     // name hints for unknown identifiers; nil disables them
+	Library     *pipeline.Library      // theorem index for research; nil = none
 	Models      llm.Models
 	LeanVersion string
 	History     *History // stores signed-in users' jobs; nil disables it
@@ -64,6 +65,7 @@ type Config struct {
 	MaxPlanAttempts       int              // outlines per statement a job may ask for; default 5
 	Stages                []pipeline.Stage // proof-search ladder; nil = pipeline.DefaultStages
 	NoAutomation          bool             // skip automation tactics before the LLM
+	Research              bool             // look for library lemmas alongside proof searches, unless a job says otherwise
 	ConfirmTimeout        time.Duration    // default 30m
 	Retention             time.Duration    // finished jobs kept; default 24h
 	MaxJobs               int              // finished jobs kept; default 1000
@@ -455,6 +457,10 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	agent := llm.NewAgent(m.deps.Chatter, llm.Options{
 		Models: models, LeanVersion: m.deps.LeanVersion, BudgetUSD: j.BudgetUSD,
 	})
+	research := m.cfg.Research
+	if j.Options.Research != nil {
+		research = *j.Options.Research
+	}
 	p := pipeline.New(agent, checker, pipeline.Options{
 		Stages:               stages,
 		NoAutomation:         m.cfg.NoAutomation,
@@ -478,6 +484,8 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		Earlier:              j.earlier,
 		Remember:             remember,
 		Memory:               memory,
+		Research:             research,
+		Library:              m.deps.Library,
 	})
 	hooks := pipeline.Hooks{OnEvent: j.onPipelineEvent}
 	if j.Options.Confirm {

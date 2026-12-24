@@ -78,6 +78,19 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   those go into the Lean file. After a Mathlib upgrade, regenerate
   `concepts.txt`; stored lemmas that no longer load are skipped.
 
+- **Research** (`Options.Research`, `pipeline/research.go`; off by default,
+  `-research` or job option `research`). When a proof search has run for 20 s,
+  one more model call looks for Mathlib lemmas the proof could use: by the
+  constants in their statements, by name, or with `exact?`. The search by
+  constants uses an index of all theorems that Lean writes once
+  (`#harness_dump_theorems`, cached in `~/.quod/names`); it runs on this
+  server and is ranked without a model. After at most 14 lookups or 100 s the
+  model names up to 8 lemmas and a proof idea. Lemmas that do not exist are
+  dropped and the others are shown with Lean's own statement. Every attempt
+  and outline that starts later gets these notes; no attempt waits for them.
+  A statement's `research` holds what was found and which lemmas the final
+  proof names; an attempt's `informed` says whether it had the notes. No web
+  search yet.
 - **Statements given in Lean.** If the input is exactly one Lean
   declaration (`theorem`/`lemma`/`example`, binders, `: <prop>`, optionally
   `:= <proof>`, possibly in a lean code fence), it is not split or

@@ -83,6 +83,11 @@ type Options struct {
 	// the statements' Concepts so that they can be remembered themselves.
 	Remember bool
 	Memory   []Remembered
+	// Research looks for library lemmas alongside the proof search and
+	// passes them to later attempts (see research.go). Library is its index
+	// of the library's theorems; without one it searches by name only.
+	Research bool
+	Library  *Library
 }
 
 func (o Options) withDefaults() Options {
@@ -583,6 +588,7 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	j.mu.Lock()
 	sr.Status = StatusProved
 	sr.Proof = o.Attempt.FullBody()
+	sr.Research.noteUsed(sr.Proof)
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
 	sr.Lemmas = j.usedLemmas(sr)
@@ -919,6 +925,11 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statementTarget, lemmas []llm.Lemma) (*lean.Outcome, error) {
 	stmt := tgt.stmt
 	in := llm.ProveInput{Name: stmt.Name, Signature: stmt.Signature, Text: sr.Text, Context: lemmas}
+	if j.p.opts.Research {
+		r := j.startResearch(ctx, sr, tgt, in)
+		defer r.stop()
+		in.Notes = r.notes
+	}
 	failed := &failedSet{m: map[string]string{}}
 	sessionNo := 0
 	if j.p.opts.PlanFirst && !j.p.opts.NoPlan {
@@ -1184,13 +1195,15 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 	// A model list rotates across sessions; each session keeps one model.
 	st.Spec.Model = llm.PickModel(st.Spec.Model, sn-1)
 	sess := j.p.agent.NewProofSessionWith(in, st.Spec)
-	n := 0 // attempt records so far
+	n := 0            // attempt records so far
+	informed := false // knows what research found
 	// acc collects LLM usage until the next record.
 	var acc AttemptRecord
 	newRec := func(body string) AttemptRecord {
 		n++
 		r := acc
 		acc = AttemptRecord{}
+		r.Informed = informed
 		r.Stage, r.Session, r.N, r.Model, r.Effort, r.Body = st.Name, sn, n, st.Spec.Model, effortName(st.Spec.Effort), body
 		return r
 	}
@@ -1240,6 +1253,12 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		}
 		if round > 1 && firstFailed != nil {
 			firstFailed()
+		}
+		if !informed && in.Notes != nil {
+			if notes := in.Notes(); notes != "" {
+				sess.AddNotes(notes)
+				informed = true
+			}
 		}
 		t0 := time.Now()
 		lastEmit := t0

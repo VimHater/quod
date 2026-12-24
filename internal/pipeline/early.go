@@ -73,6 +73,7 @@ func (e *earlySearch) keep(ctx context.Context, stmt lean.Statement) (o *lean.Ou
 	e.j.mu.Lock()
 	e.sr.Attempts, e.sr.Restarts, e.sr.GaveUp = r.sr.Attempts, r.sr.Restarts, r.sr.GaveUp
 	e.sr.Concepts, e.sr.recalled = r.sr.Concepts, r.sr.recalled
+	e.sr.Research = r.sr.Research
 	e.j.mu.Unlock()
 	return r.o, r.disproved, r.err
 }

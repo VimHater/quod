@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ModelSpec selects a model and its settings for one kind of task.
@@ -443,6 +444,9 @@ type ProveInput struct {
 	// Extra is more context placed before the request (e.g. the outline a
 	// step comes from, or what direct attempts already tried).
 	Extra string
+	// Notes, if set, returns what research has found for this theorem so
+	// far, "" while there is nothing. Asked before every attempt.
+	Notes func() string
 }
 
 // ProofSession is a multi-turn conversation: propose a proof, receive
@@ -506,6 +510,12 @@ func (a *Agent) NewPlanSession(in ProveInput, spec ModelSpec) *ProofSession {
 	return &ProofSession{a: a, spec: spec, system: outlineSystem, intro: User(b.String())}
 }
 
+// AddNotes puts text (what research found) after the task, for this and all
+// later replies; it survives Restart.
+func (s *ProofSession) AddNotes(text string) {
+	s.intro.Content += "\n\n" + text
+}
+
 // Next asks for a proof (the first one, or a fix after Feedback).
 func (s *ProofSession) Next(ctx context.Context) (body string, resp *Response, err error) {
 	return s.NextProgress(ctx, nil)
@@ -563,25 +573,39 @@ var ErrNoAnswer = errors.New("llm: no final answer within the tool-call budget")
 // stopped=true. Otherwise body is the model's final proof.
 func (s *ProofSession) NextTools(ctx context.Context, runner ToolRunner, maxCalls int,
 	onProgress func(Progress), onTurn func(*Response)) (body string, stopped bool, err error) {
-	msgs := s.history(proveSystem+proveToolsAddendum, true)
+	resp, stopped, err := s.a.toolLoop(ctx, s.spec, runner, maxCalls, 0,
+		"Tool budget used up. Reply now with your final tactic proof in one lean code block, without calling tools.",
+		onProgress, onTurn, s.history(proveSystem+proveToolsAddendum, true))
+	if err != nil || stopped {
+		return "", stopped, err
+	}
+	body = ExtractProofBody(resp.Content)
+	s.pending = "```lean\n" + body + "\n```"
+	s.pendingReasoning = resp.Reasoning
+	return body, false, nil
+}
+
+// toolLoop calls the model and runs the tools it asks for until it replies
+// without tools (that reply is returned) or a tool ends the loop. After
+// maxCalls calls, or once it has worked for softLimit (0 = no limit), it is
+// told lastCall and must answer.
+func (a *Agent) toolLoop(ctx context.Context, spec ModelSpec, runner ToolRunner, maxCalls int, softLimit time.Duration, lastCall string,
+	onProgress func(Progress), onTurn func(*Response), msgs []Message) (reply *Response, stopped bool, err error) {
 	tools := runner.Tools()
-	calls, warned := 0, false
+	calls, warned, t0 := 0, false, time.Now()
 	for {
-		resp, err := s.a.callTools(ctx, s.spec, false, tools, onProgress, msgs...)
+		resp, err := a.callTools(ctx, spec, false, tools, onProgress, msgs...)
 		if resp != nil && onTurn != nil {
 			onTurn(resp)
 		}
 		if err != nil {
-			return "", false, err
+			return nil, false, err
 		}
 		if len(resp.ToolCalls) == 0 {
-			body = ExtractProofBody(resp.Content)
-			s.pending = "```lean\n" + body + "\n```"
-			s.pendingReasoning = resp.Reasoning
-			return body, false, nil
+			return resp, false, nil
 		}
 		if warned {
-			return "", false, ErrNoAnswer
+			return nil, false, ErrNoAnswer
 		}
 		msgs = append(msgs, Message{Role: "assistant", Content: resp.Content,
 			ReasoningContent: resp.Reasoning, ToolCalls: resp.ToolCalls, Native: resp.Native})
@@ -589,13 +613,13 @@ func (s *ProofSession) NextTools(ctx context.Context, runner ToolRunner, maxCall
 			calls++
 			result, stop := runner.Run(ctx, c)
 			if stop {
-				return "", true, nil
+				return nil, true, nil
 			}
 			msgs = append(msgs, ToolResult(c.ID, result))
 		}
-		if calls >= maxCalls {
+		if calls >= maxCalls || softLimit > 0 && time.Since(t0) >= softLimit {
 			warned = true
-			msgs = append(msgs, User("Tool budget used up. Reply now with your final tactic proof in one lean code block, without calling tools."))
+			msgs = append(msgs, User(lastCall))
 		}
 	}
 }

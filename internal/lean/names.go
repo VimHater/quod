@@ -229,6 +229,12 @@ func UnknownIdents(ds []Diagnostic) []string {
 // own temporary directory, the only writable path, and the list is copied
 // out of it. Only server-written code runs here.
 func DumpNames(ctx context.Context, cfg Config, path string) (int, error) {
+	return dump(ctx, cfg, "#harness_dump_names", reNamesOK, path)
+}
+
+// dump runs one of the harness's dump commands and copies its file to path.
+// done matches the command's message with the number of lines.
+func dump(ctx context.Context, cfg Config, command string, done *regexp.Regexp, path string) (int, error) {
 	cfg = cfg.withDefaults()
 	if err := cfg.Sandbox.Check(); err != nil {
 		return 0, err
@@ -256,7 +262,7 @@ func DumpNames(ctx context.Context, cfg Config, path string) (int, error) {
 	for _, m := range cfg.Imports {
 		fmt.Fprintf(&src, "import %s\n", m)
 	}
-	fmt.Fprintf(&src, "\n#harness_dump_names %q\n", out)
+	fmt.Fprintf(&src, "\n%s %q\n", command, out)
 	file := filepath.Join(dir, "DumpNames.lean")
 	if err := os.WriteFile(file, []byte(src.String()), 0o600); err != nil {
 		return 0, err
@@ -275,14 +281,14 @@ func DumpNames(ctx context.Context, cfg Config, path string) (int, error) {
 	cmd.WaitDelay = 5 * time.Second
 	b, runErr := cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		return 0, fmt.Errorf("lean: dumping names: %w", ctx.Err())
+		return 0, fmt.Errorf("lean: dump: %w", ctx.Err())
 	}
-	m := reNamesOK.FindSubmatch(b)
+	m := done.FindSubmatch(b)
 	if m == nil {
 		if runErr != nil {
-			return 0, fmt.Errorf("lean: dumping names: %v: %s", runErr, tail(string(b), 1000))
+			return 0, fmt.Errorf("lean: dump: %v: %s", runErr, tail(string(b), 1000))
 		}
-		return 0, fmt.Errorf("#harness_dump_names gave no result (is Harness rebuilt?): %s", tail(string(b), 1000))
+		return 0, fmt.Errorf("%s gave no result (is Harness rebuilt?): %s", command, tail(string(b), 1000))
 	}
 	n, _ := strconv.Atoi(string(m[1]))
 	data, err := os.ReadFile(out)

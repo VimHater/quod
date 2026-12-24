@@ -67,6 +67,7 @@ func main() {
 		stagesArg   = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
 		noAuto      = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
 		noHints     = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
+		research    = flag.Bool("research", false, "search Mathlib for useful lemmas alongside each proof search (jobs can choose with \"research\")")
 		namesDir    = flag.String("names-cache", "", "directory for the cached declaration-name index (default ~/.quod/names)")
 		jobBudget   = flag.Float64("job-budget", 0.25, "default USD budget per job")
 		maxBudget   = flag.Float64("max-job-budget", 1.00, "max USD budget a client may request")
@@ -301,17 +302,22 @@ func main() {
 		}()
 	}
 
+	library := &pipeline.Library{}
+	go loadLibrary(sigCtx, log, library, lean.Config{ProjectDir: *leanDir, Sandbox: sb}, *namesDir)
+
 	mgr := jobs.NewManager(jobs.Deps{
 		Chatter:     router,
 		Checkers:    pipeline.PoolSource{Pool: pool},
 		ChatLean:    chatLean,
 		Verifier:    verifier,
 		Suggester:   suggester,
+		Library:     library,
 		Models:      models,
 		LeanVersion: leanVersion(*leanDir),
 		History:     history,
 	}, jobs.Config{
 		MaxRunning:        *maxRunning,
+		Research:          *research,
 		MaxQueued:         *maxQueued,
 		MaxActivePerKey:   *maxJobsKey,
 		DefaultBudgetUSD:  *jobBudget,
@@ -463,4 +469,26 @@ func signIn(store *auth.KeyStore, publicURL string, ttl time.Duration) (*auth.OA
 		return nil, errors.New("-user-key needs QUOD_GITHUB_CLIENT_ID/_SECRET or QUOD_GOOGLE_CLIENT_ID/_SECRET")
 	}
 	return o, nil
+}
+
+// loadLibrary loads the theorem index for research, building it the first
+// time.
+func loadLibrary(ctx context.Context, log *slog.Logger, l *pipeline.Library, cfg lean.Config, dir string) {
+	var err error
+	if dir == "" {
+		dir, err = lean.DefaultNamesCacheDir()
+	}
+	t0 := time.Now()
+	if err == nil {
+		var idx *lean.TheoremIndex
+		var cached bool
+		if idx, cached, err = lean.LoadTheorems(ctx, cfg, dir); err == nil {
+			l.Set(idx)
+			log.Info("theorem index ready", "theorems", idx.Len(), "cached", cached, "took", time.Since(t0).Round(100*time.Millisecond))
+			return
+		}
+	}
+	if ctx.Err() == nil {
+		log.Warn("no theorem index: research searches by name only", "err", err)
+	}
 }

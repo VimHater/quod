@@ -158,7 +158,7 @@ elif .type == "proved" then "\(tag)PROVED"
 elif .type == "disproved" then "\(tag)DISPROVED: the statement is false (Lean proved its negation)"
 elif .type == "failed" then "\(tag)FAILED: \(.statement.error // "")"
 elif .type == "explained" then "\(tag)explanation ready"
-elif .type == "stage" or .type == "automation" or .type == "thinking" then "\(tag)\(.message)"
+elif .type == "stage" or .type == "research" or .type == "automation" or .type == "thinking" then "\(tag)\(.message)"
 elif .type == "restarted" or .type == "gave_up" or .type == "timed_out" then "\(tag)\(.message)"
 elif .type == "planning" or .type == "planned" or .type == "step_done" then "\(tag)\(.message)"
 elif .type == "verifying" then "\(.message)…"
@@ -175,7 +175,7 @@ color_for() {
     failed|error|statement_error|rejected) printf '%s' "$RED" ;;
     confirm_required|revising|restarted|gave_up|timed_out) printf '%s' "$YEL" ;;
     formalized|planning|planned|step_done) printf '%s' "$BLU" ;;
-    state|split|formalizing|explained|thinking|stage|automation) printf '%s' "$DIM" ;;
+    state|split|formalizing|explained|thinking|stage|research|automation) printf '%s' "$DIM" ;;
     *) printf '' ;;
   esac
 }

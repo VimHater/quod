@@ -244,6 +244,7 @@ func (j *job) plan(ctx context.Context, sr *StatementResult, tgt statementTarget
 	pin := in
 	pin.Extra = j.triedSummary(sr)
 	sess := j.p.agent.NewPlanSession(pin, ost.Spec)
+	informed := false // knows what research found
 	*sessionNo++
 	sn := *sessionNo
 	proved := newStepCache() // verified step proofs, reused across outlines
@@ -252,7 +253,13 @@ func (j *job) plan(ctx context.Context, sr *StatementResult, tgt statementTarget
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		rec := AttemptRecord{Stage: "outline", Session: sn, N: k, Model: ost.Spec.Model, Effort: effortName(ost.Spec.Effort)}
+		if !informed && in.Notes != nil {
+			if notes := in.Notes(); notes != "" {
+				sess.AddNotes(notes)
+				informed = true
+			}
+		}
+		rec := AttemptRecord{Stage: "outline", Informed: informed, Session: sn, N: k, Model: ost.Spec.Model, Effort: effortName(ost.Spec.Effort)}
 		t0 := time.Now()
 		lastEmit := t0
 		body, resp, err := sess.NextProgress(ctx, func(p llm.Progress) {
