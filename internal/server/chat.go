@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 
 	"mathprover/internal/jobs"
@@ -30,16 +31,24 @@ func (s *Server) say(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
 }
 
 // chatEvents streams the chat's items; an item is sent again, whole, when
-// its text grows. Event ids are chat revisions.
+// its text grows. Event ids are chat revisions. With ?state=1 it also says
+// when an answer begins and ends: the stream stays open between answers as
+// long as jobs are to be reported on.
 func (s *Server) chatEvents(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
 	j, ok := ownedJob(w, r, m)
 	if !ok {
 		return
 	}
+	withState, sent := r.URL.Query().Get("state") == "1", ""
 	s.stream(w, r, func(after int) (msgs []sseMessage, changed <-chan struct{}, done bool) {
-		items, changed, idle := j.ChatSince(after)
+		items, changed, answering, idle := j.ChatSince(after)
 		for _, it := range items {
 			msgs = append(msgs, sseMessage{it.Rev, "item", it})
+			after = it.Rev
+		}
+		if state := fmt.Sprint(answering); withState && state != sent {
+			sent = state
+			msgs = append(msgs, sseMessage{after, "state", map[string]bool{"answering": answering}})
 		}
 		return msgs, changed, idle
 	})

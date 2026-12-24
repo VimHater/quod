@@ -131,14 +131,14 @@ func TestChatSearchesMemory(t *testing.T) {
 	use := calls(`search_memory {"query":"1 = 1"}`, fmt.Sprintf(`read_job {"id":%q}`, old), fmt.Sprintf(`prove {"statement":"next","uses":[%q]}`, old))
 
 	id := h.run(alice)
-	c.script = append(c.script, use, says("Found."))
+	c.script = append(c.script, use, says("Started."), says("Found."))
 	h.say(alice, id, "Use what I proved last week")
 	items := h.chat(alice, id)
 	r := results(1, 3)
 	if !strings.Contains(tools(0), "search_memory") || !strings.Contains(c.seen[0].Messages[0].Content, "The user has a memory") {
 		t.Errorf("tools = %s", tools(0))
 	}
-	if !strings.Contains(r[0], "link: #proof/"+old+"/"+old) || !strings.Contains(r[1], "job "+old+": done") || !strings.Contains(r[2], ": done") {
+	if !strings.Contains(r[0], "link: #proof/"+old+"/"+old) || !strings.Contains(r[1], "job "+old+": done") || !strings.Contains(r[2], " started") {
 		t.Errorf("results = %q", r)
 	}
 	for _, it := range items {
@@ -152,7 +152,7 @@ func TestChatSearchesMemory(t *testing.T) {
 			}
 		}
 	}
-	if len(items) != 4 {
+	if len(items) != 5 {
 		t.Errorf("chat = %s", shape(items))
 	}
 

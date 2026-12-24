@@ -266,7 +266,7 @@ func (m *Manager) Delete(ownerID, id string) error {
 		j.saveMu.Lock() // a save in progress ends first; later ones see deleted
 		defer j.saveMu.Unlock()
 		j.mu.Lock()
-		mine, terminal := j.owner.ID == ownerID, j.state.Terminal() && !j.chatBusy
+		mine, terminal := j.owner.ID == ownerID, j.state.Terminal() && !j.chatActiveLocked()
 		if mine && terminal {
 			j.deleted = true
 		}

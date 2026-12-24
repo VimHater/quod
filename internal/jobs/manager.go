@@ -242,7 +242,8 @@ type Manager struct {
 	// ownerSpent is today's spending per principal ID.
 	ownerSpent map[string]float64
 	// ownerActive counts queued + running jobs per principal ID.
-	ownerActive map[string]int
+	ownerActive  map[string]int
+	ownerWaiting map[string]int // chat jobs waiting for a slot
 	// ownerJobs counts today's submitted jobs per principal ID.
 	ownerJobs map[string]int
 	// ownerReads counts today's image transcriptions per principal ID.
@@ -261,9 +262,9 @@ func NewManager(deps Deps, cfg Config) *Manager {
 		jobs: map[string]*Job{},
 
 		ownerSpent:  map[string]float64{},
-		ownerActive: map[string]int{},
-		ownerJobs:   map[string]int{},
-		ownerReads:  map[string]int{},
+		ownerActive: map[string]int{}, ownerWaiting: map[string]int{},
+		ownerJobs:  map[string]int{},
+		ownerReads: map[string]int{},
 	}
 	go m.janitor()
 	return m
@@ -301,7 +302,9 @@ func (m *Manager) submit(input string, opts Options, owner *auth.Principal, pare
 	if m.active >= m.cfg.MaxRunning+m.cfg.MaxQueued {
 		return nil, ErrQueueFull
 	}
-	if m.ownerActive[owner.QuotaID()] >= m.cfg.MaxActivePerKey {
+	// A job started from a chat waits for a slot of its owner's.
+	wait := parent != "" && m.ownerActive[owner.QuotaID()] >= m.cfg.MaxActivePerKey && m.ownerWaiting[owner.QuotaID()] < maxChatWaiting
+	if !wait && m.ownerActive[owner.QuotaID()] >= m.cfg.MaxActivePerKey {
 		return nil, fmt.Errorf("%w (limit %d); wait for one to finish or cancel it", ErrOwnerBusy, m.cfg.MaxActivePerKey)
 	}
 	m.rollDayLocked()
@@ -316,14 +319,18 @@ func (m *Manager) submit(input string, opts Options, owner *auth.Principal, pare
 	j := newJob(newID(), input, opts, budget)
 	j.Parent, j.earlier = parent, earlier
 	j.Submitter, j.owner = *owner, *owner
-	ctx, cancel := context.WithTimeout(m.base, m.cfg.JobTimeout)
+	ctx, cancel := context.WithCancel(m.base)
 	j.cancel = cancel
 	m.jobs[j.ID] = j
 	m.active++
-	m.ownerActive[owner.QuotaID()]++
+	if wait {
+		m.ownerWaiting[owner.QuotaID()]++
+	} else {
+		m.ownerActive[owner.QuotaID()]++
+	}
 	m.ownerJobs[owner.QuotaID()]++
 	m.wg.Add(1)
-	go m.run(ctx, cancel, j)
+	go m.run(ctx, cancel, j, wait)
 	return j, nil
 }
 
@@ -417,19 +424,33 @@ func (m *Manager) charge(owner *auth.Principal, usd float64) {
 	m.ownerSpent[owner.QuotaID()] += usd
 }
 
-func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
+// run runs j to its end; wait means that it first needs a slot of its
+// submitter's.
+func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job, wait bool) {
 	defer m.wg.Done()
 	defer cancel()
+	slot := !wait
 	defer func() {
 		m.mu.Lock()
+		defer m.mu.Unlock()
 		m.active--
+		if !slot {
+			return
+		}
 		if m.ownerActive[j.Submitter.QuotaID()]--; m.ownerActive[j.Submitter.QuotaID()] <= 0 {
 			delete(m.ownerActive, j.Submitter.QuotaID())
 		}
-		m.mu.Unlock()
 	}()
 	m.save(j) // so a crash leaves a trace of it
 	defer m.save(j)
+	if wait {
+		if slot = m.waitForSlot(ctx, j); !slot {
+			j.finish(nil, ctx.Err(), m.base.Err() != nil)
+			return
+		}
+	}
+	ctx, stop := context.WithTimeout(ctx, m.cfg.JobTimeout)
+	defer stop()
 
 	select {
 	case m.sem <- struct{}{}:
@@ -731,7 +752,7 @@ func (m *Manager) prune(now time.Time) {
 	var done []fin
 	for id, j := range m.jobs {
 		j.mu.Lock()
-		terminal, at := j.state.Terminal() && !j.chatBusy, j.finished
+		terminal, at := j.state.Terminal() && !j.chatActiveLocked(), j.finished
 		if j.chatAt.After(at) {
 			at = j.chatAt
 		}

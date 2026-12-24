@@ -44,6 +44,9 @@ type ChatItem struct {
 	Type  string    `json:"type"`
 	Text  string    `json:"text,omitempty"` // a job's: the statement; a search's: the query; Lean: the code
 	JobID string    `json:"job_id,omitempty"`
+	// After, of an assistant's text: it reports on these jobs, which had
+	// finished, rather than answering a message.
+	After []string `json:"after,omitempty"`
 	// Of searches (Mathlib, memory, web) and Lean code:
 	Status string `json:"status,omitempty"` // "running", "ok" or "error"
 	Output string `json:"output,omitempty"`
@@ -68,7 +71,7 @@ const (
 
 var chatTools = []llm.Tool{
 	{Type: "function", Function: llm.ToolFunction{Name: "prove",
-		Description: "Start a proof job: the statement is formalized in Lean, then proved or disproved. Waits for the result, which can take minutes. The user watches the job live.",
+		Description: "Start a proof job: the statement is formalized in Lean, then proved or disproved. Returns at once: the job runs in the background, which can take minutes, and its result comes in a later message. The user watches the job live.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"statement":{"type":"string","description":"one complete, self-contained mathematical statement in the user's language, with the domain of every variable; LaTeX allowed"},"uses":{"type":"array","items":{"type":"string"},"description":"ids of finished jobs of this conversation whose proved or disproved statements the proof may use as lemmas"}},"required":["statement"]}`)}},
 	{Type: "function", Function: llm.ToolFunction{Name: "read_job",
 		Description: "Read a job of this conversation: statements, Lean code, proofs, explanations, and errors of failed attempts.",
@@ -119,9 +122,10 @@ func (j *Job) setItemText(n int, text string) {
 }
 
 // ChatSince returns the chat items changed after revision rev, in the order
-// they changed, a channel closed on the next change, and whether the chat is
-// idle (nothing changes until the user writes again).
-func (j *Job) ChatSince(rev int) ([]ChatItem, <-chan struct{}, bool) {
+// they changed, a channel closed on the next change, whether an answer is
+// being written, and whether the chat is idle (nothing changes until the
+// user writes again: no answer and no job to report on).
+func (j *Job) ChatSince(rev int) (items []ChatItem, changed <-chan struct{}, answering, idle bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.chatChanged == nil {
@@ -134,7 +138,7 @@ func (j *Job) ChatSince(rev int) ([]ChatItem, <-chan struct{}, bool) {
 		}
 	}
 	slices.SortFunc(out, func(a, b ChatItem) int { return a.Rev - b.Rev })
-	return out, j.chatChanged, !j.chatBusy
+	return out, j.chatChanged, j.chatBusy, !j.chatActiveLocked()
 }
 
 // ------------------------------------------------------------ messages
@@ -184,7 +188,7 @@ func (m *Manager) Say(rootID, text string, opts Options, owner *auth.Principal) 
 		return nil, ErrChatBusy
 	}
 	j.addItemLocked(ChatItem{Type: ItemUser, Text: text})
-	m.startAnswerLocked(j, opts, *owner, budget)
+	m.startAnswerLocked(j, opts, *owner, budget, nil)
 	return j, nil
 }
 
@@ -195,13 +199,14 @@ func chatJobOptions(opts Options) Options {
 	return opts
 }
 
-// startAnswerLocked starts answering the chat's last message (m.mu and j.mu
-// held, the manager not closed).
-func (m *Manager) startAnswerLocked(j *Job, opts Options, asked auth.Principal, budget float64) {
+// startAnswerLocked starts answering the chat's last message, or reporting
+// on finished jobs if report is set (m.mu and j.mu held, the manager not
+// closed).
+func (m *Manager) startAnswerLocked(j *Job, opts Options, asked auth.Principal, budget float64, report *chatProofs) {
 	ctx, cancel := context.WithTimeout(m.base, 2*m.cfg.JobTimeout)
 	j.chatBusy, j.chatCancel = true, cancel
 	m.wg.Add(1)
-	go m.answer(ctx, cancel, j, opts, asked, budget)
+	go m.answer(ctx, cancel, j, opts, asked, budget, report)
 }
 
 // answerQuestion starts answering a job's input, which turned out to be a
@@ -223,11 +228,12 @@ func (m *Manager) answerQuestion(j *Job) {
 	case err != nil:
 		j.addItemLocked(ChatItem{Type: ItemNote, Text: err.Error()})
 	default:
-		m.startAnswerLocked(j, chatJobOptions(j.Options), j.Submitter, budget)
+		m.startAnswerLocked(j, chatJobOptions(j.Options), j.Submitter, budget, nil)
 	}
 }
 
-// StopChat ends the answer being written, and the jobs it started.
+// StopChat ends the answer being written, and the jobs it started. Jobs of
+// earlier answers go on.
 func (m *Manager) StopChat(rootID string) error {
 	j, err := m.Get(rootID)
 	if err != nil {
@@ -260,8 +266,9 @@ func (m *Manager) adopt(id string) (*Job, error) {
 	return j, nil
 }
 
-// answer lets the model answer the chat's last message.
-func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job, opts Options, asked auth.Principal, budget float64) {
+// answer lets the model answer the chat's last message, or report on
+// finished jobs.
+func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job, opts Options, asked auth.Principal, budget float64, report *chatProofs) {
 	defer m.wg.Done()
 	defer cancel()
 	m.save(j) // so a crash leaves a trace of the message
@@ -271,7 +278,11 @@ func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job,
 		prover = m.deps.Models.Prove.Model
 	}
 	agent := llm.NewAgent(m.deps.Chatter, llm.Options{LeanVersion: m.deps.LeanVersion, BudgetUSD: budget})
-	err := m.converse(ctx, agent, llm.ModelSpec{Model: llm.PickModel(prover, 0), Effort: llm.EffortLow, MaxTokens: 16_000}, j, opts, asked)
+	calls := &chatCalls{agent: agent, round: 1}
+	if report != nil {
+		calls.round = report.round + 1
+	}
+	err := m.converse(ctx, calls, llm.ModelSpec{Model: llm.PickModel(prover, 0), Effort: llm.EffortLow, MaxTokens: 16_000}, j, opts, asked, report)
 	usd, _ := agent.Spent()
 	m.charge(&asked, usd)
 
@@ -290,21 +301,36 @@ func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job,
 		slog.Error("chat answer", "job", j.ID, "err", err)
 		note = "The model did not answer. Try again in a moment."
 	}
+	started := calls.started.jobs // the tools have returned
+	if errors.Is(ctx.Err(), context.Canceled) && err != nil && m.base.Err() == nil {
+		for _, c := range started {
+			c.requestCancel()
+		}
+	}
 	j.mu.Lock()
 	if note != "" {
 		j.addItemLocked(ChatItem{Type: ItemNote, Text: note})
 	}
 	j.chatBusy, j.chatCancel = false, nil
+	if len(started) > 0 {
+		j.chatProofs++
+		m.wg.Add(1)
+		go m.awaitProofs(j, &chatProofs{jobs: started, opts: opts, asked: asked, round: calls.round})
+	}
 	j.chatChangedLocked()
 	j.mu.Unlock()
 	m.save(j)
+	m.reportProofs(j)
 }
 
 // converse alternates model calls and tool runs until the model answers
 // without calling a tool.
-func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.ModelSpec, j *Job, opts Options, asked auth.Principal) error {
-	msgs := m.chatMessages(j)
-	calls := &chatCalls{agent: agent}
+func (m *Manager) converse(ctx context.Context, calls *chatCalls, spec llm.ModelSpec, j *Job, opts Options, asked auth.Principal, report *chatProofs) error {
+	var after []string
+	if report != nil {
+		after = report.ids()
+	}
+	msgs := m.chatMessages(j, after)
 	all := chatTools
 	if m.deps.ChatLean != nil {
 		all = slices.Concat(all, chatLeanTools)
@@ -323,7 +349,8 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 				return
 			}
 			if item == 0 {
-				item = j.addItem(ChatItem{Type: ItemAssistant, Text: text})
+				item = j.addItem(ChatItem{Type: ItemAssistant, Text: text, After: after})
+				after = nil // the first text is the report
 			} else {
 				j.setItemText(item, text)
 			}
@@ -333,7 +360,7 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 		if step >= maxChatSteps {
 			tools = nil // answer with what there is
 		}
-		resp, err := agent.Chat(ctx, spec, tools, func(text string) {
+		resp, err := calls.agent.Chat(ctx, spec, tools, func(text string) {
 			if time.Since(last) >= textInterval {
 				show(text)
 			}
@@ -350,7 +377,6 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 		}
 		msgs = append(msgs, llm.Message{Role: "assistant", Content: resp.Content,
 			ReasoningContent: resp.Reasoning, ToolCalls: resp.ToolCalls, Native: resp.Native})
-		// Jobs asked for together run together.
 		results := make([]string, len(resp.ToolCalls))
 		var wg sync.WaitGroup
 		for i, c := range resp.ToolCalls {
@@ -371,6 +397,8 @@ type chatCalls struct {
 	agent     *llm.Agent
 	lean, web atomic.Int32 // calls so far
 	webOn     bool
+	round     int // see maxRounds
+	started   startedJobs
 }
 
 // runChatTool runs one tool call and returns the text for the model.
@@ -384,15 +412,7 @@ func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, call
 	}
 	switch call.Function.Name {
 	case "prove":
-		earlier, err := m.earlierResults(root, args.Uses)
-		if err != nil {
-			return "error: no job was started: " + err.Error()
-		}
-		j, err := m.proveInChat(ctx, root, strings.TrimSpace(args.Statement), opts, earlier)
-		if err != nil {
-			return "error: no job was started: " + err.Error()
-		}
-		return jobCard(j)
+		return m.proveTool(root, opts, calls, args.Statement, args.Uses)
 	case "read_job":
 		j, err := m.Get(strings.TrimSpace(args.ID))
 		if err != nil || (j.ID != root.ID && j.Parent != root.ID && !m.remembered(root, j.ID)) {
@@ -461,10 +481,10 @@ func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, 
 		j.mu.Lock()
 		done, res := j.state.Terminal(), j.result
 		j.mu.Unlock()
-		var e *pipeline.Earlier
-		if done {
-			e = pipeline.NewEarlier(namespace(j.ID), res, m.checked)
+		if !done {
+			return nil, fmt.Errorf("uses: job %s has not finished; wait for its result, which comes in a later message", id)
 		}
+		e := pipeline.NewEarlier(namespace(j.ID), res, m.checked)
 		if e == nil {
 			return nil, fmt.Errorf("uses: job %s settled nothing that could be used", id)
 		}
@@ -477,58 +497,15 @@ func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, 
 	return out, nil
 }
 
-// proveInChat starts a job for the chat and waits for it. When the owner's
-// job slots are taken it waits for a free one; when ctx ends it cancels the
-// job.
-func (m *Manager) proveInChat(ctx context.Context, root *Job, statement string, opts Options, earlier []*pipeline.Earlier) (*Job, error) {
-	var j *Job
-	for {
-		// The current owner: a visitor may have signed in meanwhile.
-		root.mu.Lock()
-		owner := root.owner
-		root.mu.Unlock()
-		var err error
-		if j, err = m.submit(statement, opts, &owner, root.ID, earlier); err == nil {
-			break
-		}
-		if !errors.Is(err, ErrOwnerBusy) {
-			return nil, err
-		}
-		select {
-		case <-time.After(time.Second):
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	root.addItem(ChatItem{Type: ItemJob, Text: statement, JobID: j.ID})
-	seq, canceled := 0, false
-	for {
-		evs, changed, done := j.Since(seq)
-		if done {
-			return j, nil
-		}
-		seq += len(evs)
-		if canceled {
-			<-changed // it ends soon
-			continue
-		}
-		select {
-		case <-changed:
-		case <-ctx.Done():
-			if m.base.Err() == nil { // else it ends by itself, as cut short by the shutdown
-				j.requestCancel()
-			}
-			canceled = true
-		}
-	}
-}
-
 // ------------------------------------------------------------ context
 
 // chatMessages renders the chat for the model. Job results go into the user
 // turns as "[prover]" parts: were they shown as the assistant's own words,
-// the model could learn to write such results itself.
-func (m *Manager) chatMessages(root *Job) []llm.Message {
+// the model could learn to write such results itself. The result of a job
+// that was reported on (see chatproofs.go) comes right before the report,
+// and the progress of a running job with the last message. report are the
+// jobs to report on now, if any.
+func (m *Manager) chatMessages(root *Job, report []string) []llm.Message {
 	root.mu.Lock()
 	items, question := slices.Clone(root.chat), root.question
 	root.mu.Unlock()
@@ -546,20 +523,45 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 		turns = append(turns, llm.Message{Role: role, Content: text})
 	}
 	var cards []string // results to show with the next user message
-	for _, it := range items {
+	var running []string
+	reported := reportedJobs(items)
+	for _, id := range report {
+		reported[id] = true
+	}
+	for i, it := range items {
 		switch it.Type {
 		case ItemUser:
 			for _, c := range cards {
 				add("user", c)
 			}
 			cards = nil
+			if i == len(items)-1 {
+				for _, c := range running {
+					add("user", c)
+				}
+			}
 			add("user", "The user writes:\n"+it.Text)
 		case ItemAssistant:
+			if len(it.After) > 0 {
+				for _, c := range cards {
+					add("user", c)
+				}
+				cards = nil
+				add("user", m.reportTurn(it.After))
+			}
 			add("assistant", it.Text)
 		case ItemJob:
 			card := "job " + it.JobID + " (deleted): " + it.Text
 			if j, err := m.Get(it.JobID); err == nil {
-				card = jobCard(j)
+				j.mu.Lock()
+				done := j.state.Terminal()
+				j.mu.Unlock()
+				if card = jobCard(j); !done {
+					running = append(running, prover(card))
+				}
+				if !done || reported[j.ID] {
+					card = "job " + j.ID + " started, for the statement: " + it.Text
+				}
 			}
 			cards = append(cards, prover(card))
 		case ItemSearch, ItemLean, ItemMemory, ItemWeb:
@@ -574,6 +576,12 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 			}
 			cards = append(cards, prover(fmt.Sprintf("%s:\n%s\nResult (%s):\n%s", what, clip(it.Text, 1500), it.Status, clip(it.Output, most))))
 		}
+	}
+	if len(report) > 0 {
+		for _, c := range slices.Concat(cards, running) {
+			add("user", c)
+		}
+		add("user", m.reportTurn(report)+"\n\n"+prover(proofReportTask))
 	}
 	// Keep the newest turns that fit, starting with a user turn.
 	size, from := len(first), len(turns)

@@ -960,7 +960,10 @@ async function follow(x) {
   }
   if (x.abort.signal.aborted) return;
   try {
-    renderFinal(x, await api("GET", `/v1/jobs/${encodeURIComponent(x.id)}${settings.feedback ? "?detail=full" : ""}`));
+    const job = await api("GET", `/v1/jobs/${encodeURIComponent(x.id)}${settings.feedback ? "?detail=full" : ""}`);
+    const wasNear = nearBottom();
+    renderFinal(x, job);
+    keepBottom(wasNear); // the assistant may write below it next
   } catch (e) { x.summary.textContent = e.message; x.summary.className = "summary bad"; }
   refreshJobs(); refreshStatus();
 }
@@ -976,6 +979,9 @@ let chat = newChat(); // the chat shown in the thread
 
 function newChat() {
   return { items: new Map(), busy: false, sending: false, abort: null,
+    following: false, // its changes are being streamed
+    sent: 0, // messages sent from this page
+    shownAt: 0, // items there when the answer began
     thinking: el("div", { class: "reply thinking" }, el("div", { class: "avatar", "aria-hidden": "true" }, "q"), el("p", { class: "reply-status muted" }, "Thinking…")) };
 }
 
@@ -1032,10 +1038,10 @@ function renderTool(box, it) {
 }
 
 // renderThinking shows "Thinking…" at the end while the model has neither
-// begun to write nor a job running.
+// begun to write nor a search or Lean run going.
 function renderThinking() {
   const last = [...chat.items.values()].pop();
-  const waiting = chat.busy && (!last || last.it.type === "user" || (last.it.type === "job" && last.x.finished)
+  const waiting = chat.busy && (!last || chat.items.size <= chat.shownAt || last.it.type === "user" || last.it.type === "job"
     || (last.tool && last.it.status !== "running"));
   if (waiting) thread.append(chat.thinking); else chat.thinking.remove();
 }
@@ -1050,23 +1056,40 @@ function renderComposer() {
     : "State what to prove, ask a question, or attach / paste a picture… (Ctrl/⌘ Enter to send)";
 }
 
-// followChat shows the chat's changes until the answer is finished.
+// setAnswering notes that an answer began or ended. Proofs may still run
+// then: the assistant writes again when they have finished.
+function setAnswering(c, on) {
+  if (c.busy === on) return;
+  c.busy = on;
+  if (on) c.shownAt = c.items.size;
+  if (c !== chat) return;
+  const wasNear = nearBottom();
+  renderComposer(); renderThinking();
+  keepBottom(wasNear);
+  if (!on) { saveChat(); refreshStatus(); }
+}
+
+// followChat shows the chat's changes until no answer is being written and
+// no proof is to be reported on.
 async function followChat(rootId) {
   const c = chat;
-  if (c.busy) return; // already followed
-  c.busy = true;
+  if (c.following) return;
+  c.following = true;
   c.abort = new AbortController();
-  renderComposer(); renderThinking();
   try {
-    await streamEvents(`/v1/jobs/${encodeURIComponent(rootId)}/chat/events`, (it) => { if (c === chat) showItem(it); }, c.abort.signal);
+    let sent;
+    do { // again if a message was sent just as the stream ended
+      sent = c.sent;
+      await streamEvents(`/v1/jobs/${encodeURIComponent(rootId)}/chat/events?state=1`, (ev) => {
+        if ("answering" in ev) setAnswering(c, ev.answering); else if (c === chat) showItem(ev);
+      }, c.abort.signal);
+    } while (sent !== c.sent && !c.abort.signal.aborted);
   } catch (e) {
     if (c === chat && !c.abort.signal.aborted) threadNote(e.message);
   }
-  if (c !== chat) return;
-  c.busy = false;
-  renderComposer(); renderThinking();
-  saveChat();
-  refreshStatus();
+  c.following = false;
+  setAnswering(c, false);
+  if (c === chat) saveChat();
 }
 
 // saveChat keeps a visitor's chat with its job in this browser's history.
@@ -1089,6 +1112,8 @@ async function say(root, text) {
     autosize();
     const images = takeAttachments();
     for (const it of job.chat || []) showItem(it, it === job.chat.findLast((i) => i.type === "user") ? images : undefined);
+    c.sent++;
+    setAnswering(c, true);
     followChat(root.id);
   } catch (e) {
     if (c !== chat) return;
@@ -1116,7 +1141,9 @@ async function stopAnswer() {
 // showChat shows the chat of a job just opened.
 function showChat(job) {
   for (const it of job.chat || []) showItem(it);
-  if (job.chat_busy) followChat(job.id); else renderComposer();
+  if (job.chat_busy) { setAnswering(chat, true); chat.shownAt = 0; renderThinking(); }
+  if (job.chat_busy || job.chat_waiting) followChat(job.id);
+  renderComposer();
 }
 
 async function cancelJob(x) {
@@ -1250,7 +1277,7 @@ function showSaved(entry) {
   // The server may know more, e.g. an answer finished after the page closed.
   const c = chat;
   api("GET", `/v1/jobs/${encodeURIComponent(entry.id)}`).then((job) => {
-    if (c !== chat || c.busy) return;
+    if (c !== chat || c.busy || c.following) return;
     showChat(job);
     saveChat();
   }, () => {});

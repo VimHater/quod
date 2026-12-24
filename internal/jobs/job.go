@@ -155,6 +155,8 @@ type Job struct {
 	chatAt      time.Time     // last change
 	chatBusy    bool          // a message is being answered
 	chatCancel  context.CancelFunc
+	chatProofs  int           // answers whose jobs are still to be reported on; see chatproofs.go
+	chatReports []*chatProofs // those of them whose jobs have finished
 }
 
 func newJob(id, input string, opts Options, budget float64) *Job {
@@ -348,9 +350,11 @@ type View struct {
 	// answer is in the chat.
 	Question bool `json:"question,omitempty"`
 	// Chat is the conversation about this job; ChatBusy means a message is
-	// being answered.
-	Chat     []ChatItem `json:"chat,omitempty"`
-	ChatBusy bool       `json:"chat_busy,omitempty"`
+	// being answered, ChatWaiting that the assistant will write again when
+	// jobs it started have finished.
+	Chat        []ChatItem `json:"chat,omitempty"`
+	ChatBusy    bool       `json:"chat_busy,omitempty"`
+	ChatWaiting bool       `json:"chat_waiting,omitempty"`
 }
 
 // View snapshots the job. full keeps Lean feedback text in attempts.
@@ -360,7 +364,7 @@ func (j *Job) View(full bool) View {
 	v := View{
 		ID: j.ID, Owner: j.owner.Name, State: j.state, Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD,
 		Created: j.Created, Error: j.errMsg, Events: len(j.events), Title: j.title,
-		Parent: j.Parent, Question: j.question, Chat: slices.Clone(j.chat), ChatBusy: j.chatBusy,
+		Parent: j.Parent, Question: j.question, Chat: slices.Clone(j.chat), ChatBusy: j.chatBusy, ChatWaiting: j.chatProofs > 0,
 	}
 	if !j.started.IsZero() {
 		t := j.started

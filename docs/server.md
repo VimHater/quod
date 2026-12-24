@@ -180,14 +180,22 @@ Pick the server with `-s URL` before the command (for example
 - **Chat about a job:** `POST /v1/jobs/{id}/messages {"text": ...,
   "options": {...}}` asks about a job's result or for a variant. A model (the
   job's prover model at `low` effort) answers, and may start further jobs
-  with its `prove` tool and read them with `read_job`. The chat belongs to
+  with its `prove` tool and read them with `read_job`. Those run in the
+  background: the user can go on writing, and when all jobs of an answer have
+  finished the assistant writes once more, about their results (its item has
+  them in `after`), and takes the next step if the request needs one, up to 6
+  answers in a row. Jobs beyond the owner's active-job limit wait for a slot,
+  at most 4. The chat belongs to
   that first job: the same id and owner, stored and deleted with it; jobs
   started from it carry its id as `parent`, count against the usual limits,
   and are not in `GET /v1/jobs`. The job's view has the `chat` (items `user`,
-  `assistant`, `job`, `note`, `search`, `lean`) and `chat_busy`; `GET
+  `assistant`, `job`, `note`, `search`, `lean`), `chat_busy` (an answer is
+  being written) and `chat_waiting` (jobs are to be reported on); `GET
   /v1/jobs/{id}/chat/events` streams the items as SSE, each again as a whole
-  when it changes, until the answer is finished; `POST
-  /v1/jobs/{id}/chat/stop` stops it. What the assistant writes is not checked
+  when it changes, until the answer is finished and no job is left to report
+  on (`?state=1` adds `state` events with `answering`, sent when an answer
+  begins or ends); `POST /v1/jobs/{id}/chat/stop` stops the answer being
+  written and the jobs it started, not those of earlier answers. What the assistant writes is not checked
   by Lean; only jobs are. There is no limit on messages yet, beyond the daily
   LLM budgets.
 - **Building on earlier results:** the assistant can pass a new job the ids
@@ -256,9 +264,8 @@ Pick the server with `-s URL` before the command (for example
   leaves the server. `GET /v1/models` has `chat_web`; the page then shows a
   "Search the web" switch, on by default.
 - **Questions about a running proof:** messages can be sent while the chat's
-  first job runs. The assistant sees its progress: stages started, failed
+  jobs run. The assistant sees its progress: stages started, failed
   attempts, proofs being repaired with their open goals, and the last events.
-  While it waits for a job it started itself the chat is busy.
 - **Research:** the search of Mathlib during hard proofs (`-research`, or
   `"research": true` in a job) looks things up on `-research-workers` (default
   2, about 0.5 GB of RAM each; 0 = the job's own worker).
