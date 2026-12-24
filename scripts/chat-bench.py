@@ -139,14 +139,36 @@ def squeeze(code):
     return re.sub(r"\s+", "", re.sub(r"\b(theorem|lemma)\s+[^\s:({\[]+", "theorem X", code))
 
 
+def error_lines(item):
+    """The lines of a Lean run with errors, or None if that is not known: it
+    did not run or finish, or its output was cut."""
+    if item.get("status") == "ok":
+        return []
+    out = item.get("output", "")
+    lines = [int(n) for n in re.findall(r"(?m)^line (\d+): error", out)]
+    return lines if lines and "… (cut)" not in out else None
+
+
+def clean_commands(item):
+    """The commands of a Lean run without errors or sorry. The assistant may
+    run several at once, and one that fails does not undo the others."""
+    errors, lines = error_lines(item), item["text"].split("\n")
+    if errors is None:
+        return []
+    starts = [n for n, l in enumerate(lines, 1) if re.match(r"#|@\[|(theorem|lemma|example|def|abbrev|instance|noncomputable|open|set_option|import)\b", l)]
+    spans = zip(starts, starts[1:] + [len(lines) + 1])
+    found = [("\n".join(lines[a - 1:b - 1]), any(a <= n < b for n in errors)) for a, b in spans]
+    return [text for text, bad in found if not bad and "sorry" not in text]
+
+
 def ran_clean(item, block):
     """Whether block (squeezed) is part of the Lean code of item and Lean
     reported no error in it. Other parts of the code may have errors: the
     assistant likes to run the broken original next to its fix."""
     lines = item["text"].split("\n")
-    errors = [int(n) for n in re.findall(r"(?m)^line (\d+): error", item.get("output", ""))]
-    if item.get("status") != "ok" and not errors:
-        return False  # timed out or did not run
+    errors = error_lines(item)
+    if errors is None:
+        return False
     for a in range(len(lines)):
         if not squeeze(lines[a]) or not squeeze("\n".join(lines[a:])).startswith(block):
             continue
@@ -163,7 +185,7 @@ def score(msg, out, before, start):
     bad = []
     text = answer(out)
     jobs = [i["job"] for i in out["items"] if i["type"] == "job"]
-    ran = [i for i in out["items"] if i["type"] == "lean" and i.get("status") == "ok"]
+    lean = [i for i in out["items"] if i["type"] == "lean"]
     status = lambda want: any(s["status"] in want and s["rechecked"] for j in jobs for s in j["statements"])
     if not text.strip():
         bad.append("no answer: " + "; ".join(i.get("text", "") for i in out["items"] if i["type"] == "note"))
@@ -184,11 +206,10 @@ def score(msg, out, before, start):
         bad.append("its proof does not use the earlier result" if msg["uses_earlier"] else "its proof uses the earlier result")
     if msg.get("search") and not any(i["type"] == "search" for i in out["items"]):
         bad.append("did not search")
-    if msg.get("lean_ok") and not ran:
-        bad.append("ran no Lean code that worked")
+    if "lean_ok" in msg and not any(re.search(msg["lean_ok"], c) for i in lean for c in clean_commands(i)):
+        bad.append(f"no Lean command with /{msg['lean_ok']}/ ran without errors")
     if msg.get("answer_code_ran"):
         blocks = [squeeze(b) for b in re.findall(r"```lean\w*\n(.*?)```", text, re.S)]
-        lean = [i for i in out["items"] if i["type"] == "lean"]
         if not any(b and "sorry" not in b and any(ran_clean(i, b) for i in lean) for b in blocks):
             bad.append("the code in the answer was not run without errors")
     if msg.get("names_exist"):
