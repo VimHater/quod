@@ -38,6 +38,7 @@ type Deps struct {
 	Verifier    pipeline.Verifier      // independent final check; nil disables it
 	Suggester   pipeline.Suggester     // name hints for unknown identifiers; nil disables them
 	Library     *pipeline.Library      // theorem index for research; nil = none
+	Lookup      pipeline.Lookup        // Lean workers for research; nil = it uses the job's
 	Models      llm.Models
 	LeanVersion string
 	History     *History // stores signed-in users' jobs; nil disables it
@@ -66,6 +67,7 @@ type Config struct {
 	Stages                []pipeline.Stage // proof-search ladder; nil = pipeline.DefaultStages
 	NoAutomation          bool             // skip automation tactics before the LLM
 	Research              bool             // look for library lemmas alongside proof searches, unless a job says otherwise
+	WebModel              string           // searches the web for jobs with Options.Web; "" = not offered
 	ConfirmTimeout        time.Duration    // default 30m
 	Retention             time.Duration    // finished jobs kept; default 24h
 	MaxJobs               int              // finished jobs kept; default 1000
@@ -99,6 +101,13 @@ type ModelChoices struct {
 	MathlibSearch bool `json:"mathlib_search"`
 	// Memory: the caller has a lemma memory (GET /v1/memory).
 	Memory bool `json:"memory"`
+	// WebSearch: jobs accept Options.Web.
+	WebSearch bool `json:"web_search"`
+}
+
+// webSearch reports whether p's jobs may search the web.
+func (m *Manager) webSearch(p *auth.Principal) bool {
+	return m.cfg.WebModel != "" && (p == nil || p.ModelAllowed(m.cfg.WebModel))
 }
 
 // ModelsFor returns the models p may choose: Models narrowed to p's
@@ -106,6 +115,7 @@ type ModelChoices struct {
 // that loses all becomes the first allowed model ("" if there is none).
 func (m *Manager) ModelsFor(p *auth.Principal) ModelChoices {
 	c := m.Models()
+	c.WebSearch = m.webSearch(p)
 	if p == nil || len(p.AllowedModels) == 0 {
 		return c
 	}
@@ -461,7 +471,12 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	if j.Options.Research != nil {
 		research = *j.Options.Research
 	}
+	web := ""
+	if j.Options.Web && m.webSearch(&j.Submitter) {
+		web = m.cfg.WebModel
+	}
 	p := pipeline.New(agent, checker, pipeline.Options{
+		WebModel:             web,
 		Stages:               stages,
 		NoAutomation:         m.cfg.NoAutomation,
 		MaxProofAttempts:     j.Options.Attempts,
@@ -486,6 +501,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		Memory:               memory,
 		Research:             research,
 		Library:              m.deps.Library,
+		Lookup:               m.deps.Lookup,
 	})
 	hooks := pipeline.Hooks{OnEvent: j.onPipelineEvent}
 	if j.Options.Confirm {

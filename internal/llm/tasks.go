@@ -120,6 +120,12 @@ func (a *Agent) callProgress(ctx context.Context, spec ModelSpec, asJSON bool, o
 }
 
 func (a *Agent) callTools(ctx context.Context, spec ModelSpec, asJSON bool, tools []Tool, onProgress func(Progress), msgs ...Message) (*Response, error) {
+	return a.request(ctx, Request{Model: spec.Model, Effort: spec.Effort, MaxTokens: spec.MaxTokens,
+		JSON: asJSON, Messages: msgs, Tools: tools, OnProgress: onProgress})
+}
+
+// request makes a call within the budget.
+func (a *Agent) request(ctx context.Context, req Request) (*Response, error) {
 	a.mu.Lock()
 	if spent := a.spent; a.opts.BudgetUSD > 0 && spent >= a.opts.BudgetUSD {
 		a.mu.Unlock()
@@ -127,8 +133,7 @@ func (a *Agent) callTools(ctx context.Context, spec ModelSpec, asJSON bool, tool
 	}
 	a.mu.Unlock()
 
-	resp, err := a.c.Chat(ctx, Request{Model: spec.Model, Effort: spec.Effort, MaxTokens: spec.MaxTokens,
-		JSON: asJSON, Messages: msgs, Tools: tools, OnProgress: onProgress})
+	resp, err := a.c.Chat(ctx, req)
 	if resp != nil {
 		a.mu.Lock()
 		a.spent += resp.CostUSD

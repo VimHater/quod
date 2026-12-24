@@ -3,9 +3,12 @@ package pipeline
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -13,10 +16,12 @@ import (
 	"mathprover/internal/llm"
 )
 
-// Research: while the first attempts at a theorem run, one model searches
-// the library for lemmas a proof could use. What it finds is checked in
-// Lean and added to the prompt of every later attempt and outline. Attempts
-// never wait for it, and nothing leaves the server but the model calls.
+// Research runs while the first attempts at a theorem do, in two parts that
+// can be turned on separately: a search of the web for a known solution, and
+// a search of the library for lemmas a proof could use. What they find goes
+// into the prompt of every later attempt and outline; attempts never wait
+// for it. A web solution also starts attempts of its own (withHints). It is
+// only ever a hint: Lean checks the proof like any other.
 
 const (
 	researchCalls   = 14                // tool calls
@@ -24,6 +29,7 @@ const (
 	researchTimeout = 5 * time.Minute
 	maxNotes        = 5000 // bytes of notes given to the provers
 	statementHits   = 12
+	webTimeout      = 3 * time.Minute
 )
 
 // researchDelay is how long a proof search runs before research starts, so
@@ -46,8 +52,18 @@ func (l *Library) index() *lean.TheoremIndex {
 	return l.idx.Load()
 }
 
+// Lookup is a Lean worker with only the library loaded (see lean.Scratch).
+type Lookup interface {
+	// Query runs a read-only command made by the server.
+	Query(ctx context.Context, code string, timeout time.Duration) (*lean.Result, error)
+	// Run runs code the model has written parts of, isolated from
+	// everything run later.
+	Run(ctx context.Context, code string, timeout time.Duration) (*lean.Result, error)
+}
+
 // Research is what the search for library lemmas found.
 type Research struct {
+	Web    *WebResult    `json:"web,omitempty"`
 	Lemmas []FoundLemma  `json:"lemmas"`
 	Plan   string        `json:"plan,omitempty"`
 	Calls  int           `json:"calls"` // tool calls
@@ -64,18 +80,41 @@ type FoundLemma struct {
 	InProof   bool   `json:"in_proof,omitempty"` // the final proof names it
 }
 
+// webNotes marks the notes that come from the web.
+const webNotes = ", found on the web."
+
+// WebResult is what the web search found.
+type WebResult struct {
+	llm.WebNote               // empty if nothing was found
+	Took        time.Duration `json:"took"`
+	Cost        float64       `json:"cost_usd"`
+	// Used: the attempt that led to the proof knew the solution.
+	Used  bool   `json:"used,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
 type researchRun struct {
 	cancel context.CancelFunc
 	done   chan struct{}
-	text   atomic.Pointer[string]
+	hinted chan struct{} // closed when the web search found a solution
+	mu     sync.Mutex
+	text   string // only ever grows
 }
 
-// notes is what the provers are told, "" until there is something.
+// notes is what the provers are told so far, "" while there is nothing.
 func (r *researchRun) notes() string {
-	if s := r.text.Load(); s != nil {
-		return *s
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.text
+}
+
+func (r *researchRun) add(s string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.text != "" && s != "" {
+		s = "\n\n" + s
 	}
-	return ""
+	r.text += s
 }
 
 // stop ends the research and waits until it no longer changes anything.
@@ -84,41 +123,154 @@ func (r *researchRun) stop() {
 	<-r.done
 }
 
+// addNotes tells sess what notes has beyond known and returns all of it.
+func addNotes(sess *llm.ProofSession, notes func() string, known string) string {
+	if notes == nil {
+		return known
+	}
+	all := notes()
+	if more := strings.TrimSpace(strings.TrimPrefix(all, known)); more != "" {
+		sess.AddNotes(more)
+	}
+	return all
+}
+
 func (j *job) startResearch(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput) *researchRun {
-	ctx, cancel := context.WithTimeout(ctx, researchDelay+researchTimeout)
-	r := &researchRun{cancel: cancel, done: make(chan struct{})}
+	ctx, cancel := context.WithCancel(ctx)
+	r := &researchRun{cancel: cancel, done: make(chan struct{}), hinted: make(chan struct{})}
+	record := func(set func(*Research)) {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		if sr.Research == nil {
+			sr.Research = &Research{}
+		}
+		set(sr.Research)
+	}
 	go func() {
 		defer close(r.done)
-		defer cancel()
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(researchDelay):
 		}
-		j.emit(Event{Type: EvResearch, Stmt: sr.Index, Message: "searching Mathlib for lemmas that could help"})
-		found := j.research(ctx, tgt, in)
-		if ctx.Err() == context.Canceled {
-			return // the proof search is over
+		var wg sync.WaitGroup
+		if j.p.opts.WebModel != "" {
+			wg.Go(func() { j.webSearch(ctx, sr, in, r, record) })
 		}
-		j.mu.Lock()
-		sr.Research = found
-		j.mu.Unlock()
-		msg := "research found no lemmas that help"
-		if len(found.Lemmas) > 0 {
-			var names []string
-			for _, l := range found.Lemmas {
-				names = append(names, l.Name)
-			}
-			msg = fmt.Sprintf("research found %d lemma(s): %s", len(names), strings.Join(names, ", "))
-		} else if found.Error != "" {
-			msg = "research ended without a result"
+		if j.p.opts.Research {
+			wg.Go(func() { j.librarySearch(ctx, sr, tgt, in, r, record) })
 		}
-		if s := found.render(); s != "" {
-			r.text.Store(&s)
-		}
-		j.emit(Event{Type: EvResearch, Stmt: sr.Index, Message: fmt.Sprintf("%s (%s, %d searches)", msg, found.Took.Round(time.Second), found.Calls)})
+		wg.Wait()
 	}()
 	return r
+}
+
+func (j *job) webSearch(ctx context.Context, sr *StatementResult, in llm.ProveInput, r *researchRun, record func(func(*Research))) {
+	wctx, cancel := context.WithTimeout(ctx, webTimeout)
+	defer cancel()
+	j.emit(Event{Type: EvResearch, Stmt: sr.Index, Message: "searching the web for a known solution"})
+	t0 := time.Now()
+	note, cost, err := j.p.agent.SearchWeb(wctx, j.p.opts.WebModel, in.Text, in.Signature)
+	if ctx.Err() != nil {
+		return // the proof search is over
+	}
+	res := &WebResult{Took: time.Since(t0), Cost: cost}
+	msg := "found no known solution on the web"
+	switch {
+	case err != nil:
+		res.Error = err.Error()
+		msg = "the web search failed"
+	case note != nil:
+		res.WebNote = *note
+		msg = map[string]string{"exact": "found a solution of this problem: ", "similar": "found a similar problem: "}[note.Found] + strings.Join(note.Sources, ", ")
+	}
+	record(func(x *Research) { x.Web = res })
+	j.emit(Event{Type: EvResearch, Stmt: sr.Index, Message: fmt.Sprintf("%s (%s)", msg, res.Took.Round(time.Second))})
+	if note != nil {
+		what := "a published solution of this problem"
+		if note.Found == "similar" {
+			what = "a published solution of a similar problem"
+		}
+		r.add("Notes from " + what + webNotes + " They may contain mistakes; Lean decides. Turn the approach into a Lean proof rather than inventing another one:\n" + shorten(note.Idea, maxNotes))
+		close(r.hinted)
+	}
+}
+
+func (j *job) librarySearch(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput, r *researchRun, record func(func(*Research))) {
+	lctx, cancel := context.WithTimeout(ctx, researchTimeout)
+	defer cancel()
+	j.emit(Event{Type: EvResearch, Stmt: sr.Index, Message: "searching Mathlib for lemmas that could help"})
+	found := j.research(lctx, tgt, in)
+	if ctx.Err() != nil {
+		return // the proof search is over
+	}
+	record(func(x *Research) { found.Web = x.Web; *x = *found })
+	msg := "found no Mathlib lemmas that help"
+	if len(found.Lemmas) > 0 {
+		var names []string
+		for _, l := range found.Lemmas {
+			names = append(names, l.Name)
+		}
+		msg = fmt.Sprintf("found %d Mathlib lemma(s): %s", len(names), strings.Join(names, ", "))
+	} else if found.Error != "" {
+		msg = "the search of Mathlib ended without a result"
+	}
+	r.add(found.render())
+	j.emit(Event{Type: EvResearch, Stmt: sr.Index, Message: fmt.Sprintf("%s (%s, %d searches)", msg, found.Took.Round(time.Second), found.Calls)})
+}
+
+// hintSession is the number of the first session started by a web solution;
+// the others count from 1.
+const hintSession = 100
+
+// withHints runs search, and once the web search has found a solution also a
+// stage of sessions that know it from the start: those already running would
+// only learn of it at their next attempt, which can be minutes away.
+func (j *job) withHints(ctx context.Context, sr *StatementResult, tgt proofTarget, in llm.ProveInput, r *researchRun,
+	failed *failedSet, search func(context.Context) (*lean.Outcome, error)) (*lean.Outcome, error) {
+	if r == nil || j.p.opts.WebModel == "" {
+		return search(ctx)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type res struct {
+		o   *lean.Outcome
+		err error
+	}
+	hinted, over := make(chan res, 1), make(chan struct{})
+	go func() {
+		select {
+		case <-r.hinted:
+		case <-over:
+			hinted <- res{}
+			return
+		}
+		st := j.p.stages()[0]
+		st.Name, st.Sessions, st.Attempts = "web", 2, 3
+		j.emit(Event{Type: EvStage, Stmt: sr.Index, Message: fmt.Sprintf("stage %q: %s with the solution from the web, %d session(s) × %d attempt(s)",
+			st.Name, st.Spec.Model, st.Sessions, st.Attempts)})
+		n := hintSession
+		o, err := j.runStage(ctx, sr, tgt, in, st, &n, failed, nil)
+		if o != nil {
+			cancel()
+		}
+		hinted <- res{o, err}
+	}()
+	o, err := search(ctx)
+	if o != nil || err != nil && !errors.Is(err, context.Canceled) {
+		cancel()
+	}
+	close(over)
+	h := <-hinted
+	switch {
+	case o != nil:
+		return o, nil
+	case h.o != nil:
+		return h.o, nil
+	case err != nil:
+		return nil, err
+	}
+	return nil, h.err
 }
 
 func (j *job) research(ctx context.Context, tgt statementTarget, in llm.ProveInput) *Research {
@@ -187,10 +339,14 @@ func shorten(s string, runes int) string {
 	return s
 }
 
-// noteUsed marks the found lemmas that proof names.
-func (r *Research) noteUsed(proof string) {
+// noteUsed marks what the proof made use of: the found lemmas it names, and
+// the web solution if an accepted attempt knew it.
+func (r *Research) noteUsed(proof string, attempts []AttemptRecord) {
 	if r == nil {
 		return
+	}
+	if r.Web != nil {
+		r.Web.Used = slices.ContainsFunc(attempts, func(a AttemptRecord) bool { return a.Verified && a.Web })
 	}
 	for i := range r.Lemmas {
 		l := &r.Lemmas[i]
@@ -230,6 +386,7 @@ func (t *researchTools) Run(ctx context.Context, call llm.ToolCall) (string, boo
 	}
 	var code string
 	var err error
+	run := t.query
 	switch call.Function.Name {
 	case "search_statements":
 		return t.about(ctx, args.Constants, strings.Fields(args.Words)), false
@@ -239,13 +396,14 @@ func (t *researchTools) Run(ctx context.Context, call llm.ToolCall) (string, boo
 		code, err = CheckNameCommand(strings.TrimSpace(args.Name))
 	case "find_lemma":
 		code, err = FindLemmaCommand(strings.TrimSpace(args.Goal))
+		run = t.run
 	default:
 		err = fmt.Errorf("unknown tool %q", call.Function.Name)
 	}
 	if err != nil {
 		return "error: " + err.Error(), false
 	}
-	res, err := t.query(ctx, code)
+	res, err := run(ctx, code)
 	if err != nil {
 		return "error: " + err.Error(), false
 	}
@@ -283,17 +441,37 @@ func (t *researchTools) statements(ctx context.Context, names []string) map[stri
 	return sigs
 }
 
-// query runs a read-only command. When the proof search ends meanwhile it
-// returns at once but lets Lean finish: a canceled command would cost the
-// job its worker.
+// query runs a read-only command made by the server.
 func (t *researchTools) query(ctx context.Context, code string) (*lean.Result, error) {
+	if l := t.j.p.opts.Lookup; l != nil {
+		return detached(ctx, code, l.Query)
+	}
+	return detached(ctx, code, t.own)
+}
+
+// run is query for code with the model's own Lean text in it.
+func (t *researchTools) run(ctx context.Context, code string) (*lean.Result, error) {
+	if l := t.j.p.opts.Lookup; l != nil {
+		return detached(ctx, code, l.Run)
+	}
+	return detached(ctx, code, t.own)
+}
+
+// own uses the job's worker.
+func (t *researchTools) own(ctx context.Context, code string, timeout time.Duration) (*lean.Result, error) {
+	return t.j.p.check.Query(ctx, t.base, code, timeout)
+}
+
+// detached returns as soon as ctx ends but lets Lean finish: a canceled
+// command would cost the worker.
+func detached(ctx context.Context, code string, run func(context.Context, string, time.Duration) (*lean.Result, error)) (*lean.Result, error) {
 	type result struct {
 		res *lean.Result
 		err error
 	}
 	ch := make(chan result, 1)
 	go func() {
-		res, err := t.j.p.check.Query(context.WithoutCancel(ctx), t.base, code, toolTimeout)
+		res, err := run(context.WithoutCancel(ctx), code, toolTimeout)
 		ch <- result{res, err}
 	}()
 	select {

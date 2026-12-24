@@ -124,6 +124,9 @@ type Request struct {
 	// Tools the model may call; the response then may carry ToolCalls
 	// (FinishReason "tool_calls") instead of a final answer.
 	Tools []Tool
+	// WebSearch lets the provider search the web while it answers; only for
+	// models with CanSearchWeb.
+	WebSearch bool
 	// OnProgress, if set, makes the call stream and is invoked as output
 	// arrives (from the HTTP goroutine; keep it fast). The Response is the
 	// same as without streaming.
@@ -277,7 +280,7 @@ func NewClientFromEnv() (*Client, error) {
 type wireRequest struct {
 	Model           string          `json:"model"`
 	Messages        []Message       `json:"messages"`
-	Tools           []Tool          `json:"tools,omitempty"`
+	Tools           []any           `json:"tools,omitempty"`
 	ReasoningEffort Effort          `json:"reasoning_effort,omitempty"`
 	MaxTokens       int             `json:"max_tokens,omitempty"`
 	ResponseFormat  *responseFormat `json:"response_format,omitempty"`
@@ -334,7 +337,12 @@ func (c *Client) chat(ctx context.Context, req Request) (*Response, error) {
 		ReasoningEffort: effort,
 		MaxTokens:       maxTokens,
 		Temperature:     req.Temperature,
-		Tools:           req.Tools,
+	}
+	for _, t := range req.Tools {
+		wr.Tools = append(wr.Tools, t)
+	}
+	if req.WebSearch {
+		wr.Tools = append(wr.Tools, webSearchTool)
 	}
 	if req.JSON {
 		wr.ResponseFormat = &responseFormat{Type: "json_object"}

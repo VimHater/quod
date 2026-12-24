@@ -106,6 +106,8 @@ type AttemptRecord struct {
 	Free bool `json:"free,omitempty"`
 	// Informed: the model had the research notes (see Research).
 	Informed bool `json:"informed,omitempty"`
+	// Web: among them a solution from the web.
+	Web bool `json:"web,omitempty"`
 }
 
 // Result of a whole job.
@@ -152,7 +154,7 @@ const (
 	EvTimedOut       EventType = "timed_out"  // statement time limit reached
 	EvPlanning       EventType = "planning"   // outline stage started
 	EvPlanned        EventType = "planned"    // an outline was accepted, or the assembled proof verified
-	EvResearch       EventType = "research"   // the search for library lemmas started or ended (Message)
+	EvResearch       EventType = "research"   // a search of the web or the library started or ended (Message)
 	EvStepDone       EventType = "step_done"  // an outline step was proved or given up
 	EvTiming         EventType = "timing"     // time spent per step (Message), just before done
 	EvDone           EventType = "done"

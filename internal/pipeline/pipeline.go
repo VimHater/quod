@@ -88,6 +88,12 @@ type Options struct {
 	// of the library's theorems; without one it searches by name only.
 	Research bool
 	Library  *Library
+	// Lookup runs research's library lookups outside of the job's own Lean
+	// worker, where they would wait for proof checks. nil = use that one.
+	Lookup Lookup
+	// WebModel, if set, searches the web for a known solution alongside the
+	// proof search (see research.go). The statement leaves the server.
+	WebModel string
 }
 
 func (o Options) withDefaults() Options {
@@ -588,7 +594,7 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	j.mu.Lock()
 	sr.Status = StatusProved
 	sr.Proof = o.Attempt.FullBody()
-	sr.Research.noteUsed(sr.Proof)
+	sr.Research.noteUsed(sr.Proof, sr.Attempts)
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
 	sr.Lemmas = j.usedLemmas(sr)
@@ -925,10 +931,11 @@ func (j *job) search(ctx context.Context, sr *StatementResult, stmt lean.Stateme
 func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statementTarget, lemmas []llm.Lemma) (*lean.Outcome, error) {
 	stmt := tgt.stmt
 	in := llm.ProveInput{Name: stmt.Name, Signature: stmt.Signature, Text: sr.Text, Context: lemmas}
-	if j.p.opts.Research {
-		r := j.startResearch(ctx, sr, tgt, in)
-		defer r.stop()
-		in.Notes = r.notes
+	var research *researchRun
+	if j.p.opts.Research || j.p.opts.WebModel != "" {
+		research = j.startResearch(ctx, sr, tgt, in)
+		defer research.stop()
+		in.Notes = research.notes
 	}
 	failed := &failedSet{m: map[string]string{}}
 	sessionNo := 0
@@ -938,7 +945,9 @@ func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statemen
 			return o, err
 		}
 	}
-	o, err := j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
+	o, err := j.withHints(ctx, sr, tgt, in, research, failed, func(ctx context.Context) (*lean.Outcome, error) {
+		return j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
+	})
 	if err != nil || o != nil {
 		return o, err
 	}
@@ -1195,15 +1204,15 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 	// A model list rotates across sessions; each session keeps one model.
 	st.Spec.Model = llm.PickModel(st.Spec.Model, sn-1)
 	sess := j.p.agent.NewProofSessionWith(in, st.Spec)
-	n := 0            // attempt records so far
-	informed := false // knows what research found
+	n := 0      // attempt records so far
+	known := "" // what the model was told of the research
 	// acc collects LLM usage until the next record.
 	var acc AttemptRecord
 	newRec := func(body string) AttemptRecord {
 		n++
 		r := acc
 		acc = AttemptRecord{}
-		r.Informed = informed
+		r.Informed, r.Web = known != "", strings.Contains(known, webNotes)
 		r.Stage, r.Session, r.N, r.Model, r.Effort, r.Body = st.Name, sn, n, st.Spec.Model, effortName(st.Spec.Effort), body
 		return r
 	}
@@ -1254,12 +1263,7 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 		if round > 1 && firstFailed != nil {
 			firstFailed()
 		}
-		if !informed && in.Notes != nil {
-			if notes := in.Notes(); notes != "" {
-				sess.AddNotes(notes)
-				informed = true
-			}
-		}
+		known = addNotes(sess, in.Notes, known)
 		t0 := time.Now()
 		lastEmit := t0
 		var progMu sync.Mutex

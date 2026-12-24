@@ -19,7 +19,7 @@ const allowed = (m) => ALLOWED_MODEL.test(m);
 const CONFIG = window.QUOD_CONFIG || {};
 
 const DEFAULTS = {
-  confirm: false, split: true, explain: true,
+  confirm: false, web: true, split: true, explain: true,
   attempts: 0, parallel: 0, parallelStatements: 0, budget: 0,
   plan: "", planAttempts: 0, feedback: false,
   chatProver: "", chatAux: "", // "" = the server default, limited to allowed models
@@ -89,6 +89,7 @@ function compactJob(job, splitText) {
     index: s.index, name: s.name, text: s.text, signature: s.signature, back_translation: s.back_translation,
     formalization_notes: s.formalization_notes, answer: s.answer, negation: s.negation, status: s.status,
     back_summary: s.back_summary, checks: s.checks, walkthrough: s.walkthrough, proof: s.proof, lemmas: s.lemmas, explanation: s.explanation,
+    research: s.research?.web?.used ? { web: { used: true, found: s.research.web.found, sources: s.research.web.sources } } : undefined,
     error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
     attempts: { length: (s.attempts || []).length },
   }));
@@ -889,6 +890,13 @@ function renderFinal(x, job) {
       actions.append(btn, copyButton(() => s.proof, "Copy " + what));
       c.extra.append(actions, pre);
     }
+    const web = s.research?.web;
+    if (web?.used && web.sources?.length) {
+      c.extra.append(el("div", { class: "lemmas" },
+        el("p", { class: "muted small-note" }, web.found === "similar" ? "The prover had a solution of a similar problem from the web as a hint:" : "The prover had a published solution from the web as a hint:"),
+        el("ul", {}, ...web.sources.filter((u) => /^https?:\/\//.test(u)).map((u) => el("li", {},
+          el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, u.replace(/^https?:\/\/(www\.)?/, "")))))));
+    }
     if (s.lemmas?.length) {
       c.extra.append(el("div", { class: "lemmas" }, el("p", { class: "muted small-note" }, "Uses what you proved earlier:"),
         el("ul", {}, ...s.lemmas.map((l) => {
@@ -1134,6 +1142,7 @@ function jobOptions() {
   if (!prover || !aux) throw new Error("This server offers no GPT or DeepSeek model.");
   const options = { prover_model: prover, aux_model: aux };
   if ($("#confirm-toggle").checked) options.confirm = true;
+  if (models.web_search && $("#web-toggle").checked) options.web = true;
   if (!settings.split) options.no_split = true;
   if (!settings.explain) options.no_explain = true;
   if (settings.attempts > 0) options.attempts = Number(settings.attempts);
@@ -1442,6 +1451,7 @@ function renderMemoryTab() {
 
 function fillModelSelects() {
   $("#tab-mathlib").hidden = !models?.mathlib_search;
+  $("#web-pick").hidden = !models?.web_search;
   renderMemoryTab();
   $("#attach").hidden = !models?.vision_model;
   fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");
@@ -1483,6 +1493,7 @@ form.addEventListener("submit", (e) => {
   }
   saveSettings(settings);
   $("#confirm-toggle").checked = !!settings.confirm;
+  $("#web-toggle").checked = !!settings.web;
   $("#settings").close();
 });
 
@@ -1625,6 +1636,8 @@ $("#input").addEventListener("keydown", (e) => {
 });
 $("#confirm-toggle").checked = !!settings.confirm;
 $("#confirm-toggle").addEventListener("change", (e) => { settings.confirm = e.target.checked; saveSettings(settings); });
+$("#web-toggle").checked = !!settings.web;
+$("#web-toggle").addEventListener("change", (e) => { settings.web = e.target.checked; saveSettings(settings); });
 $("#new-job").addEventListener("click", () => { clearThread(); document.body.classList.remove("show-jobs"); $("#input").focus(); });
 $("#refresh-jobs").addEventListener("click", refreshJobs);
 $("#clear-history").addEventListener("click", async () => {

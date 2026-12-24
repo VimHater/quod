@@ -32,52 +32,54 @@ import (
 
 func main() {
 	var (
-		addr        = flag.String("addr", "127.0.0.1:8080", "listen address")
-		leanDir     = flag.String("lean-dir", "lean_env", "Lake project with Mathlib")
-		envFile     = flag.String("env", ".env", "dotenv file (provider keys, PROVER_MODEL, AUX_MODEL)")
-		authMode    = flag.String("auth", "keys", "client authentication: keys (server-issued access keys) | none (development only)")
-		dbPath      = flag.String("db", "quod.db", "SQLite database with access keys (manage with: quod-admin keys ...)")
-		proxies     = flag.String("trusted-proxies", "", "comma-separated CIDRs/addresses of reverse proxies whose CF-Connecting-IP / X-Forwarded-For are trusted (e.g. 127.0.0.1,::1 for a local cloudflared)")
-		corsOrigins = flag.String("cors-origins", "", "comma-separated browser origins allowed to call the API (e.g. https://user.github.io)")
-		sessionKey  = flag.String("session-key", "", "issue short-lived sessions (POST /v1/session) to browsers that pass a Cloudflare Turnstile check, acting as the access key with this name (needs QUOD_TURNSTILE_SECRET); empty = off")
-		sessionTTL  = flag.Duration("session-ttl", time.Hour, "lifetime of a session from -session-key")
-		userKey     = flag.String("user-key", "", "let people sign in with GitHub/Google (needs -public-url and QUOD_GITHUB_CLIENT_ID/_SECRET and/or QUOD_GOOGLE_CLIENT_ID/_SECRET); signed-in users get the limits of the access key with this name, counted per user; empty = off")
-		publicURL   = flag.String("public-url", "", "the server's public base URL, e.g. https://host; sign-in callbacks are <public-url>/v1/auth/<provider>/callback")
-		loginTTL    = flag.Duration("login-ttl", 30*24*time.Hour, "how long a sign-in lasts")
-		rateUnauth  = flag.Float64("rate-unauth", 20, "requests per minute per client IP without a valid key")
-		rateKey     = flag.Float64("rate-key", 120, "requests per minute per access key")
-		maxJobsKey  = flag.Int("max-jobs-per-key", 2, "queued + running jobs per access key")
-		maxStreams  = flag.Int("max-streams-per-key", 8, "open event streams per access key")
-		workers     = flag.Int("workers", 2, "warm Lean REPL workers; each job leases one and it is discarded afterwards (~0.5-1GB private RAM each + ~5GB shared)")
-		sandboxKind = flag.String("sandbox", "bwrap", "Lean process isolation: bwrap | none (none only for trusted input)")
-		chatWorkers = flag.Int("chat-workers", 1, "extra Lean workers for the chat assistant (Mathlib search, running snippets); 0 = the assistant has no Lean")
-		chatMem     = flag.String("chat-sandbox-mem", "4G", "memory limit per chat worker; empty = none")
-		sandboxMem  = flag.String("sandbox-mem", "10G", "memory limit per Lean worker (systemd scope); empty = none")
-		sandboxPids = flag.Int("sandbox-tasks", 256, "process/thread limit per Lean worker; 0 = none")
-		maxRunning  = flag.Int("max-running", 2, "jobs running at once")
-		maxQueued   = flag.Int("max-queued", 32, "jobs waiting before 429")
-		model       = flag.String("model", "", "prover model, PROVIDER:MODEL (deepseek, 9router, openai, anthropic; default: PROVER_MODEL, else deepseek-flash)")
-		auxModel    = flag.String("aux-model", "", "model for splitting, formalizing, back-translation and explanations (default: AUX_MODEL, else deepseek-flash)")
-		allowCLI    = flag.Bool("allow-claude-cli", false, "allow claude-cli: models (the logged-in Claude Code subscription of the account running the server); personal use only: never on a server other people have keys for")
-		claudeBin   = flag.String("claude-bin", "claude", "Claude Code CLI for claude-cli: models")
-		allowProver = flag.String("allowed-provers", "", "extra prover models clients may choose per job, comma-separated (default: ALLOWED_PROVERS; the default prover is always allowed)")
-		visionModel = flag.String("vision-model", "", "model that reads images of problems (POST /v1/transcribe), e.g. 9router:cx/gpt-6.2-sol (default: VISION_MODEL; empty = off)")
-		allowAux    = flag.String("allowed-aux", "", "extra aux models clients may choose per job, comma-separated (default: ALLOWED_AUX; the default aux model is always allowed)")
-		effort      = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
-		stagesArg   = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
-		noAuto      = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
-		noHints     = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
-		research    = flag.Bool("research", false, "search Mathlib for useful lemmas alongside each proof search (jobs can choose with \"research\")")
-		namesDir    = flag.String("names-cache", "", "directory for the cached declaration-name index (default ~/.quod/names)")
-		jobBudget   = flag.Float64("job-budget", 0.25, "default USD budget per job")
-		maxBudget   = flag.Float64("max-job-budget", 1.00, "max USD budget a client may request")
-		dailyBudget = flag.Float64("daily-budget", 5.00, "USD cap across all jobs per UTC day (<0 = unlimited)")
-		jobTimeout  = flag.Duration("job-timeout", 30*time.Minute, "max duration of one job")
-		formTries   = flag.Int("formalize-attempts", 0, "Lean-rejected formalizations before giving up (default 3)")
-		noPlan      = flag.Bool("no-plan", false, "no proof-outline stage after the ladder fails")
-		stmtTimeout = flag.Duration("stmt-timeout", 0, "time limit for proof search per statement (0 = none)")
-		grace       = flag.Duration("grace", 30*time.Second, "on shutdown, wait this long for running jobs")
-		verify      = flag.Bool("verify", true, "independently re-check every proof in fresh sandboxes (kernel + axiom audit)")
+		addr            = flag.String("addr", "127.0.0.1:8080", "listen address")
+		leanDir         = flag.String("lean-dir", "lean_env", "Lake project with Mathlib")
+		envFile         = flag.String("env", ".env", "dotenv file (provider keys, PROVER_MODEL, AUX_MODEL)")
+		authMode        = flag.String("auth", "keys", "client authentication: keys (server-issued access keys) | none (development only)")
+		dbPath          = flag.String("db", "quod.db", "SQLite database with access keys (manage with: quod-admin keys ...)")
+		proxies         = flag.String("trusted-proxies", "", "comma-separated CIDRs/addresses of reverse proxies whose CF-Connecting-IP / X-Forwarded-For are trusted (e.g. 127.0.0.1,::1 for a local cloudflared)")
+		corsOrigins     = flag.String("cors-origins", "", "comma-separated browser origins allowed to call the API (e.g. https://user.github.io)")
+		sessionKey      = flag.String("session-key", "", "issue short-lived sessions (POST /v1/session) to browsers that pass a Cloudflare Turnstile check, acting as the access key with this name (needs QUOD_TURNSTILE_SECRET); empty = off")
+		sessionTTL      = flag.Duration("session-ttl", time.Hour, "lifetime of a session from -session-key")
+		userKey         = flag.String("user-key", "", "let people sign in with GitHub/Google (needs -public-url and QUOD_GITHUB_CLIENT_ID/_SECRET and/or QUOD_GOOGLE_CLIENT_ID/_SECRET); signed-in users get the limits of the access key with this name, counted per user; empty = off")
+		publicURL       = flag.String("public-url", "", "the server's public base URL, e.g. https://host; sign-in callbacks are <public-url>/v1/auth/<provider>/callback")
+		loginTTL        = flag.Duration("login-ttl", 30*24*time.Hour, "how long a sign-in lasts")
+		rateUnauth      = flag.Float64("rate-unauth", 20, "requests per minute per client IP without a valid key")
+		rateKey         = flag.Float64("rate-key", 120, "requests per minute per access key")
+		maxJobsKey      = flag.Int("max-jobs-per-key", 2, "queued + running jobs per access key")
+		maxStreams      = flag.Int("max-streams-per-key", 8, "open event streams per access key")
+		workers         = flag.Int("workers", 2, "warm Lean REPL workers; each job leases one and it is discarded afterwards (~0.5-1GB private RAM each + ~5GB shared)")
+		sandboxKind     = flag.String("sandbox", "bwrap", "Lean process isolation: bwrap | none (none only for trusted input)")
+		chatWorkers     = flag.Int("chat-workers", 1, "extra Lean workers for the chat assistant (Mathlib search, running snippets); 0 = the assistant has no Lean")
+		chatMem         = flag.String("chat-sandbox-mem", "4G", "memory limit per chat or research worker; empty = none")
+		sandboxMem      = flag.String("sandbox-mem", "10G", "memory limit per Lean worker (systemd scope); empty = none")
+		sandboxPids     = flag.Int("sandbox-tasks", 256, "process/thread limit per Lean worker; 0 = none")
+		maxRunning      = flag.Int("max-running", 2, "jobs running at once")
+		maxQueued       = flag.Int("max-queued", 32, "jobs waiting before 429")
+		model           = flag.String("model", "", "prover model, PROVIDER:MODEL (deepseek, 9router, openai, anthropic; default: PROVER_MODEL, else deepseek-flash)")
+		auxModel        = flag.String("aux-model", "", "model for splitting, formalizing, back-translation and explanations (default: AUX_MODEL, else deepseek-flash)")
+		allowCLI        = flag.Bool("allow-claude-cli", false, "allow claude-cli: models (the logged-in Claude Code subscription of the account running the server); personal use only: never on a server other people have keys for")
+		claudeBin       = flag.String("claude-bin", "claude", "Claude Code CLI for claude-cli: models")
+		allowProver     = flag.String("allowed-provers", "", "extra prover models clients may choose per job, comma-separated (default: ALLOWED_PROVERS; the default prover is always allowed)")
+		visionModel     = flag.String("vision-model", "", "model that reads images of problems (POST /v1/transcribe), e.g. 9router:cx/gpt-6.2-sol (default: VISION_MODEL; empty = off)")
+		allowAux        = flag.String("allowed-aux", "", "extra aux models clients may choose per job, comma-separated (default: ALLOWED_AUX; the default aux model is always allowed)")
+		effort          = flag.String("effort", "", "single stage at this effort (none|low|high|max) instead of the ladder")
+		stagesArg       = flag.String("stages", strings.Join(pipeline.DefaultStageNames, ","), "proof-search ladder: comma-separated presets (fast, tools, tools-low, think, deep, deep-tools)")
+		noAuto          = flag.Bool("no-auto", false, "skip trying automation tactics before the LLM")
+		noHints         = flag.Bool("no-name-hints", false, "do not suggest similar declaration names for unknown identifiers")
+		research        = flag.Bool("research", false, "search Mathlib for useful lemmas alongside each proof search (jobs can choose with \"research\")")
+		webModel        = flag.String("web-model", "", "model that searches the web for known solutions when a job asks for it, e.g. 9router:cx/gpt-6.2-sol (only GPT through 9router can); empty = not offered. Statements then reach the search provider")
+		researchWorkers = flag.Int("research-workers", 2, "extra Lean workers for the lookups of -research, limited by -chat-sandbox-mem; 0 = use the worker of the job, where they wait for proof checks")
+		namesDir        = flag.String("names-cache", "", "directory for the cached declaration-name index (default ~/.quod/names)")
+		jobBudget       = flag.Float64("job-budget", 0.25, "default USD budget per job")
+		maxBudget       = flag.Float64("max-job-budget", 1.00, "max USD budget a client may request")
+		dailyBudget     = flag.Float64("daily-budget", 5.00, "USD cap across all jobs per UTC day (<0 = unlimited)")
+		jobTimeout      = flag.Duration("job-timeout", 30*time.Minute, "max duration of one job")
+		formTries       = flag.Int("formalize-attempts", 0, "Lean-rejected formalizations before giving up (default 3)")
+		noPlan          = flag.Bool("no-plan", false, "no proof-outline stage after the ladder fails")
+		stmtTimeout     = flag.Duration("stmt-timeout", 0, "time limit for proof search per statement (0 = none)")
+		grace           = flag.Duration("grace", 30*time.Second, "on shutdown, wait this long for running jobs")
+		verify          = flag.Bool("verify", true, "independently re-check every proof in fresh sandboxes (kernel + axiom audit)")
 	)
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -171,6 +173,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "server:", err)
 		os.Exit(2)
 	}
+	if *webModel != "" {
+		if !llm.CanSearchWeb(*webModel) {
+			fatal(log, "-web-model", fmt.Errorf("%q cannot search the web", *webModel))
+		}
+		if err := router.Check(*webModel); err != nil {
+			fatal(log, "-web-model", err)
+		}
+	}
 	*model = prover
 	models := llm.ModelsFor(prover, aux)
 	allowedProvers := splitList(firstNonEmpty(*allowProver, os.Getenv("ALLOWED_PROVERS")))
@@ -248,19 +258,33 @@ func main() {
 	if err != nil {
 		fatal(log, "lean pool", err)
 	}
-	var chatLean jobs.ChatLean
-	if *chatWorkers > 0 {
+	// Workers of their own, so that neither the chat nor research waits for
+	// a job's proof checks, or the other way round.
+	scratch := func(name string, size int) *lean.Scratch {
+		if size <= 0 {
+			return nil
+		}
 		csb := sb
 		if sb.Kind != lean.SandboxNone {
 			csb.MemoryMax = *chatMem
 		}
-		cp, err := lean.NewPool(sigCtx, lean.PoolConfig{
-			Config: lean.Config{ProjectDir: *leanDir, Sandbox: csb}, Size: *chatWorkers, MaxCommands: 500, Logger: log.With("pool", "chat")})
+		p, err := lean.NewPool(sigCtx, lean.PoolConfig{
+			Config: lean.Config{ProjectDir: *leanDir, Sandbox: csb}, Size: size, MaxCommands: 500, Logger: log.With("pool", name)})
 		if err != nil {
-			fatal(log, "lean chat pool", err)
+			fatal(log, "lean "+name+" pool", err)
 		}
-		defer cp.Close()
-		chatLean = lean.Scratch{Pool: cp}
+		return &lean.Scratch{Pool: p}
+	}
+	var chatLean jobs.ChatLean
+	if c := scratch("chat", *chatWorkers); c != nil {
+		defer c.Pool.Close()
+		chatLean = c
+	}
+	var lookup pipeline.Lookup
+	if l := scratch("research", *researchWorkers); l != nil {
+		defer l.Pool.Close()
+		l.Wait = 45 * time.Second
+		lookup = l
 	}
 	log.Info("Lean ready", "startup", time.Since(t0).Round(100*time.Millisecond))
 
@@ -312,12 +336,14 @@ func main() {
 		Verifier:    verifier,
 		Suggester:   suggester,
 		Library:     library,
+		Lookup:      lookup,
 		Models:      models,
 		LeanVersion: leanVersion(*leanDir),
 		History:     history,
 	}, jobs.Config{
 		MaxRunning:        *maxRunning,
 		Research:          *research,
+		WebModel:          *webModel,
 		MaxQueued:         *maxQueued,
 		MaxActivePerKey:   *maxJobsKey,
 		DefaultBudgetUSD:  *jobBudget,

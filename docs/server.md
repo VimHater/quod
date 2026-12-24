@@ -241,6 +241,16 @@ Pick the server with `-s URL` before the command (for example
   It uses the chat's Lean workers, so it is off with `-chat-workers 0`
   (`GET /v1/models` has `mathlib_search`); at most 2 searches run at once per
   client. The page has it as the "Search Mathlib" tab.
+- **Web search:** with `-web-model 9router:cx/gpt-6.2-sol` a job can ask
+  (`"web": true`) for a search of the web for a published solution, which
+  starts when its proof search has run for 20 s (see
+  [how it works](how-it-works.md)). It needs no search key: the model's
+  provider searches. Only GPT through 9router can do it, and the statement
+  leaves the server. `GET /v1/models` has `web_search`; the page then shows a
+  "Search the web" switch, on by default.
+- **Research:** the search of Mathlib during hard proofs (`-research`, or
+  `"research": true` in a job) looks things up on `-research-workers` (default
+  2, about 0.5 GB of RAM each; 0 = the job's own worker).
 - **Deleting:** `DELETE /v1/jobs/{id}` deletes one finished job of the
   caller, `DELETE /v1/jobs` all of them; an active job gives `409
   job_active` (cancel it first).

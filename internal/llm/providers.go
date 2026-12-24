@@ -130,6 +130,9 @@ func (r *Router) Chat(ctx context.Context, req Request) (*Response, error) {
 	if l := ModelList(req.Model); len(l) > 1 {
 		req.Model = l[int((r.next.Add(1)-1)%uint64(len(l)))]
 	}
+	if req.WebSearch && !CanSearchWeb(req.Model) {
+		return nil, fmt.Errorf("model %q cannot search the web", req.Model)
+	}
 	provider, model := SplitModel(req.Model)
 	c := r.Providers[provider]
 	if c == nil {

@@ -76,8 +76,11 @@ type Options struct {
 	// Research turns the search for library lemmas alongside the proof
 	// search on or off; nil means the server's default.
 	Research *bool `json:"research,omitempty"`
-	Attempts int   `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
-	Parallel int   `json:"parallel,omitempty"` // if > 0: sessions in every stage
+	// Web also searches the web for a known solution, if the server offers
+	// that (ModelChoices.WebSearch). The statement leaves the server.
+	Web      bool `json:"web,omitempty"`
+	Attempts int  `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
+	Parallel int  `json:"parallel,omitempty"` // if > 0: sessions in every stage
 	// ParallelStatements, if > 0, is how many independent statements run at
 	// once (1 = in order, each seeing every earlier one).
 	ParallelStatements int `json:"parallel_statements,omitempty"`

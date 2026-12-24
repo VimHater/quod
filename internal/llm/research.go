@@ -45,7 +45,12 @@ func (a *Agent) Research(ctx context.Context, spec ModelSpec, in ProveInput, run
 		return nil, err
 	}
 	var note ResearchNote
-	if err := unmarshalLenient(resp.Content, &note); err != nil {
+	text := resp.Content
+	// Some replies say a sentence before or after the JSON.
+	if from, to := strings.Index(text, "{"), strings.LastIndex(text, "}"); from >= 0 && to > from {
+		text = text[from : to+1]
+	}
+	if err := unmarshalLenient(text, &note); err != nil {
 		return nil, fmt.Errorf("research: %w", err)
 	}
 	return &note, nil

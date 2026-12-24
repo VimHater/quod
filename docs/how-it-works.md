@@ -78,6 +78,17 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   those go into the Lean file. After a Mathlib upgrade, regenerate
   `concepts.txt`; stored lemmas that no longer load are skipped.
 
+- **Web search** (`Options.WebModel`; job option `web`, offered with
+  `-web-model`). When a proof search has run for 20 s, a model that can search
+  the web (GPT through 9router, which needs no search key) looks for a
+  published solution of the problem. What it finds is written up as notes,
+  with the pages it used. Two sessions that know the notes start at once
+  (stage `web`), and every later attempt and outline gets them too. They are
+  only a hint: the proof is checked like any other. If the attempt that
+  succeeded knew them, the statement's `research.web.used` is set and the page
+  shows the sources. The statement is sent to the search provider, so the page
+  has a switch for it. Benchmarks on published problems measure this feature
+  as finding the solution, not as proving ability.
 - **Research** (`Options.Research`, `pipeline/research.go`; off by default,
   `-research` or job option `research`). When a proof search has run for 20 s,
   one more model call looks for Mathlib lemmas the proof could use: by the
@@ -86,11 +97,12 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   (`#harness_dump_theorems`, cached in `~/.quod/names`); it runs on this
   server and is ranked without a model. After at most 14 lookups or 100 s the
   model names up to 8 lemmas and a proof idea. Lemmas that do not exist are
-  dropped and the others are shown with Lean's own statement. Every attempt
+  dropped and the others are shown with Lean's own statement. Lookups run on
+  Lean workers of their own (`-research-workers`, default 2), so they do not
+  wait for proof checks. Every attempt
   and outline that starts later gets these notes; no attempt waits for them.
   A statement's `research` holds what was found and which lemmas the final
-  proof names; an attempt's `informed` says whether it had the notes. No web
-  search yet.
+  proof names; an attempt's `informed` says whether it had notes.
 - **Statements given in Lean.** If the input is exactly one Lean
   declaration (`theorem`/`lemma`/`example`, binders, `: <prop>`, optionally
   `:= <proof>`, possibly in a lean code fence), it is not split or
