@@ -217,7 +217,7 @@ function describe(ev) {
       const model = a.model ? " " + a.model : "";
       return [a.verified ? "ok" : "", `${tag}[${a.stage}${model}] attempt ${a.session}.${a.n} ${status}  (llm ${secs(a.llm_time)}s, ${a.reasoning_tokens || 0} thinking tok${tools}, lean ${ms(a.lean_time)}ms, ${money(a.cost_usd)})`];
     }
-    case "stage": case "automation": case "thinking": return ["dim", tag + ev.message];
+    case "stage": case "automation": case "thinking": case "research": case "repair": return ["dim", tag + ev.message];
     case "restarted": case "gave_up": case "timed_out": return ["warn", tag + ev.message];
     case "planning": case "planned": case "step_done": return ["", tag + ev.message];
     case "proved": return ["ok", `${tag}PROVED`];

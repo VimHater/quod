@@ -33,6 +33,7 @@ func TestLooksLikeProse(t *testing.T) {
 		t.Error("prose not detected")
 	}
 	for _, code := range []string{
+		"have h := span_eq_top (R := ℝ) I hI card",
 		"intro x hx\nnlinarith [sq_nonneg (x - 1), sq_nonneg (x + 1)]",
 		"-- the key step is to show that the sum of the squares is positive\nhave h : 0 < x ^ 2 + 1 := by positivity\nlinarith",
 		"rcases Nat.even_or_odd n with ⟨k, rfl⟩ | ⟨k, rfl⟩ <;> ring_nf <;> omega",

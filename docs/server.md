@@ -21,7 +21,7 @@ Back to the [README](../README.md).
 | `POST /v1/transcribe` | `{"images": ["data:image/png;base64,..."]}` (1-4 PNG/JPEG/WebP/GIF, 5 MB each) → `{"text": ...}`: the problem in the images as Markdown with LaTeX, for the client to check and send as a job; 422 `no_problem` if there is none. Needs `-vision-model` (or `VISION_MODEL`), e.g. `9router:cx/gpt-6.2-sol`; charged like a job's LLM calls, and a key with a daily job cap gets 3 readings per job |
 | `GET /healthz`, `GET /readyz` | public; liveness and readiness only (`{"ready": true}`), no stats |
 
-Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `parallel_statements`, `no_split`, `no_explain`,
+Job options: `confirm`, `budget_usd`, `attempts`, `parallel`, `parallel_statements`, `no_split`, `no_explain`, `no_repair`,
 `prover_model`, `aux_model`, and for proof outlines `plan` (`after` = when
 the ladder fails, `first`, `off`; empty = server default, `after` unless the
 server runs with `-no-plan`), `plan_attempts` (clamped to 5),

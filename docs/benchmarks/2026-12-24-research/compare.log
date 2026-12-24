@@ -1,0 +1,59 @@
+15:38:19 started g3-02-imo2026p2 round 1 web (job 2ln6canp7cvf34mp)
+15:39:19   ... g3-02-imo2026p2 round 1 web: running, 60s, 0 attempts
+15:40:19   ... g3-02-imo2026p2 round 1 web: running, 120s, 1 attempts
+15:41:19   ... g3-02-imo2026p2 round 1 web: running, 180s, 5 attempts
+15:42:19   ... g3-02-imo2026p2 round 1 web: running, 240s, 6 attempts
+15:43:19   ... g3-02-imo2026p2 round 1 web: running, 300s, 9 attempts
+15:44:19   ... g3-02-imo2026p2 round 1 web: running, 360s, 13 attempts
+15:45:19   ... g3-02-imo2026p2 round 1 web: running, 420s, 14 attempts
+15:46:19   ... g3-02-imo2026p2 round 1 web: running, 480s, 14 attempts
+15:47:19   ... g3-02-imo2026p2 round 1 web: running, 540s, 16 attempts
+15:48:19   ... g3-02-imo2026p2 round 1 web: running, 600s, 18 attempts
+15:48:24 g3-02-imo2026p2 round 1 web: NOT PROVED -s by None, 18 attempts (9 with notes); notes at 37s, 0 lemmas, used [], web exact https://eulersolve.org/imo/2026/2/
+15:48:24 started t5-02-isl2025a2 round 1 web (job rmryvw3t4cxmto6a)
+15:49:19   ... t5-02-isl2025a2 round 1 web: running, 56s, 0 attempts
+15:50:19   ... t5-02-isl2025a2 round 1 web: running, 116s, 1 attempts
+15:51:19   ... t5-02-isl2025a2 round 1 web: running, 176s, 7 attempts
+15:52:05 t5-02-isl2025a2 round 1 web: proved 199s by fast 2.2 (had notes), 11 attempts (4 with notes); notes at 39s, 0 lemmas, used [], web exact https://imo-mathivoire.org/shortlists/IMO2025SL.pdf#page=14 https://imo-mathivoire.org/shortlists/IMO2025SL.pdf#page=15
+15:52:05 started g4-04-imo2013p4 round 1 web (job epgp44mbv7bsco5e)
+15:52:19   ... g4-04-imo2013p4 round 1 web: running, 14s, 0 attempts
+15:53:19   ... g4-04-imo2013p4 round 1 web: running, 74s, 0 attempts
+15:54:19   ... g4-04-imo2013p4 round 1 web: running, 134s, 3 attempts
+15:55:19   ... g4-04-imo2013p4 round 1 web: running, 194s, 7 attempts
+15:56:19   ... g4-04-imo2013p4 round 1 web: running, 254s, 12 attempts
+15:57:19   ... g4-04-imo2013p4 round 1 web: running, 314s, 16 attempts
+15:58:19   ... g4-04-imo2013p4 round 1 web: running, 374s, 19 attempts
+15:59:19   ... g4-04-imo2013p4 round 1 web: running, 434s, 19 attempts
+16:00:19   ... g4-04-imo2013p4 round 1 web: running, 494s, 22 attempts
+16:01:19   ... g4-04-imo2013p4 round 1 web: running, 554s, 24 attempts
+16:02:09 g4-04-imo2013p4 round 1 web: NOT PROVED -s by None, 24 attempts (14 with notes); notes at 40s, 0 lemmas, used [], web exact https://math.imo-official.org/problems/IMO2013SL.pdf#page=39 https://www.cut-the-knot.org/m/Geometry/IMO2013_4.shtml
+16:02:09 started g4-05-imo2014p4 round 1 web (job dhhtcj6luz5jkngg)
+16:02:19   ... g4-05-imo2014p4 round 1 web: running, 11s, 0 attempts
+16:03:19   ... g4-05-imo2014p4 round 1 web: running, 71s, 1 attempts
+16:04:19   ... g4-05-imo2014p4 round 1 web: running, 131s, 3 attempts
+16:05:19   ... g4-05-imo2014p4 round 1 web: running, 191s, 5 attempts
+16:06:19   ... g4-05-imo2014p4 round 1 web: running, 251s, 9 attempts
+16:07:19   ... g4-05-imo2014p4 round 1 web: running, 311s, 13 attempts
+16:08:19   ... g4-05-imo2014p4 round 1 web: running, 371s, 16 attempts
+16:09:19   ... g4-05-imo2014p4 round 1 web: running, 431s, 19 attempts
+16:10:19   ... g4-05-imo2014p4 round 1 web: running, 491s, 21 attempts
+16:11:19   ... g4-05-imo2014p4 round 1 web: running, 551s, 23 attempts, web: exact
+16:11:33 g4-05-imo2014p4 round 1 web: proved 538s by web 102.3 (had notes), 23 attempts (14 with notes); notes at 40s, 0 lemmas, used [], web exact https://math.imo-official.org/problems/IMO2014SL.pdf#page=51 https://www.nymathcircle.org/static/docs/Student%20Work/HSCStudents.pdf#page=5
+16:11:33 started t5-05-isl2025n5 round 1 web (job lodzmkil6oflpial)
+16:12:19   ... t5-05-isl2025n5 round 1 web: running, 46s, 0 attempts
+16:13:19   ... t5-05-isl2025n5 round 1 web: running, 106s, 1 attempts
+16:14:19   ... t5-05-isl2025n5 round 1 web: running, 166s, 7 attempts
+16:15:19   ... t5-05-isl2025n5 round 1 web: running, 226s, 13 attempts
+16:16:19   ... t5-05-isl2025n5 round 1 web: running, 286s, 26 attempts
+16:17:19   ... t5-05-isl2025n5 round 1 web: running, 346s, 30 attempts
+16:17:58 t5-05-isl2025n5 round 1 web: proved 366s by web 101.3 (had notes), 32 attempts (23 with notes); notes at 39s, 0 lemmas, used [], web exact https://imo-mathivoire.org/shortlists/IMO2025SL.pdf#page=91 https://www.imo-mathivoire.org/problemes/2025/ISL-2025-N5/
+16:17:58 started g4-03-imo2012p5 round 1 web (job h46xgei27ip73irz)
+16:18:19   ... g4-03-imo2012p5 round 1 web: running, 21s, 0 attempts
+16:19:19   ... g4-03-imo2012p5 round 1 web: running, 81s, 0 attempts
+16:20:19   ... g4-03-imo2012p5 round 1 web: running, 141s, 2 attempts, web: exact
+16:20:23 g4-03-imo2012p5 round 1 web: proved 122s by fast 3.1, 2 attempts (0 with notes); notes at 38s, 0 lemmas, used [], web exact https://www.cut-the-knot.org/Curriculum/Geometry/GeoGebra/2012IMO-5.shtml
+16:20:23 started t5-04-isl2025n4 round 1 web (job dwb62jk6fn3uwb3c)
+16:21:19   ... t5-04-isl2025n4 round 1 web: running, 56s, 0 attempts
+16:22:19   ... t5-04-isl2025n4 round 1 web: running, 116s, 2 attempts
+16:22:49 t5-04-isl2025n4 round 1 web: proved 126s by fast 4.1, 4 attempts (0 with notes); notes at 42s, 0 lemmas, used [], web exact https://imo-mathivoire.org/shortlists/IMO2025SL.pdf#page=89
+finished

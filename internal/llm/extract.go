@@ -169,7 +169,10 @@ func stripGutter(code string) string {
 	return strings.Join(out, "\n")
 }
 
-var proseWords = []string{" the ", " I ", " is ", " to ", " and ", " of ", " would ", " can't ", " cannot "}
+var proseWords = []string{" the ", " is ", " to ", " and ", " of ", " would ", " can't ", " cannot "}
+
+// reProseI is the English word, not a variable called I.
+var reProseI = regexp.MustCompile(` I('m|'ll|'d|'ve)? (am|can|can't|cannot|could|couldn't|will|would|have|had|think|need|don't|do|was|should|believe|found|tried|try|see) `)
 
 // LooksLikeProse reports a reply body that is mostly English rather than
 // Lean (a model explaining instead of proving; with no code block the
@@ -185,6 +188,7 @@ func LooksLikeProse(body string) bool {
 		p := " " + t + " "
 		isProse := false
 		if len(strings.Fields(t)) >= 5 {
+			isProse = reProseI.MatchString(p)
 			for _, w := range proseWords {
 				if strings.Contains(p, w) {
 					isProse = true

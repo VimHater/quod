@@ -43,11 +43,16 @@ type outlineStep struct {
 	start, end int
 	col        int // column of the `have` in Body
 	line       int // 0-based Body line of the step's ":=" (its proof starts on the next line)
+	// inline: the step is a bare sorry tactic (a gap of a repair); start is
+	// where it starts and col its column.
+	inline bool
 }
 
 type outline struct {
 	Body  string // normalized
 	Steps []outlineStep
+	// Helpers are helper lemmas that stand before the proof.
+	Helpers string
 }
 
 var (
@@ -106,9 +111,13 @@ func (ol *outline) fill(proofs map[int]string) string {
 	for _, i := range idx {
 		st := ol.Steps[i]
 		block := indentBody(lean.NormalizeBody(proofs[i]), strings.Repeat(" ", st.col+2))
-		body = body[:st.start] + ":= by\n" + block + body[st.end:]
+		intro := ":= by\n"
+		if st.inline {
+			intro = "focus\n"
+		}
+		body = body[:st.start] + intro + block + body[st.end:]
 	}
-	return body
+	return ol.Helpers + body
 }
 
 func indentBody(s, p string) string {
@@ -539,7 +548,7 @@ func (j *job) triedSummary(sr *StatementResult) string {
 	n := 0
 	for i := range sr.Attempts {
 		a := &sr.Attempts[i]
-		if a.Free || a.Verified || a.Feedback == "" || a.Stage == "auto" || a.Stage == "outline" || strings.HasPrefix(a.Stage, "step:") {
+		if a.Free || a.Verified || a.Feedback == "" || a.Stage == "auto" || a.Stage == "outline" || strings.HasPrefix(a.Stage, "step:") || strings.HasPrefix(a.Stage, repairStage) {
 			continue
 		}
 		n++

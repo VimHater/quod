@@ -94,6 +94,8 @@ type Options struct {
 	// WebModel, if set, searches the web for a known solution alongside the
 	// proof search (see research.go). The statement leaves the server.
 	WebModel string
+	// NoRepair turns off the repair of nearly finished proofs (repair.go).
+	NoRepair bool
 }
 
 func (o Options) withDefaults() Options {
@@ -945,16 +947,18 @@ func (j *job) proofSearch(ctx context.Context, sr *StatementResult, tgt statemen
 			return o, err
 		}
 	}
-	o, err := j.withHints(ctx, sr, tgt, in, research, failed, func(ctx context.Context) (*lean.Outcome, error) {
-		return j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
+	return j.withRepairs(ctx, sr, tgt, in, failed, func(ctx context.Context) (*lean.Outcome, error) {
+		o, err := j.withHints(ctx, sr, tgt, in, research, failed, func(ctx context.Context) (*lean.Outcome, error) {
+			return j.ladder(ctx, sr, tgt, in, &sessionNo, failed)
+		})
+		if err != nil || o != nil {
+			return o, err
+		}
+		if !j.p.opts.NoPlan && !j.p.opts.PlanFirst {
+			return j.plan(ctx, sr, tgt, in, &sessionNo, "no direct proof found")
+		}
+		return nil, nil
 	})
-	if err != nil || o != nil {
-		return o, err
-	}
-	if !j.p.opts.NoPlan && !j.p.opts.PlanFirst {
-		return j.plan(ctx, sr, tgt, in, &sessionNo, "no direct proof found")
-	}
-	return nil, nil
 }
 
 // ladder runs the stages. Most proofs come from a session's first attempt
@@ -1118,6 +1122,8 @@ func checkDetached(ctx context.Context, tgt proofTarget, body string) (*lean.Out
 type failedSet struct {
 	mu sync.Mutex
 	m  map[string]string // normalized body -> feedback given
+	// repairs, if set, is offered every proof Lean rejects.
+	repairs *repairs
 }
 
 func (f *failedSet) get(body string) (string, bool) {
@@ -1299,6 +1305,7 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 						r.Feedback = lean.RenderFeedback(o, j.p.opts.Feedback)
 					}
 				}
+				tools.last = &r
 				j.record(sr, r)
 			}
 			var stopped bool
@@ -1385,6 +1392,7 @@ func (j *job) session(ctx context.Context, sn int, st Stage, sr *StatementResult
 			return o, nil
 		}
 		failed.add(norm, rec.Feedback)
+		failed.repairs.offer(o, rec)
 		// Nearly the same proof failing the same way = stuck; a small edit
 		// that changes the errors is progress. A proof that leaves a sorry
 		// is the model giving up on a step, which also counts.

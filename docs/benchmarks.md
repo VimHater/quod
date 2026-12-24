@@ -191,6 +191,37 @@ results below.
 
 ## Results
 
+### Web search for known solutions (2026-12-24)
+
+Does a published solution, found by web search 20 s into the proof search,
+help on hard problems? Fixed Lean statements, one at a time on urmama, server
+53a5c7f, GPT-6.2-sol for prover, aux and search, canceled after 10 minutes.
+The baselines are the 2026-12-04 and 2026-12-05 runs, on an older server. One
+run each; times are from the start of the `fast` stage to the proof. Script,
+log and results:
+[`benchmarks/2026-12-24-research/`](benchmarks/2026-12-24-research/).
+
+| Problem | Without web | With web | Winning attempt had the solution |
+|---|---|---|---|
+| g3-02 IMO 2026 P2 | not proved | not proved | - |
+| t5-02 ISL 2025 A2 | 416 s | 199 s | yes |
+| g4-04 IMO 2013 P4 | 357 s | **not proved** | - |
+| g4-05 IMO 2014 P4 | 211 s | 538 s | yes |
+| t5-05 ISL 2025 N5 | 205 s | 366 s | yes |
+| g4-03 IMO 2012 P5 | 133 s | 122 s | no |
+| t5-04 ISL 2025 N4 | 120 s | 126 s | no |
+| **Solved** | **6/7** | **5/7** | |
+| Time, the 5 both solved | 1,085 s | 1,351 s | |
+
+- **No gain seen.** The search reported an exact match for all seven, 37-42 s
+  after the start, but proofs came no sooner. With one run each and different
+  server versions, this does not show that web search makes things worse.
+- **The idea was not what was missing.** Attempts that knew the solution
+  wrote 130-520 line proofs, most of which failed on Lean details (failed
+  tactics, type mismatches, timeouts).
+- **The two extra sessions share the job's one Lean worker** with the others,
+  so they may also delay their checks. Not measured separately.
+
 ### Chat test set after the instruction change (2026-12-24)
 
 Same model and server, at 85c4e3c, three runs: **48/48**

@@ -78,7 +78,9 @@ type Options struct {
 	Research *bool `json:"research,omitempty"`
 	// Web also searches the web for a known solution, if the server offers
 	// that (ModelChoices.WebSearch). The statement leaves the server.
-	Web      bool `json:"web,omitempty"`
+	Web bool `json:"web,omitempty"`
+	// NoRepair turns off the repair of nearly finished proofs.
+	NoRepair bool `json:"no_repair,omitempty"`
 	Attempts int  `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
 	Parallel int  `json:"parallel,omitempty"` // if > 0: sessions in every stage
 	// ParallelStatements, if > 0, is how many independent statements run at

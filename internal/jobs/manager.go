@@ -477,6 +477,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	}
 	p := pipeline.New(agent, checker, pipeline.Options{
 		WebModel:             web,
+		NoRepair:             j.Options.NoRepair,
 		Stages:               stages,
 		NoAutomation:         m.cfg.NoAutomation,
 		MaxProofAttempts:     j.Options.Attempts,

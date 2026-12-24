@@ -51,6 +51,7 @@ type leanTools struct {
 	rec    func(body string, o *lean.Outcome, leanTime time.Duration, repeated string) // records a check_proof
 	calls  int
 	win    *lean.Outcome
+	last   *AttemptRecord // the latest check_proof
 }
 
 func (t *leanTools) Tools() []llm.Tool { return toolSpecs }
@@ -109,6 +110,7 @@ func (t *leanTools) checkProof(ctx context.Context, body string) (string, bool) 
 		fb += b.String()
 	}
 	t.failed.add(norm, fb)
+	t.failed.repairs.offer(o, *t.last)
 	return fb, false
 }
 

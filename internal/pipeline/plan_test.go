@@ -22,7 +22,7 @@ type outlineLean struct {
 	checks   []string
 }
 
-var failingTactics = map[string]bool{"omega": true, "norm_num": true, "simp": true, "linarith": true, "positivity": true, "nlinarith": true}
+var failingTactics = map[string]bool{"omega": true, "norm_num": true, "simp": true, "linarith": true, "positivity": true, "nlinarith": true, "| nlinarith": true}
 
 func (f *outlineLean) CheckStatement(_ context.Context, base *lean.Snapshot, s lean.Statement) (*lean.StatementCheck, error) {
 	code := lean.StatementCode(s)
@@ -44,8 +44,12 @@ func (f *outlineLean) run(base *lean.Snapshot, s lean.Statement, body string, ex
 			sorries++
 			res.Sorries = append(res.Sorries, lean.Sorry{Pos: lean.Pos{Line: line, Column: c + 2}, Goal: "⊢ " + t})
 		}
+		if t != "" {
+			res.Tactics = append(res.Tactics, lean.TacticInfo{Tactic: t, Pos: lean.Pos{Line: line, Column: 2 + len(l) - len(strings.TrimLeft(l, " "))},
+				EndPos: &lean.Pos{Line: line, Column: 2 + len([]rune(l))}})
+		}
 		if strings.Contains(t, "bad") || failingTactics[t] {
-			res.Messages = append(res.Messages, lean.Message{Severity: "error", Pos: lean.Pos{Line: line, Column: 2 + len(l) - len(strings.TrimLeft(l, " "))}, Data: "nope: " + t})
+			res.Messages = append(res.Messages, lean.Message{Severity: "error", Pos: lean.Pos{Line: line, Column: 2 + max(strings.Index(l, "bad"), len(l)-len(strings.TrimLeft(l, " ")))}, Data: "nope: " + t})
 		}
 	}
 	if sorries > 0 {

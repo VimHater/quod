@@ -80,3 +80,51 @@ func TestOutlineLive(t *testing.T) {
 	}
 	t.Logf("assembled:\n%s", full)
 }
+
+// Real Lean: PLAN_LIVE=1 go test ./internal/pipeline -run TestSkeletonLive -v
+func TestSkeletonLive(t *testing.T) {
+	if os.Getenv("PLAN_LIVE") == "" {
+		t.Skip("set PLAN_LIVE=1 (starts a Lean worker with Mathlib)")
+	}
+	ctx := context.Background()
+	pool, err := lean.NewPool(ctx, lean.PoolConfig{Config: lean.Config{ProjectDir: "../../lean_env", Sandbox: lean.Sandbox{Kind: lean.SandboxBwrap}}, Size: 1, MaxCommands: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	c, release, _ := PoolSource{Pool: pool}.JobChecker(ctx)
+	defer release()
+	tgt := statementTarget{c: c, stmt: lean.Statement{Name: "live_2", Signature: "(p q : Prop) (hp : p) (hq : q) (n : ℕ) : p ∧ q ∧ n + 0 = n"}}
+	for _, x := range []struct{ body, want string }{
+		{"have h : q := hp\nexact ⟨hp, h, rfl⟩", "have h : q := by sorry\nexact ⟨hp, h, rfl⟩"},
+		{"have h : q := by\n  skip\nexact ⟨hp, h, rfl⟩", "have h : q := by\n  skip\n  sorry\nexact ⟨hp, h, rfl⟩"},
+		{"have h : q ∧ q := ⟨by exact hp, hq⟩\nexact ⟨hp, h.1, rfl⟩", "have h : q ∧ q := ⟨by sorry, hq⟩\nexact ⟨hp, h.1, rfl⟩"},
+		{"refine ⟨hp, ?_, ?_⟩\n· rw [foo]\n  exact hq\n· rfl", "refine ⟨hp, ?_, ?_⟩\n· sorry\n· rfl"},
+		{"refine ⟨hp, ?_⟩\nconstructor\n· exact hq", "refine ⟨hp, ?_⟩\nconstructor\n· exact hq\nsorry"},
+		{"refine ⟨hp, hq, ?_⟩\ninduction n with\n| zero => rfl\n| succ n ih => skip", "refine ⟨hp, hq, ?_⟩\ninduction n with\n| zero => rfl\n| succ n ih => skip\n               sorry"},
+		{"refine ⟨hp, hq, ?_⟩\ncalc n + 0 = n := hp\n  _ = n := rfl", "refine ⟨hp, hq, ?_⟩\nsorry"},
+	} {
+		o, err := tgt.Check(ctx, x.body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sk, _, err := skeleton(ctx, tgt, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sk == nil || sk.Attempt.Body != x.want {
+			got := "none"
+			if sk != nil {
+				got = sk.Attempt.Body
+			}
+			t.Errorf("%s\n--- got:\n%s\n--- want:\n%s", x.body, got, x.want)
+			continue
+		}
+		// each gap can be filled in place
+		ol := gapsOf(sk)
+		s, err := stepTarget{outer: tgt, ol: ol, k: 0, name: "live_2.gap1"}.Check(ctx, "first\n  | exact hq\n  | rfl\n  | simp")
+		if err != nil || !s.Verdict.Verified {
+			t.Errorf("gap of %s: %v\n%s", x.want, err, lean.RenderFeedback(s, lean.FeedbackOptions{}))
+		}
+	}
+}

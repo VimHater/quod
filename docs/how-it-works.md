@@ -204,6 +204,19 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   - stuck again after that, the session ends early (`gave_up` event) and
     its remaining attempts are not spent; the ladder moves on.
 
+  **Repair.** A long proof that Lean rejects is often nearly right: most of
+  it compiles and a few steps do not. While the sessions go on, up to two such
+  proofs at a time are repaired (at least 12 lines, at most 8 errors, no parse
+  error; fewest errors first). Each broken step is replaced by a `sorry`, as
+  small as the positions Lean reports allow: the proof of one `have`, else the
+  rest of the block from the tactic that failed. This is repeated until the
+  rest compiles. Each gap (at most 5) is then proved on its own from its goal
+  by automation and two short sessions (stage `repair:gap1`, ...), in a copy
+  of the proof with the finished facts blanked so that checks are quicker. The
+  pieces are put together and the whole proof is checked like any other (stage
+  `repair`). If one gap cannot be proved the repair is dropped. A job can turn
+  this off with `no_repair`.
+
   **Proof outlines.** If the ladder finds no proof (or first, with
   `-plan-first`), the prover (on the last stage's model and effort) writes
   an outline: a complete proof whose hard facts are left open as

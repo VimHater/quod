@@ -155,6 +155,7 @@ const (
 	EvPlanning       EventType = "planning"   // outline stage started
 	EvPlanned        EventType = "planned"    // an outline was accepted, or the assembled proof verified
 	EvResearch       EventType = "research"   // a search of the web or the library started or ended (Message)
+	EvRepair         EventType = "repair"     // progress on the repair of a failed proof (Message)
 	EvStepDone       EventType = "step_done"  // an outline step was proved or given up
 	EvTiming         EventType = "timing"     // time spent per step (Message), just before done
 	EvDone           EventType = "done"

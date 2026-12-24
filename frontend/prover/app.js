@@ -543,7 +543,7 @@ function describe(ev) {
       const tools = a.tool_calls ? `, ${a.tool_calls} tool calls` : "";
       return [a.verified ? "ok" : "", `${tag}[${a.stage}${a.model ? " " + a.model : ""}] attempt ${a.session}.${a.n} ${status}  (llm ${secs(a.llm_time)}s${tools}, lean ${ms(a.lean_time)}ms, ${money(a.cost_usd)})`];
     }
-    case "stage": case "automation": case "thinking": case "research": return ["dim", tag + ev.message];
+    case "stage": case "automation": case "thinking": case "research": case "repair": return ["dim", tag + ev.message];
     case "restarted": case "gave_up": case "timed_out": return ["warn", tag + ev.message];
     case "planning": case "planned": case "step_done": return ["", tag + ev.message];
     case "proved": return ["ok", `${tag}PROVED`];
