@@ -30,7 +30,8 @@
     </button>
     <a class="brand" href="./">quod <span>prover</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="./" aria-current="page">Prover</a>
+      <a href="#" id="tab-prover" aria-current="page">Prover</a>
+      <a href="#mathlib" id="tab-mathlib" hidden>Search Mathlib</a>
       <a href="../benchmarks/">Benchmarks</a>
     </nav>
     <span class="spacer"></span>
@@ -107,6 +108,27 @@
       </form>
     </main>
   </div>
+
+  <main class="mathlib" id="mathlib" hidden>
+    <div class="mathlib-inner">
+      <h1>Search Mathlib</h1>
+      <form id="mathlib-form">
+        <div class="mathlib-kinds" role="radiogroup" aria-label="Search by">
+          <label class="check"><input type="radio" name="kind" value="name" checked> By name</label>
+          <label class="check"><input type="radio" name="kind" value="goal"> By Lean statement</label>
+        </div>
+        <div class="mathlib-row">
+          <label for="mathlib-q" class="sr-only">Search for</label>
+          <input id="mathlib-q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1000">
+          <button type="submit" class="primary" id="mathlib-go">Search</button>
+        </div>
+      </form>
+      <p class="muted mathlib-hint" id="mathlib-hint"></p>
+      <p class="mathlib-status" id="mathlib-status" role="status"></p>
+      <ul class="mathlib-list" id="mathlib-list"></ul>
+      <button type="button" id="mathlib-ask" hidden>Ask the assistant instead</button>
+    </div>
+  </main>
 
   <dialog id="settings">
     <form method="dialog" id="settings-form">

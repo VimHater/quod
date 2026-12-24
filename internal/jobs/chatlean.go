@@ -19,6 +19,8 @@ type ChatLean interface {
 	Query(ctx context.Context, code string, timeout time.Duration) (*lean.Result, error)
 	// Run runs arbitrary code, isolated from everything run later.
 	Run(ctx context.Context, code string, timeout time.Duration) (*lean.Result, error)
+	// RunThen is Run followed by the code next makes from the result.
+	RunThen(ctx context.Context, code string, timeout time.Duration, next func(*lean.Result) string) (first, second *lean.Result, err error)
 }
 
 const (

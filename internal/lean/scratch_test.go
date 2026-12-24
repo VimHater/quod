@@ -85,6 +85,12 @@ func TestScratch(t *testing.T) {
 		t.Errorf("search: %+v %v", res, err)
 	}
 	t.Logf("search: %s", time.Since(t0).Round(time.Millisecond))
+	first, second, err := s.RunThen(ctx, "example (a b : ℤ) (ha : Odd a) (hb : Odd b) : Even (a + b) := by\n  exact?", 60*time.Second, func(r *Result) string {
+		return "#check @Odd.add_odd"
+	})
+	if err != nil || !strings.Contains(first.Messages[0].Data, "Odd.add_odd") || second == nil || !strings.Contains(second.Messages[0].Data, "Even (") {
+		t.Errorf("run then: %+v %+v %v", first, second, err)
+	}
 	if out, err := run("def leak := 5\n#eval 2^100 % 7", 30*time.Second); err != nil || !strings.Contains(out, "info 2") {
 		t.Errorf("eval: %q %v", out, err)
 	}

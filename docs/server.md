@@ -207,6 +207,15 @@ Pick the server with `-s URL` before the command (for example
   metaprogramming and axioms are refused, and the worker is thrown away after
   each run. The code and Lean's answer appear in the chat. Code without errors
   is not a proof on record: only jobs are re-checked and count as proved.
+- **Search Mathlib:** `GET /v1/mathlib?kind=name&q=odd+add` finds theorems
+  whose name contains every part (at most 30, shortest names first; an exact
+  name also finds definitions); `kind=goal` with a Lean statement such as
+  `(a b : ℤ) (ha : Odd a) (hb : Odd b) : Even (a + b)` finds a single lemma
+  that proves it (`exact?`). The answer has `lemmas` (`name`, `type`), `more`,
+  `proof` and, when there is nothing to show, `message`. No model is involved.
+  It uses the chat's Lean workers, so it is off with `-chat-workers 0`
+  (`GET /v1/models` has `mathlib_search`); at most 2 searches run at once per
+  client. The page has it as the "Search Mathlib" tab.
 - **Deleting:** `DELETE /v1/jobs/{id}` deletes one finished job of the
   caller, `DELETE /v1/jobs` all of them; an active job gives `409
   job_active` (cancel it first).

@@ -6,6 +6,7 @@
 //	GET  /v1/jobs/{id}/events[?after=N][&detail=full]   → SSE stream (resumable)
 //	POST /v1/jobs/{id}/confirm   {stmt, accept, correction}
 //	POST /v1/jobs/{id}/cancel
+//	GET  /v1/mathlib?kind=name|goal&q=...               → search Mathlib by name or statement
 //	POST /v1/jobs/{id}/messages  {text, options}        → ask about the job (202, job view with its chat)
 //	GET  /v1/jobs/{id}/chat/events[?after=REV]          → SSE stream of the chat until it is idle
 //	POST /v1/jobs/{id}/chat/stop                        → stop answering
@@ -76,9 +77,10 @@ type Server struct {
 
 	manager atomic.Pointer[jobs.Manager]
 
-	unauth  *limiterTable // per client IP, requests without a valid key
-	perKey  *limiterTable // per principal
-	streams *counter      // open event streams per principal
+	unauth   *limiterTable // per client IP, requests without a valid key
+	perKey   *limiterTable // per principal
+	streams  *counter      // open event streams per principal
+	searches *counter      // running Mathlib searches per principal
 }
 
 // SetManager makes the server ready.
@@ -91,6 +93,7 @@ func (s *Server) Handler() http.Handler {
 	s.unauth = newLimiterTable(l.UnauthPerMin, l.UnauthBurst, l.MaxEntries)
 	s.perKey = newLimiterTable(l.KeyPerMin, l.KeyBurst, l.MaxEntries)
 	s.streams = newCounter(l.MaxStreamsPerKey)
+	s.searches = newCounter(maxSearches)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -112,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/jobs/{id}", s.withManager(s.deleteJob))
 	mux.HandleFunc("GET /v1/jobs/{id}/events", s.withManager(s.events))
 	mux.HandleFunc("POST /v1/jobs/{id}/confirm", s.withManager(s.confirm))
+	mux.HandleFunc("GET /v1/mathlib", s.withManager(s.mathlib))
 	mux.HandleFunc("POST /v1/jobs/{id}/messages", s.withManager(s.say))
 	mux.HandleFunc("GET /v1/jobs/{id}/chat/events", s.withManager(s.chatEvents))
 	mux.HandleFunc("POST /v1/jobs/{id}/chat/stop", s.withManager(s.stopChat))
@@ -658,6 +662,11 @@ func writeManagerError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "job_active", err.Error())
 	case errors.Is(err, jobs.ErrChatBusy):
 		writeError(w, http.StatusConflict, "chat_busy", err.Error())
+	case errors.Is(err, jobs.ErrNoLean):
+		writeError(w, http.StatusNotFound, "no_search", err.Error())
+	case errors.Is(err, jobs.ErrLeanBusy):
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "lean_busy", err.Error())
 	case errors.Is(err, jobs.ErrQueueFull):
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "queue_full", err.Error())

@@ -93,6 +93,8 @@ type ModelChoices struct {
 	VisionModel string `json:"vision_model,omitempty"`
 	// Chat: jobs accept Options.Chat.
 	Chat bool `json:"chat"`
+	// MathlibSearch: GET /v1/mathlib works.
+	MathlibSearch bool `json:"mathlib_search"`
 }
 
 // ModelsFor returns the models p may choose: Models narrowed to p's
@@ -139,7 +141,8 @@ func (m *Manager) Models() ModelChoices {
 	return ModelChoices{DefaultProver: dp, DefaultAux: da,
 		Provers: offered(dp, m.cfg.AllowedProvers), Aux: offered(da, m.cfg.AllowedAux),
 		DefaultPlan: plan, MaxPlanAttempts: m.cfg.MaxPlanAttempts, MaxAttempts: m.cfg.MaxAttempts,
-		VisionModel: m.cfg.VisionModel, Chat: true}
+		VisionModel: m.cfg.VisionModel, Chat: true,
+		MathlibSearch: m.deps.ChatLean != nil}
 }
 
 func offered(def string, allowed []string) []string {

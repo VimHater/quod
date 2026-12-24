@@ -48,12 +48,25 @@ func (s Scratch) Query(ctx context.Context, code string, timeout time.Duration) 
 // Run runs arbitrary code. It may execute programs (#eval), so the worker is
 // thrown away afterwards: nothing it did can affect a later user.
 func (s Scratch) Run(ctx context.Context, code string, timeout time.Duration) (*Result, error) {
+	res, _, err := s.RunThen(ctx, code, timeout, nil)
+	return res, err
+}
+
+// RunThen is Run followed, on the same worker, by the code next makes from
+// the result ("" = none). second is nil if there was none or it failed.
+func (s Scratch) RunThen(ctx context.Context, code string, timeout time.Duration, next func(*Result) string) (first, second *Result, err error) {
 	r, err := s.acquire(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer s.Pool.Discard(r)
-	return r.Exec(ctx, nil, code, ExecOptions{Timeout: timeout})
+	if first, err = r.Exec(ctx, nil, code, ExecOptions{Timeout: timeout}); err != nil || next == nil {
+		return first, nil, err
+	}
+	if more := next(first); more != "" {
+		second, _ = r.Exec(ctx, nil, more, ExecOptions{Timeout: timeout})
+	}
+	return first, second, nil
 }
 
 // Snippets may declare and evaluate things, unlike proofs. Commands that

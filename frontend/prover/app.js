@@ -1402,6 +1402,7 @@ async function refreshModels() {
 }
 
 function fillModelSelects() {
+  $("#tab-mathlib").hidden = !models?.mathlib_search;
   $("#attach").hidden = !models?.vision_model;
   fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");
   fillSelect($("#aux-model"), models?.aux || [], models?.default_aux || "", "chatAux");
@@ -1624,6 +1625,78 @@ $("#sign-in").addEventListener("click", () => {
 });
 
 $("#stop").addEventListener("click", stopAnswer);
+
+// --------------------------------------------------------- Search Mathlib
+//
+// A tab of this page (#mathlib), as it needs the page's session. The server
+// asks Lean directly; no model is involved.
+
+const MATHLIB_HINTS = {
+  name: ["Parts of a theorem's name, in any order. An exact name also finds definitions.", ["odd add", "nat pow mod", "Real.sqrt_nonneg"]],
+  goal: ["Lean variables and a claim. Finds a single lemma that proves it; this can take up to 30 seconds.",
+    ["(a b : ℤ) (ha : Odd a) (hb : Odd b) : Even (a + b)", "(x y : ℝ) : 2 * x * y ≤ x ^ 2 + y ^ 2"]],
+};
+const mathlibKind = () => document.querySelector('#mathlib-form input[name="kind"]:checked').value;
+
+function showTab() {
+  const on = location.hash === "#mathlib";
+  $("#mathlib").hidden = !on;
+  document.querySelector(".layout").hidden = on;
+  $("#jobs-toggle").hidden = on;
+  for (const [id, current] of [["#tab-prover", !on], ["#tab-mathlib", on]]) {
+    if (current) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
+  }
+  if (on) $("#mathlib-q").focus();
+}
+
+function renderMathlibHint() {
+  const [text, examples] = MATHLIB_HINTS[mathlibKind()];
+  $("#mathlib-hint").replaceChildren(text + " Try ", ...examples.flatMap((x, i) => [i ? " or " : "",
+    el("button", { type: "button", class: "link-button", onclick: () => { $("#mathlib-q").value = x; searchMathlib(); } }, el("code", {}, x))]), ".");
+}
+
+async function searchMathlib(e) {
+  e?.preventDefault();
+  const q = $("#mathlib-q").value.trim(), kind = mathlibKind();
+  const status = $("#mathlib-status"), list = $("#mathlib-list"), go = $("#mathlib-go");
+  if (!q || go.disabled) return;
+  const say = (text, cls = "") => { status.textContent = text; status.className = "mathlib-status " + cls; };
+  go.disabled = true;
+  list.replaceChildren();
+  $("#mathlib-ask").hidden = true;
+  say("Searching…");
+  const waiting = setTimeout(() => { if (!$("#challenge").hidden) say("Complete the bot check on the Prover tab first."); }, 4000);
+  try {
+    const r = await api("GET", "/v1/mathlib?" + new URLSearchParams({ kind, q }));
+    const n = r.lemmas.length;
+    say(r.message || (r.proof ? `Lean proves it with: ${r.proof}` : `${n + (r.more || 0)} found${r.more ? `, showing ${n}, shortest names first. Add parts to narrow it down.` : "."}`));
+    list.replaceChildren(...r.lemmas.map((l) => el("li", {},
+      el("div", { class: "head" },
+        el("a", { href: "https://leanprover-community.github.io/mathlib4_docs/find/?pattern=" + encodeURIComponent(l.name) + "#doc",
+          target: "_blank", rel: "noopener noreferrer", title: "Open in the Mathlib documentation" }, l.name),
+        copyButton(() => l.name, "Copy name")),
+      el("pre", {}, l.type))));
+  } catch (err) {
+    say(err.message, "bad");
+  } finally {
+    clearTimeout(waiting);
+    go.disabled = false;
+    const ask = $("#mathlib-ask");
+    ask.hidden = false;
+    ask.onclick = () => {
+      location.hash = "";
+      clearThread();
+      $("#input").value = kind === "name" ? `Which Mathlib lemmas are about "${q}"?` : `Which Mathlib lemma helps to prove this?\n\`${q}\``;
+      submit();
+    };
+  }
+}
+
+$("#mathlib-form").addEventListener("submit", searchMathlib);
+$("#mathlib-form").addEventListener("change", renderMathlibHint);
+window.addEventListener("hashchange", showTab);
+renderMathlibHint();
+showTab();
 
 fillModelSelects();
 renderAccount();

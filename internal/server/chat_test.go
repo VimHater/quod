@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -274,6 +275,16 @@ func (s *scratchLean) Run(ctx context.Context, code string, _ time.Duration) (*l
 	return s.run(ctx, code)
 }
 
+func (s *scratchLean) RunThen(ctx context.Context, code string, d time.Duration, next func(*lean.Result) string) (first, second *lean.Result, err error) {
+	if first, err = s.Run(ctx, code, d); err != nil {
+		return nil, nil, err
+	}
+	if more := next(first); more != "" {
+		second, _ = s.run(ctx, more)
+	}
+	return first, second, nil
+}
+
 func message(severity, text string) *lean.Result {
 	return &lean.Result{Messages: []lean.Message{{Severity: severity, Pos: lean.Pos{Line: 2}, Data: text}}}
 }
@@ -433,5 +444,72 @@ func TestFirstMessageIsAQuestion(t *testing.T) {
 	}
 	if v := h.submit(tok, "Which lemma?", `{}`); v.Question || len(v.Statements) != 1 {
 		t.Errorf("without chat: %+v", v)
+	}
+}
+
+func TestMathlibSearch(t *testing.T) {
+	h, _ := newChatHarness(t)
+	tok, _ := h.session("")
+	if code := h.call("GET", "/v1/mathlib?kind=name&q=odd", tok, "", nil); code != 404 {
+		t.Errorf("without Lean: %d", code)
+	}
+	fail := error(nil)
+	sl := &scratchLean{run: func(_ context.Context, code string) (*lean.Result, error) {
+		info := func(s string) lean.Message { return lean.Message{Severity: "info", Data: s} }
+		switch {
+		case fail != nil:
+			return nil, fail
+		case strings.Contains(code, "exact?") && strings.Contains(code, "hard"):
+			return message("error", "`exact?` could not close the goal. Try `apply?`"), nil
+		case strings.Contains(code, "exact?") && strings.Contains(code, "oops"):
+			return message("error", "unknown identifier 'oops'"), nil
+		case strings.Contains(code, "exact?"):
+			return &lean.Result{Messages: []lean.Message{info("Try this:\n  [apply] exact Odd.add_odd h.left hb")}}, nil
+		case strings.Contains(code, "h.left"):
+			return &lean.Result{Messages: []lean.Message{info("@Odd.add_odd : ∀ {a b : ℕ}, Odd a"), {Severity: "error", Data: "unknown h.left"}}}, nil
+		case strings.Contains(code, "none"):
+			return &lean.Result{Messages: []lean.Message{info("no theorem name contains all of [none]")}}, nil
+		}
+		return &lean.Result{Messages: []lean.Message{info("@Odd : ℕ → Prop"), info("odd_one : Odd 1\nOdd.add : ∀ {a : α},\n  Odd a : Prop →\n  Even a\nOdd : dup\n… 7 more; add fragments to narrow")}}, nil
+	}}
+	h.lean = sl
+	h.restart()
+	get := func(kind, q string) (int, jobs.MathlibResult) {
+		var r jobs.MathlibResult
+		return h.call("GET", "/v1/mathlib?"+url.Values{"kind": {kind}, "q": {q}}.Encode(), tok, "", &r), r
+	}
+	code, r := get("name", "Odd")
+	if code != 200 || len(r.Lemmas) != 3 || r.More != 7 || r.Lemmas[0].Name != "Odd" || r.Lemmas[2].Type != "∀ {a : α},\n  Odd a : Prop →\n  Even a" {
+		t.Errorf("name: %d %+v", code, r)
+	}
+	if _, r = get("name", "none at all"); r.Message == "" || len(r.Lemmas) != 0 {
+		t.Errorf("no hit: %+v", r)
+	}
+	if strings.Contains(sl.queries[1], "#check") {
+		t.Errorf("query = %s", sl.queries[1])
+	}
+	if _, r = get("goal", "(a b : ℕ)\n (ha : Odd a) : Even (a + b)"); r.Proof != "exact Odd.add_odd h.left hb" || len(r.Lemmas) != 1 || r.Lemmas[0].Name != "Odd.add_odd" {
+		t.Errorf("goal: %+v", r)
+	}
+	if len(sl.runs) != 1 {
+		t.Error("the caller's Lean text ran on a worker that is kept")
+	}
+	if _, r = get("goal", "hard"); !strings.Contains(r.Message, "No single Mathlib lemma") {
+		t.Errorf("hard: %+v", r)
+	}
+	if _, r = get("goal", "oops"); !strings.Contains(r.Message, "could not read") {
+		t.Errorf("oops: %+v", r)
+	}
+	for _, bad := range [][2]string{{"name", ""}, {"x", "a"}, {"goal", "1 = 1 := by native_decide"}, {"name", strings.Repeat("a", 300)}} {
+		if code, _ := get(bad[0], bad[1]); code != 400 {
+			t.Errorf("%v: %d", bad, code)
+		}
+	}
+	fail = lean.ErrBusy
+	if code, _ := get("name", "odd"); code != 503 {
+		t.Errorf("busy: %d", code)
+	}
+	if code := h.call("GET", "/v1/mathlib?kind=name&q=odd", "", "", nil); code != 401 {
+		t.Errorf("signed out: %d", code)
 	}
 }
