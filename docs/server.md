@@ -190,6 +190,12 @@ Pick the server with `-s URL` before the command (for example
   /v1/jobs/{id}/chat/stop` stops it. What the assistant writes is not checked
   by Lean; only jobs are. There is no limit on messages yet, beyond the daily
   LLM budgets.
+- **Building on earlier results:** the assistant can pass a new job the ids
+  of finished jobs of the same chat (`uses` of its `prove` tool, at most 5).
+  Their proved and disproved statements that passed the re-check become
+  lemmas for the prover. A statement's `lemmas` lists those its proof
+  names. Jobs of other chats cannot be used. See
+  [how it works](how-it-works.md#pipeline).
 - **A question as input:** with `"chat": true` in the options (the page sets
   it; `GET /v1/models` has `chat` when the server supports it), a job whose
   input is a question instead of something to prove ends without statements,

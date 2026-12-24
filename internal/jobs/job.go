@@ -113,8 +113,9 @@ type Job struct {
 	Options   Options
 	BudgetUSD float64 // effective budget after clamping
 	Created   time.Time
-	Parent    string         // the chat (its first job) this was started from; "" = none
-	Submitter auth.Principal // whose limits it counts against
+	Parent    string              // the chat (its first job) this was started from; "" = none
+	Submitter auth.Principal      // whose limits it counts against
+	earlier   []*pipeline.Earlier // results of the chat it may use
 
 	saveMu sync.Mutex // serializes History saves; taken before mu
 

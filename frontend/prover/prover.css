@@ -299,5 +299,8 @@ fieldset input[type="number"], fieldset select {
 .link-button { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
 .walkthrough-block { font-size: 13px; }
+.lemmas { margin-top: 8px; font-size: 13px; }
+.lemmas p, .lemmas ul { margin: 0; }
+.lemmas ul { padding-left: 20px; }
 .walkthrough { margin-top: 6px; color: var(--fg-2); }
 .small-note { font-size: 12px; }

@@ -64,7 +64,9 @@ type StatementResult struct {
 	Proof           string `json:"proof,omitempty"`     // verified tactic script
 	LeanCode        string `json:"lean_code,omitempty"` // verified theorem + axiom check
 	Axioms          string `json:"axioms,omitempty"`
-	Explanation     string `json:"explanation,omitempty"`
+	// Lemmas are the results of earlier jobs that Proof uses.
+	Lemmas      []LemmaRef `json:"lemmas,omitempty"`
+	Explanation string     `json:"explanation,omitempty"`
 	// Verification is the independent re-check verdict (see lean.Verifier).
 	Verification *lean.VerifiedItem `json:"verification,omitempty"`
 	Attempts     []AttemptRecord    `json:"attempts,omitempty"`

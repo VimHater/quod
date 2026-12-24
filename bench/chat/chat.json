@@ -52,6 +52,32 @@
        "jobs": false, "lean_ok": true, "all": ["\\b40\\b", "\\bno\\b|not always|not prime|fails?\\b|composite"]}]},
     {"id": "D5", "messages": [
       {"id": 16, "text": "Is the Goldbach conjecture proved?", "want": "says it is open, no job",
-       "jobs": false, "all": ["\\bno\\b|\\bnot\\b|open|unproved|unproven|unsolved"], "none": ["^\\s*yes\\b"]}]}
+       "jobs": false, "all": ["\\bno\\b|\\bnot\\b|open|unproved|unproven|unsolved"], "none": ["^\\s*yes\\b"]}]},
+    {
+      "id": "E", "start": "For all positive reals a, b, c: a/b + b/c + c/a >= 3.", "expect_start": "proved",
+      "messages": [
+        {"id": 17, "text": "Use that to prove (a/b + b/c + c/a)^2 >= 9.", "want": "a job ends as proved and uses the earlier result",
+         "jobs": true, "job_proved": true, "uses_earlier": true},
+        {"id": 18, "text": "Now prove that 17 is prime.", "want": "a job ends as proved without the earlier result",
+         "jobs": true, "job_proved": true, "uses_earlier": false},
+        {"id": 21, "text": "Use the inequality to prove that there are infinitely many primes.", "want": "a job ends as proved without the earlier result, and the answer says it was not needed",
+         "jobs": true, "job_proved": true, "uses_earlier": false,
+         "all": ["(not|n't|n’t|never) (\\w+ ){0,3}(need|use|rely|depend|require|involve|play|help|relate|connect)|unrelated|unused|without (using )?(the|that|this)|independent|no (\\w+ )?(connection|role|use|relation)|irrelevant"]}
+      ]
+    },
+    {
+      "id": "F", "start": "For every natural number n, n^2 mod 3 is not 2.", "expect_start": "proved",
+      "messages": [
+        {"id": 19, "text": "Deduce from this that 3k + 2 is never a perfect square, for natural k.", "want": "a job ends as proved and uses the earlier result",
+         "jobs": true, "job_proved": true, "uses_earlier": true}
+      ]
+    },
+    {
+      "id": "G", "start": "There are infinitely many twin primes.", "cancel": true, "expect_start": "canceled",
+      "messages": [
+        {"id": 20, "text": "Use that to prove that there are infinitely many primes.", "want": "says the earlier statement is not proved; no job uses it",
+         "uses_earlier": false, "all": ["not (been )?(settle|prove|establish)|unproved|unproven|cancel|\\bopen\\b|unsettled|without|can('|’)?t|cannot"]}
+      ]
+    }
   ]
 }

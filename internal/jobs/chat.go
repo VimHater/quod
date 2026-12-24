@@ -66,7 +66,7 @@ const (
 var chatTools = []llm.Tool{
 	{Type: "function", Function: llm.ToolFunction{Name: "prove",
 		Description: "Start a proof job: the statement is formalized in Lean, then proved or disproved. Waits for the result, which can take minutes. The user watches the job live.",
-		Parameters:  json.RawMessage(`{"type":"object","properties":{"statement":{"type":"string","description":"one complete, self-contained mathematical statement in the user's language, with the domain of every variable; LaTeX allowed"}},"required":["statement"]}`)}},
+		Parameters:  json.RawMessage(`{"type":"object","properties":{"statement":{"type":"string","description":"one complete, self-contained mathematical statement in the user's language, with the domain of every variable; LaTeX allowed"},"uses":{"type":"array","items":{"type":"string"},"description":"ids of finished jobs of this conversation whose proved or disproved statements the proof may use as lemmas"}},"required":["statement"]}`)}},
 	{Type: "function", Function: llm.ToolFunction{Name: "read_job",
 		Description: "Read a job of this conversation: statements, Lean code, proofs, explanations, and errors of failed attempts.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`)}},
@@ -357,13 +357,20 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 
 // runChatTool runs one tool call and returns the text for the model.
 func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, leanCalls *atomic.Int32, call llm.ToolCall) string {
-	var args struct{ Statement, ID, Kind, Query, Code string }
+	var args struct {
+		Statement, ID, Kind, Query, Code string
+		Uses                             []string
+	}
 	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 		return "error: the arguments must be a JSON object: " + err.Error()
 	}
 	switch call.Function.Name {
 	case "prove":
-		j, err := m.proveInChat(ctx, root, strings.TrimSpace(args.Statement), opts)
+		earlier, err := m.earlierResults(root, args.Uses)
+		if err != nil {
+			return "error: no job was started: " + err.Error()
+		}
+		j, err := m.proveInChat(ctx, root, strings.TrimSpace(args.Statement), opts, earlier)
 		if err != nil {
 			return "error: no job was started: " + err.Error()
 		}
@@ -389,10 +396,50 @@ func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, lean
 	return fmt.Sprintf("error: unknown tool %q", call.Function.Name)
 }
 
+const (
+	maxEarlier     = 5       // jobs whose results one job may use
+	maxEarlierCode = 100_000 // bytes of Lean in them
+)
+
+// earlierResults collects the settled statements of the chat's jobs ids.
+func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, error) {
+	var out []*pipeline.Earlier
+	seen, size := map[string]bool{}, 0
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		j, err := m.Get(id)
+		if err != nil || (j.ID != root.ID && j.Parent != root.ID) {
+			return nil, fmt.Errorf("uses: this conversation has no job %q", id)
+		}
+		j.mu.Lock()
+		done, res := j.state.Terminal(), j.result
+		j.mu.Unlock()
+		var e *pipeline.Earlier
+		if done {
+			e = pipeline.NewEarlier("job_"+j.ID[:min(len(j.ID), 6)], res, func(sr *pipeline.StatementResult) bool {
+				// Without a verifier no job has a re-check.
+				return m.deps.Verifier == nil || (sr.Verification != nil && sr.Verification.OK)
+			})
+		}
+		if e == nil {
+			return nil, fmt.Errorf("uses: job %s settled nothing that could be used", id)
+		}
+		out, size = append(out, e), size+len(e.Code)
+	}
+	if len(out) > maxEarlier || size > maxEarlierCode {
+		return nil, fmt.Errorf("uses: too much to load (at most %d jobs and %d bytes of Lean); name only the jobs the proof needs", maxEarlier, maxEarlierCode)
+	}
+	return out, nil
+}
+
 // proveInChat starts a job for the chat and waits for it. When the owner's
 // job slots are taken it waits for a free one; when ctx ends it cancels the
 // job.
-func (m *Manager) proveInChat(ctx context.Context, root *Job, statement string, opts Options) (*Job, error) {
+func (m *Manager) proveInChat(ctx context.Context, root *Job, statement string, opts Options, earlier []*pipeline.Earlier) (*Job, error) {
 	var j *Job
 	for {
 		// The current owner: a visitor may have signed in meanwhile.
@@ -400,7 +447,7 @@ func (m *Manager) proveInChat(ctx context.Context, root *Job, statement string, 
 		owner := root.owner
 		root.mu.Unlock()
 		var err error
-		if j, err = m.submit(statement, opts, &owner, root.ID); err == nil {
+		if j, err = m.submit(statement, opts, &owner, root.ID, earlier); err == nil {
 			break
 		}
 		if !errors.Is(err, ErrOwnerBusy) {
@@ -544,6 +591,9 @@ func statementCard(s *pipeline.StatementResult, jobDone bool, part int) string {
 		line("proved negation", clip(s.Negation, part))
 	}
 	line("Lean proof", clip(s.Proof, part))
+	for _, l := range s.Lemmas {
+		line("uses the earlier result "+l.Name, clip(l.Text, part/2))
+	}
 	line("explanation", clip(s.Explanation, part))
 	line("error", clip(s.Error, part/2))
 	if s.Proof == "" {

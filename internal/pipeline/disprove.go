@@ -182,11 +182,12 @@ func (j *job) disproved(sr *StatementResult, o *lean.Outcome) {
 	sr.Proof = o.Attempt.FullBody()
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
+	sr.Lemmas = j.usedLemmas(sr.Proof)
 	sr.Error = ""
 	j.mu.Unlock()
 	j.emit(Event{Type: EvDisproved, Stmt: sr.Index, Statement: j.copyOf(sr)})
 	j.explainLater(sr, func(ctx context.Context) (string, error) {
-		return j.p.agent.ExplainFalse(ctx, sr.Text, sr.Name+negSuffix, negSig, sr.Proof, sr.Language)
+		return j.p.agent.ExplainFalse(ctx, sr.Text, sr.Name+negSuffix, negSig, proofToExplain(sr), sr.Language)
 	})
 }
 

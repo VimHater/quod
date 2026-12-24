@@ -57,6 +57,15 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   With `-parallel-statements 1`, or a split without dependency
   information, statements run in order and each sees every earlier one.
 
+- **Results of earlier jobs** (`Options.Earlier`, used by the chat). The Lean
+  file of each earlier job is loaded under the new statements in a namespace
+  of its own, so its `stmt_1` is `job_ab12cd.stmt_1` to the prover. It is
+  part of the new Lean file: the final re-check covers the lemmas' proofs
+  too, and the file stands on its own. The formalizer sees the earlier
+  statements to choose the same types, but a formalization naming one is
+  sent back. An earlier file that no longer loads is left out, and the job
+  goes on without it.
+
 - **Statements given in Lean.** If the input is exactly one Lean
   declaration (`theorem`/`lemma`/`example`, binders, `: <prop>`, optionally
   `:= <proof>`, possibly in a lean code fence), it is not split or

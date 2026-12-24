@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -147,6 +148,7 @@ type Lemma struct {
 	Signature string
 	Text      string // original natural-language statement
 	Proved    bool
+	Earlier   bool // from an earlier job
 }
 
 func renderLemmas(header string, ls []Lemma, onlyProved bool) string {
@@ -301,7 +303,18 @@ type Formalization struct {
 // Formalize translates a natural-language statement into a Lean signature.
 func (a *Agent) Formalize(ctx context.Context, in FormalizeInput) (*Formalization, error) {
 	var b strings.Builder
-	if c := renderLemmas("Previously formalized statements (you may refer to them by name):", in.Context, false); c != "" {
+	var own, earlier []Lemma
+	for _, l := range in.Context {
+		if l.Earlier {
+			earlier = append(earlier, l)
+		} else {
+			own = append(own, l)
+		}
+	}
+	if c := renderLemmas("Previously formalized statements (you may refer to them by name):", own, false); c != "" {
+		b.WriteString(c + "\n")
+	}
+	if c := renderLemmas("Theorems proved earlier, which the proof may use (do not refer to them by name; where the statement leaves types and forms open, choose the same ones):", earlier, false); c != "" {
 		b.WriteString(c + "\n")
 	}
 	fmt.Fprintf(&b, "Theorem name: %s\n\nStatement:\n%s\n", in.Name, in.Statement)
@@ -340,6 +353,7 @@ func (a *Agent) Formalize(ctx context.Context, in FormalizeInput) (*Formalizatio
 // says, not what was meant), only the language to answer in.
 func (a *Agent) BackTranslate(ctx context.Context, name, signature string, lemmas []Lemma, language string) (string, error) {
 	var b strings.Builder
+	lemmas = slices.DeleteFunc(slices.Clone(lemmas), func(l Lemma) bool { return l.Earlier })
 	if c := renderLemmas("Earlier statements referenced:", lemmas, false); c != "" {
 		b.WriteString(c + "\n")
 	}

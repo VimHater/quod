@@ -77,6 +77,8 @@ type Options struct {
 	// Suggester, if set, adds similar existing names to the feedback for
 	// unknown identifiers (see NameHints).
 	Suggester Suggester
+	// Earlier are finished jobs whose results the proofs may use.
+	Earlier []*Earlier
 }
 
 func (o Options) withDefaults() Options {
@@ -246,6 +248,9 @@ type job struct {
 	confirm chan struct{} // one confirmation prompt at a time
 	explain explaining
 	timings *timings
+	// Set before the statements start, see loadEarlier.
+	base    *lean.Snapshot
+	earlier []llm.Lemma
 }
 
 // DefaultParallelStatements is the default Options.ParallelStatements.
@@ -281,6 +286,10 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 	}
 	if limit := p.opts.MaxStatements; limit > 0 && len(parts) > limit {
 		err := fmt.Errorf("%w: input has %d statements, limit is %d", ErrTooManyStatements, len(parts), limit)
+		j.emit(Event{Type: EvError, Message: err.Error()})
+		return j.res, err
+	}
+	if err := j.loadEarlier(ctx); err != nil {
 		j.emit(Event{Type: EvError, Message: err.Error()})
 		return j.res, err
 	}
@@ -321,7 +330,11 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 		}
 		j.res.Statements = append(j.res.Statements, sr)
 	}
-	j.emit(Event{Type: EvSplit, Message: splitMessage(j.res.Statements, need, parallel), Title: j.res.Title})
+	msg := splitMessage(j.res.Statements, need, parallel)
+	if n := len(j.earlier); n > 0 {
+		msg += fmt.Sprintf("; %d earlier result(s) at hand", n)
+	}
+	j.emit(Event{Type: EvSplit, Message: msg, Title: j.res.Title})
 
 	fatal := j.runStatements(ctx, need, parallel)
 	if fatal != nil {
@@ -339,7 +352,7 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 		fatal = err
 	}
 	j.res.LeanFile = j.leanFile(base)
-	if msg := j.timings.String(); msg != "" {
+	if msg = j.timings.String(); msg != "" {
 		j.emit(Event{Type: EvTiming, Message: msg})
 	}
 	j.emit(Event{Type: EvDone, Message: j.summary()})
@@ -478,8 +491,7 @@ func (j *job) runStatements(ctx context.Context, need [][]int, parallel int) err
 func (j *job) depsBase(need []int) (*lean.Snapshot, []llm.Lemma) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	var base *lean.Snapshot
-	var lemmas []llm.Lemma
+	base, lemmas := j.start()
 	for _, d := range need {
 		sr := j.res.Statements[d]
 		if sr.Status == StatusProved {
@@ -498,7 +510,7 @@ func (j *job) depsBase(need []int) (*lean.Snapshot, []llm.Lemma) {
 // parallel can clash, e.g. on a helper lemma name. One that fails there is
 // marked failed and left out.
 func (j *job) assemble(ctx context.Context, need [][]int) *lean.Snapshot {
-	var chain *lean.Snapshot
+	chain, _ := j.start()
 	for k, sr := range j.res.Statements {
 		j.mu.Lock()
 		proved, code := sr.Status == StatusProved || sr.Status == StatusDisproved, sr.LeanCode
@@ -565,11 +577,12 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	sr.Proof = o.Attempt.FullBody()
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
+	sr.Lemmas = j.usedLemmas(sr.Proof)
 	j.mu.Unlock()
 	j.emit(Event{Type: EvProved, Stmt: sr.Index, Statement: j.copyOf(sr)})
 
 	j.explainLater(sr, func(ctx context.Context) (string, error) {
-		return j.p.agent.Explain(ctx, sr.Text, sr.Name, sr.Signature, sr.Proof, sr.Language)
+		return j.p.agent.Explain(ctx, sr.Text, sr.Name, sr.Signature, proofToExplain(sr), sr.Language)
 	})
 	return o.Snapshot(), nil
 }
@@ -616,7 +629,7 @@ func (j *job) formalize(ctx context.Context, sr *StatementResult, base *lean.Sna
 		problem := ""
 		if err := stmt.Validate(); err != nil {
 			problem = err.Error()
-		} else {
+		} else if problem = j.earlierProblem(f.Signature); problem == "" {
 			sc, err := j.p.check.CheckStatement(ctx, base, stmt)
 			if err != nil {
 				return lean.Statement{}, false, fmt.Errorf("lean: %w", err)
@@ -1487,6 +1500,10 @@ func (j *job) verify(ctx context.Context, base *lean.Snapshot) error {
 	return nil
 }
 
+// notProvedMark starts the comment on a statement without a proof; these
+// comments follow all code in a Lean file.
+const notProvedMark = "\n/- Not proved ("
+
 func (j *job) leanFile(base *lean.Snapshot) string {
 	var b strings.Builder
 	b.WriteString(j.p.opts.LeanHeader + "\n\n")
@@ -1497,7 +1514,7 @@ func (j *job) leanFile(base *lean.Snapshot) string {
 		if sr.Status == StatusProved || sr.Status == StatusDisproved || sr.Signature == "" {
 			continue
 		}
-		fmt.Fprintf(&b, "\n/- Not proved (%s):\ntheorem %s %s := by\n  sorry\n-/\n", sr.Status, sr.Name, sr.Signature)
+		fmt.Fprintf(&b, notProvedMark+"%s):\ntheorem %s %s := by\n  sorry\n-/\n", sr.Status, sr.Name, sr.Signature)
 	}
 	return b.String()
 }

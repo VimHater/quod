@@ -513,3 +513,28 @@ func TestMathlibSearch(t *testing.T) {
 		t.Errorf("signed out: %d", code)
 	}
 }
+
+// A job can build on what an earlier job of its chat proved.
+func TestChatUsesEarlierResults(t *testing.T) {
+	h, c := newChatHarness(t)
+	tok := h.login("alice", "")
+	id, other := h.run(tok), h.run(tok)
+	c.script = append(c.script,
+		calls(fmt.Sprintf(`prove {"statement":"next","uses":[%q,%q]}`, id, id), fmt.Sprintf(`prove {"statement":"no","uses":[%q]}`, other)), says("Done."))
+	if code, e := h.say(tok, id, "Use that to prove the next one"); code != 202 {
+		t.Fatalf("say: %d %+v", code, e)
+	}
+	items := h.chat(tok, id)
+	if len(items) != 3 || items[1].Type != "job" {
+		t.Fatalf("chat = %s", shape(items))
+	}
+	var child jobs.View
+	h.call("GET", "/v1/jobs/"+items[1].JobID, tok, "", &child)
+	if child.State != jobs.StateDone || !strings.Contains(child.LeanFile, "namespace job_"+id[:6]+"\n") {
+		t.Errorf("child = %s %s", child.State, child.LeanFile)
+	}
+	m := c.seen[1].Messages
+	if r := m[len(m)-1].Content; !strings.Contains(r, "no job \""+other) {
+		t.Errorf("another chat's job was accepted: %s", r)
+	}
+}

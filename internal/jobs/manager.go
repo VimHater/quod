@@ -257,10 +257,10 @@ func (m *Manager) Config() Config { return m.cfg }
 
 // Submit validates and enqueues a job owned by owner (nil = anonymous).
 func (m *Manager) Submit(input string, opts Options, owner *auth.Principal) (*Job, error) {
-	return m.submit(input, opts, owner, "")
+	return m.submit(input, opts, owner, "", nil)
 }
 
-func (m *Manager) submit(input string, opts Options, owner *auth.Principal, parent string) (*Job, error) {
+func (m *Manager) submit(input string, opts Options, owner *auth.Principal, parent string, earlier []*pipeline.Earlier) (*Job, error) {
 	if owner == nil {
 		owner = auth.Anonymous
 	}
@@ -297,7 +297,7 @@ func (m *Manager) submit(input string, opts Options, owner *auth.Principal, pare
 	}
 
 	j := newJob(newID(), input, opts, budget)
-	j.Parent = parent
+	j.Parent, j.earlier = parent, earlier
 	j.Submitter, j.owner = *owner, *owner
 	ctx, cancel := context.WithTimeout(m.base, m.cfg.JobTimeout)
 	j.cancel = cancel
@@ -472,6 +472,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		MaxFormalizeAttempts: m.cfg.FormalizeAttempts,
 		Verifier:             m.deps.Verifier,
 		Suggester:            m.deps.Suggester,
+		Earlier:              j.earlier,
 	})
 	hooks := pipeline.Hooks{OnEvent: j.onPipelineEvent}
 	if j.Options.Confirm {

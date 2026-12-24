@@ -125,6 +125,7 @@ def run_chat(srv, chat, only):
 def brief(job):
     return {"state": job["state"], "statements": [
         {"status": s["status"], "signature": s.get("signature"), "proof": s.get("proof"),
+         "lemmas": [l["name"] for l in s.get("lemmas") or []],
          "rechecked": (s.get("verification") or {}).get("ok")} for s in job.get("statements") or []]}
 
 
@@ -177,6 +178,10 @@ def score(msg, out, before, start):
         jobs = jobs + [i["job"] for o in before for i in o["items"] if i["type"] == "job"]
         if not status(("proved",)):
             bad.append("no job of the chat ended as proved")
+    if msg.get("job_proved") and jobs and not status(("proved",)):
+        bad.append("its job did not end as proved")
+    if "uses_earlier" in msg and any(s.get("lemmas") for j in jobs for s in j["statements"]) != msg["uses_earlier"]:
+        bad.append("its proof does not use the earlier result" if msg["uses_earlier"] else "its proof uses the earlier result")
     if msg.get("search") and not any(i["type"] == "search" for i in out["items"]):
         bad.append("did not search")
     if msg.get("lean_ok") and not ran:

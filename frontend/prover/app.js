@@ -88,7 +88,7 @@ function compactJob(job, splitText) {
   const statements = (job.statements || []).map((s) => ({
     index: s.index, name: s.name, text: s.text, signature: s.signature, back_translation: s.back_translation,
     formalization_notes: s.formalization_notes, answer: s.answer, negation: s.negation, status: s.status,
-    back_summary: s.back_summary, checks: s.checks, walkthrough: s.walkthrough, proof: s.proof, explanation: s.explanation,
+    back_summary: s.back_summary, checks: s.checks, walkthrough: s.walkthrough, proof: s.proof, lemmas: s.lemmas, explanation: s.explanation,
     error: s.error, verification: s.verification && { ok: s.verification.ok, axioms: s.verification.axioms },
     attempts: { length: (s.attempts || []).length },
   }));
@@ -880,6 +880,10 @@ function renderFinal(x, job) {
       } }, "Show " + what);
       actions.append(btn, copyButton(() => s.proof, "Copy " + what));
       c.extra.append(actions, pre);
+    }
+    if (s.lemmas?.length) {
+      c.extra.append(el("div", { class: "lemmas" }, el("p", { class: "muted small-note" }, "Uses what was proved earlier in this chat:"),
+        el("ul", {}, ...s.lemmas.map((l) => richText(el("li", {}), l.text)))));
     }
     if (s.explanation) showExplanation(c, s.explanation);
     if (s.walkthrough) {
