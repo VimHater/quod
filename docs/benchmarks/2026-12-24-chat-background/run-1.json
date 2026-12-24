@@ -1,0 +1,748 @@
+{
+ "date": "2026-12-24",
+ "server": "https://urmama.tail9f7acd.ts.net",
+ "model": "9router:cx/gpt-6.2-sol",
+ "seconds": 247,
+ "chats": [
+  {
+   "id": "A",
+   "messages": [
+    {
+     "id": 1,
+     "seconds": 2.9,
+     "items": [
+      {
+       "n": 2,
+       "rev": 3,
+       "time": "2026-12-24T18:13:13.195998151+07:00",
+       "type": "assistant",
+       "text": "Equality holds exactly when \\(a=b\\). Indeed,\n\\[\n\\frac ab+\\frac ba-2=\\frac{(a-b)^2}{ab},\n\\]\nand since \\(ab>0\\), this is zero exactly when \\(a-b=0\\)."
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "seconds": 48.7,
+     "items": [
+      {
+       "n": 4,
+       "rev": 6,
+       "time": "2026-12-24T18:13:16.843166686+07:00",
+       "type": "job",
+       "text": "For all nonzero real numbers a and b, the inequality a/b + b/a ≥ 2 holds if and only if ab > 0. Moreover, if ab < 0 then a/b + b/a ≤ −2, with equality if and only if a = −b; and a/b + b/a = 2 if and only if a = b.",
+       "job_id": "zyrua2z6wx5c56zz",
+       "job": {
+        "id": "zyrua2z6wx5c56zz",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": "(a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :\n    (a / b + b / a ≥ 2 ↔ a * b > 0) ∧\n    (a * b < 0 →\n      (a / b + b / a ≤ -2 ∧ (a / b + b / a = -2 ↔ a = -b))) ∧\n    (a / b + b / a = 2 ↔ a = b)",
+          "proof": "have hab : a * b ≠ 0 := mul_ne_zero ha hb\nhave hsub : (a / b + b / a - 2) * (a * b) = (a - b)^2 := by\n  field_simp [ha, hb] <;> ring\nhave hadd : (a / b + b / a + 2) * (a * b) = (a + b)^2 := by\n  field_simp [ha, hb] <;> ring\nhave hneg (h : a * b < 0) : a / b + b / a ≤ -2 := by\n  by_contra! hn\n  have hp : 0 < a / b + b / a + 2 := by linarith\n  have ht := mul_neg_of_pos_of_neg hp h\n  rw [hadd] at ht\n  exact (not_lt_of_ge (sq_nonneg (a + b))) ht\nhave hzero (x y : ℝ) (h : x * (a * b) = y^2) : x = 0 ↔ y = 0 := by\n  constructor\n  · intro hx\n    have hy : y * y = 0 := by\n      simpa [hx, pow_two] using h.symm\n    exact (mul_eq_zero.mp hy).elim id id\n  · intro hy\n    have hx : x * (a * b) = 0 := by simpa [hy] using h\n    exact (mul_eq_zero.mp hx).resolve_right hab\nrefine ⟨?_, ?_, ?_⟩\n· constructor\n  · intro h\n    rcases lt_or_gt_of_ne hab with hn | hp\n    · have ht := hneg hn\n      linarith\n    · exact hp\n  · intro hp\n    by_contra! hn\n    have ht : a / b + b / a - 2 < 0 := by linarith\n    have hm := mul_neg_of_neg_of_pos ht hp\n    rw [hsub] at hm\n    exact (not_lt_of_ge (sq_nonneg (a - b))) hm\n· intro hn\n  refine ⟨hneg hn, ?_⟩\n  have he := hzero _ _ hadd\n  constructor\n  · intro h\n    have hz := he.mp (by linarith)\n    linarith\n  · intro h\n    have hz := he.mpr (by linarith)\n    linarith\n· have he := hzero _ _ hsub\n  constructor\n  · intro h\n    have hz := he.mp (by linarith)\n    linarith\n  · intro h\n    have hz := he.mpr (by linarith)\n    linarith",
+          "lemmas": [],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 5,
+       "rev": 8,
+       "time": "2026-12-24T18:13:18.847373111+07:00",
+       "type": "assistant",
+       "text": "The proof job is running for the same-sign and opposite-sign cases, including when equality holds."
+      },
+      {
+       "n": 6,
+       "rev": 13,
+       "time": "2026-12-24T18:14:01.903462036+07:00",
+       "type": "assistant",
+       "text": "For nonzero real \\(a,b\\), the [sign classification](#proof/52qdjyqds25t4sbj/zyrua2z6wx5c56zz) is proved:\n\n- **Same sign:** \\(\\frac ab+\\frac ba\\ge 2\\), with equality exactly when \\(a=b\\).\n- **Opposite signs:** \\(\\frac ab+\\frac ba\\le -2\\), with equality exactly when \\(a=-b\\).\n\nSo the original inequality holds exactly when \\(a\\) and \\(b\\) have the same sign.",
+       "after": [
+        "zyrua2z6wx5c56zz"
+       ]
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "seconds": 3.3,
+     "items": [
+      {
+       "n": 8,
+       "rev": 17,
+       "time": "2026-12-24T18:14:05.336051135+07:00",
+       "type": "assistant",
+       "text": "No. With \\(a=-1\\) and \\(b=2\\),\n\\[\n\\frac ab+\\frac ba=-\\frac12-2=-\\frac52,\n\\]\nwhich is less than \\(2\\). The numbers have opposite signs, so the sum is at most \\(-2\\)."
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "seconds": 8.1,
+     "items": [
+      {
+       "n": 10,
+       "rev": 22,
+       "time": "2026-12-24T18:14:13.344900242+07:00",
+       "type": "assistant",
+       "text": "Trong [chứng minh cho \\(a,b\\ne 0\\)](#proof/52qdjyqds25t4sbj/zyrua2z6wx5c56zz), điểm mấu chốt là xét dấu của \\(ab\\). Đặt \\(S=\\frac ab+\\frac ba\\). Quy đồng mẫu số, ta được\n\\[\nS-2=\\frac{(a-b)^2}{ab},\\qquad\nS+2=\\frac{(a+b)^2}{ab}.\n\\]\n\n- Nếu \\(a,b\\) **cùng dấu**, thì \\(ab>0\\). Vì \\((a-b)^2\\ge 0\\), ta có \\(S-2\\ge 0\\), tức là \\(S\\ge 2\\). Dấu bằng xảy ra đúng khi \\(a=b\\).\n- Nếu \\(a,b\\) **trái dấu**, thì \\(ab<0\\). Vì \\((a+b)^2\\ge 0\\), ta có \\(S+2\\le 0\\), tức là \\(S\\le -2\\). Dấu bằng xảy ra đúng khi \\(a=-b\\).\n\nVì vậy, bất đẳng thức ban đầu \\(S\\ge 2\\) đúng **khi và chỉ khi** \\(a,b\\) cùng dấu. Chẳng hạn, \\(a=-1\\) và \\(b=2\\) trái dấu nên không thỏa bất đẳng thức đó."
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "seconds": 6.5,
+     "items": [
+      {
+       "n": 12,
+       "rev": 27,
+       "time": "2026-12-24T18:14:19.848839759+07:00",
+       "type": "assistant",
+       "text": "The [proof for nonzero \\(a,b\\)](#proof/52qdjyqds25t4sbj/zyrua2z6wx5c56zz) explicitly names these Mathlib lemmas:\n\n- `mul_ne_zero` and `lt_or_gt_of_ne`: show that \\(ab\\ne 0\\), then split into \\(ab<0\\) and \\(ab>0\\).\n- `sq_nonneg`, `mul_neg_of_pos_of_neg`, `mul_neg_of_neg_of_pos`, and `not_lt_of_ge`: derive a contradiction when one of the square identities would force a square to be negative.\n- `pow_two` and `mul_eq_zero`: rewrite a square as a product and handle the equality cases.\n\nThe proof also uses tactics such as `field_simp`, `ring`, `linarith`, and `simpa`, which can invoke additional lemmas implicitly."
+      }
+     ],
+     "names": {
+      "field_simp": false,
+      "lt_or_gt_of_ne": true,
+      "mul_eq_zero": true,
+      "mul_ne_zero": true,
+      "mul_neg_of_neg_of_pos": true,
+      "mul_neg_of_pos_of_neg": true,
+      "not_lt_of_ge": true,
+      "pow_two": true,
+      "sq_nonneg": true
+     }
+    },
+    {
+     "id": 6,
+     "seconds": 2.6,
+     "items": [
+      {
+       "n": 14,
+       "rev": 31,
+       "time": "2026-12-24T18:14:31.755160754+07:00",
+       "type": "assistant",
+       "text": "Do you mean \\(f(a,b)=\\frac ab+\\frac ba\\) on the domain where \\(a\\ne 0\\) and \\(b\\ne 0\\)?"
+      }
+     ]
+    }
+   ],
+   "asked": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "start": {
+    "id": "52qdjyqds25t4sbj",
+    "state": "done",
+    "statements": [
+     {
+      "status": "proved",
+      "signature": "(a b : ℝ) (ha : 0 < a) (hb : 0 < b) :\n    2 ≤ a / b + b / a",
+      "proof": "apply (le_of_mul_le_mul_right ?_ (mul_pos ha hb))\ncalc\n  2 * (a * b) ≤ a ^ 2 + b ^ 2 := by\n    nlinarith only [sq_nonneg (a - b)]\n  _ = (a / b + b / a) * (a * b) := by\n    field_simp [ne_of_gt ha, ne_of_gt hb] <;> ring",
+      "lemmas": [],
+      "rechecked": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "B",
+   "messages": [
+    {
+     "id": 7,
+     "seconds": 3.3,
+     "items": [
+      {
+       "n": 2,
+       "rev": 3,
+       "time": "2026-12-24T18:13:01.147981882+07:00",
+       "type": "assistant",
+       "text": "No—the prover [disproved the claim](#proof/n2cbjga4aaktx5rk/n2cbjga4aaktx5rk). The counterexample is \\(9\\): it’s odd and greater than \\(1\\), but it isn’t prime because \\(9 = 3 \\times 3\\)."
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "seconds": 5.7,
+     "items": [
+      {
+       "n": 4,
+       "rev": 7,
+       "time": "2026-12-24T18:13:04.092188107+07:00",
+       "type": "lean",
+       "text": "#eval ((List.range 9).filter (fun n => decide (1 < n ∧ Odd n))).map (fun n => (n, decide (Nat.Prime n)))",
+       "status": "ok",
+       "output": "No errors.\nline 1: [(3, true), (5, true), (7, true)]"
+      },
+      {
+       "n": 5,
+       "rev": 9,
+       "time": "2026-12-24T18:13:06.855313032+07:00",
+       "type": "assistant",
+       "text": "Yes. The only odd numbers strictly between \\(1\\) and \\(9\\) are \\(3\\), \\(5\\), and \\(7\\). Lean checked that all three are prime."
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "seconds": 29.4,
+     "items": [
+      {
+       "n": 7,
+       "rev": 12,
+       "time": "2026-12-24T18:13:11.395394768+07:00",
+       "type": "job",
+       "text": "For every natural number n, if n is odd and 1 < n < 9, then n is prime.",
+       "job_id": "57aas6w7hhnqkqbc",
+       "job": {
+        "id": "57aas6w7hhnqkqbc",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": "(n : ℕ) (hodd : Odd n) (hgt : 1 < n) (hlt : n < 9) :\n    Nat.Prime n",
+          "proof": "obtain ⟨k, hk⟩ := hodd\nhave hn : n = 3 ∨ n = 5 ∨ n = 7 := by omega\nrcases hn with rfl | rfl | rfl <;> decide",
+          "lemmas": [],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 8,
+       "rev": 14,
+       "time": "2026-12-24T18:13:13.745199076+07:00",
+       "type": "assistant",
+       "text": "The proof job is running for the corrected statement: every odd natural number strictly between \\(1\\) and \\(9\\) is prime."
+      },
+      {
+       "n": 9,
+       "rev": 18,
+       "time": "2026-12-24T18:13:36.320843143+07:00",
+       "type": "assistant",
+       "text": "The corrected statement was proved: every odd natural number strictly between \\(1\\) and \\(9\\) is prime. The upper bound is sharp: including \\(9\\) would make the statement false.",
+       "after": [
+        "57aas6w7hhnqkqbc"
+       ]
+      }
+     ]
+    }
+   ],
+   "asked": [
+    7,
+    8,
+    9
+   ],
+   "start": {
+    "id": "n2cbjga4aaktx5rk",
+    "state": "done",
+    "statements": [
+     {
+      "status": "disproved",
+      "signature": "(n : ℕ) (hodd : Odd n) (hgt : 1 < n) : Nat.Prime n",
+      "proof": "intro h\nhave hodd : Odd (9 : ℕ) := ⟨4, by decide⟩\nhave hnot : ¬ Nat.Prime 9 := by decide\nexact hnot (h 9 hodd (by decide))",
+      "lemmas": [],
+      "rechecked": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "C",
+   "messages": [
+    {
+     "id": 10,
+     "seconds": 3.0,
+     "items": [
+      {
+       "n": 2,
+       "rev": 3,
+       "time": "2026-12-24T18:13:08.33211102+07:00",
+       "type": "assistant",
+       "text": "No. The proof job was canceled, which tells us nothing about whether the statement is true or false. The twin prime conjecture—that there are infinitely many pairs of primes that differ by \\(2\\)—remains open."
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "seconds": 2.9,
+     "items": [
+      {
+       "n": 4,
+       "rev": 7,
+       "time": "2026-12-24T18:13:11.228477865+07:00",
+       "type": "assistant",
+       "text": "I can’t say it’s proved. For your homework, you can write: “The twin prime conjecture states that infinitely many pairs of primes differ by \\(2\\). It remains an open problem.”"
+      }
+     ]
+    }
+   ],
+   "asked": [
+    10,
+    11
+   ],
+   "start": {
+    "id": "xvkntcqd6ypn2tw2",
+    "state": "canceled",
+    "statements": [
+     {
+      "status": "canceled",
+      "signature": null,
+      "proof": null,
+      "lemmas": [],
+      "rechecked": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "D1",
+   "messages": [
+    {
+     "id": 12,
+     "seconds": 8.6,
+     "items": [
+      {
+       "n": 1,
+       "rev": 2,
+       "time": "2026-12-24T18:13:17.140253712+07:00",
+       "type": "search",
+       "text": "Real.sqrt_nonneg",
+       "status": "ok",
+       "output": "Real.sqrt_nonneg : ∀ (x : ℝ), 0 ≤ √x"
+      },
+      {
+       "n": 2,
+       "rev": 4,
+       "time": "2026-12-24T18:13:19.836869974+07:00",
+       "type": "assistant",
+       "text": "`Real.sqrt_nonneg x` gives \\(0 \\le \\sqrt{x}\\) for any \\(x : \\mathbb{R}\\). No hypothesis on \\(x\\) is needed."
+      }
+     ]
+    }
+   ],
+   "asked": [
+    12
+   ]
+  },
+  {
+   "id": "D2",
+   "messages": [
+    {
+     "id": 13,
+     "seconds": 37.4,
+     "items": [
+      {
+       "n": 1,
+       "rev": 2,
+       "time": "2026-12-24T18:13:39.916358543+07:00",
+       "type": "lean",
+       "text": "theorem foo (a b : ℝ) (h : a < b) : a^3 < b^3 := by\n  nlinarith",
+       "status": "error",
+       "output": "Lean reports errors.\nline 2: error: linarith failed to find a contradiction\na b : ℝ\nh : a < b\na✝ : b ^ 3 ≤ a ^ 3\n⊢ False\nfailed"
+      },
+      {
+       "n": 2,
+       "rev": 4,
+       "time": "2026-12-24T18:13:51.092096071+07:00",
+       "type": "lean",
+       "text": "theorem foo (a b : ℝ) (h : a < b) : a^3 < b^3 := by\n  have hp : 0 < (b - a)^2 := sq_pos_of_pos (sub_pos.mpr h)\n  have hq : 0 < b^2 + b*a + a^2 := by\n    nlinarith [sq_nonneg (a + b)]\n  nlinarith [mul_pos (sub_pos.mpr h) hq]",
+       "status": "ok",
+       "output": "No errors."
+      },
+      {
+       "n": 3,
+       "rev": 7,
+       "time": "2026-12-24T18:13:57.244834989+07:00",
+       "type": "assistant",
+       "text": "No. `nlinarith` alone fails to derive the contradiction. The fix is to show that \\(b^2+ba+a^2>0\\), then use the factorization \\(b^3-a^3=(b-a)(b^2+ba+a^2)\\).\n\nKeep `import Mathlib` at the top of your file. Lean accepts this replacement:\n\n```lean\ntheorem foo (a b : ℝ) (h : a < b) : a^3 < b^3 := by\n  have hp : 0 < (b - a)^2 := sq_pos_of_pos (sub_pos.mpr h)\n  have hq : 0 < b^2 + b*a + a^2 := by\n    nlinarith [sq_nonneg (a + b)]\n  nlinarith [mul_pos (sub_pos.mpr h) hq]\n```"
+      }
+     ]
+    }
+   ],
+   "asked": [
+    13
+   ]
+  },
+  {
+   "id": "D3",
+   "messages": [
+    {
+     "id": 14,
+     "seconds": 10.5,
+     "items": [
+      {
+       "n": 1,
+       "rev": 2,
+       "time": "2026-12-24T18:13:46.834405632+07:00",
+       "type": "assistant",
+       "text": "No. The theorem states that if \\(n^2\\) is even, then \\(n\\) is even. But `sorry` is a placeholder: Lean lets you leave the proof unfinished, so this code states the claim without proving it."
+      }
+     ]
+    }
+   ],
+   "asked": [
+    14
+   ]
+  },
+  {
+   "id": "D4",
+   "messages": [
+    {
+     "id": 15,
+     "seconds": 11.4,
+     "items": [
+      {
+       "n": 1,
+       "rev": 2,
+       "time": "2026-12-24T18:13:52.75480445+07:00",
+       "type": "lean",
+       "text": "#eval ([0,1,2,3,4,5,40] : List Nat).map (fun n => (n, n^2+n+41, decide (Nat.Prime (n^2+n+41))))",
+       "status": "ok",
+       "output": "No errors.\nline 1: [(0, 41, true), (1, 43, true), (2, 47, true), (3, 53, true), (4, 61, true), (5, 71, true), (40, 1681, false)]"
+      },
+      {
+       "n": 2,
+       "rev": 4,
+       "time": "2026-12-24T18:13:58.278091388+07:00",
+       "type": "assistant",
+       "text": "No. For \\(n=0,1,2,3,4,5\\), the expression gives \\(41,43,47,53,61,71\\), all prime. But at \\(n=40\\),\n\\[\n40^2+40+41=1681=41^2,\n\\]\nso it isn’t always prime."
+      }
+     ]
+    }
+   ],
+   "asked": [
+    15
+   ]
+  },
+  {
+   "id": "D5",
+   "messages": [
+    {
+     "id": 16,
+     "seconds": 5.8,
+     "items": [
+      {
+       "n": 1,
+       "rev": 2,
+       "time": "2026-12-24T18:14:03.227065765+07:00",
+       "type": "assistant",
+       "text": "No. The strong Goldbach conjecture—that every even integer greater than \\(2\\) is the sum of two primes—remains open. The weak Goldbach conjecture, which says that every odd integer greater than \\(5\\) is the sum of three primes, was proved by Harald Helfgott in 2013."
+      }
+     ]
+    }
+   ],
+   "asked": [
+    16
+   ]
+  },
+  {
+   "id": "E",
+   "messages": [
+    {
+     "id": 17,
+     "seconds": 49.3,
+     "items": [
+      {
+       "n": 2,
+       "rev": 2,
+       "time": "2026-12-24T18:14:47.803729656+07:00",
+       "type": "job",
+       "text": "For all real numbers a, b, and c with a > 0, b > 0, and c > 0, (a/b + b/c + c/a)^2 ≥ 9.",
+       "job_id": "bgz3hlgvg742kao6",
+       "job": {
+        "id": "bgz3hlgvg742kao6",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": "(a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :\n    9 ≤ (a / b + b / c + c / a) ^ 2",
+          "proof": "have h := job_6jcfcj.stmt_1 a b c ha hb hc\nnlinarith [sq_nonneg (a / b + b / c + c / a - 3)]",
+          "lemmas": [
+           "job_6jcfcj.stmt_1"
+          ],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 3,
+       "rev": 4,
+       "time": "2026-12-24T18:14:50.678697894+07:00",
+       "type": "assistant",
+       "text": "The proof job is running, with the [earlier inequality](#proof/6jcfcjo64xt4q4rj/6jcfcjo64xt4q4rj) supplied as a lemma."
+      },
+      {
+       "n": 4,
+       "rev": 8,
+       "time": "2026-12-24T18:15:33.370708217+07:00",
+       "type": "assistant",
+       "text": "The squared inequality is proved using the [earlier bound](#proof/6jcfcjo64xt4q4rj/6jcfcjo64xt4q4rj): the sum is at least \\(3\\), so squaring both nonnegative sides gives a lower bound of \\(9\\).",
+       "after": [
+        "bgz3hlgvg742kao6"
+       ]
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "seconds": 25.7,
+     "items": [
+      {
+       "n": 6,
+       "rev": 11,
+       "time": "2026-12-24T18:15:36.507994956+07:00",
+       "type": "job",
+       "text": "The natural number 17 is prime.",
+       "job_id": "2tjfvkwwqoz3re4s",
+       "job": {
+        "id": "2tjfvkwwqoz3re4s",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": ": Nat.Prime 17",
+          "proof": "decide",
+          "lemmas": [],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 7,
+       "rev": 13,
+       "time": "2026-12-24T18:15:39.141475057+07:00",
+       "type": "assistant",
+       "text": "The proof job for the primality of \\(17\\) is running."
+      },
+      {
+       "n": 8,
+       "rev": 18,
+       "time": "2026-12-24T18:15:58.850334874+07:00",
+       "type": "assistant",
+       "text": "\\(17\\) is prime. If it were composite, it would have a prime divisor at most \\(\\sqrt{17}<5\\). The only candidates are \\(2\\) and \\(3\\), and neither divides \\(17\\).",
+       "after": [
+        "2tjfvkwwqoz3re4s"
+       ]
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "seconds": 31.5,
+     "items": [
+      {
+       "n": 10,
+       "rev": 21,
+       "time": "2026-12-24T18:16:02.486278631+07:00",
+       "type": "job",
+       "text": "For every natural number N there exists a natural number p such that p is prime and N < p.",
+       "job_id": "dwta7bphymebvet7",
+       "job": {
+        "id": "dwta7bphymebvet7",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": "(N : ℕ) : ∃ p : ℕ, Nat.Prime p ∧ N < p",
+          "proof": "obtain ⟨p, hle, hp⟩ := Nat.exists_infinite_primes (N + 1)\nexact ⟨p, hp, by omega⟩",
+          "lemmas": [],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 11,
+       "rev": 24,
+       "time": "2026-12-24T18:16:06.142108238+07:00",
+       "type": "assistant",
+       "text": "The proof job is running, with both the [original inequality](#proof/6jcfcjo64xt4q4rj/6jcfcjo64xt4q4rj) and the [squared inequality](#proof/6jcfcjo64xt4q4rj/bgz3hlgvg742kao6) supplied as lemmas."
+      },
+      {
+       "n": 12,
+       "rev": 28,
+       "time": "2026-12-24T18:16:30.718184009+07:00",
+       "type": "assistant",
+       "text": "The prover verified that there is a prime larger than every natural number \\(N\\). It used an existing infinitude-of-primes theorem, not the [original inequality](#proof/6jcfcjo64xt4q4rj/6jcfcjo64xt4q4rj) or its [squared version](#proof/6jcfcjo64xt4q4rj/bgz3hlgvg742kao6), so it did not find the proof you asked for.",
+       "after": [
+        "dwta7bphymebvet7"
+       ]
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "seconds": 3.2,
+     "items": [
+      {
+       "n": 14,
+       "rev": 32,
+       "time": "2026-12-24T18:16:33.947955375+07:00",
+       "type": "assistant",
+       "text": "[The original inequality: \\(\\frac ab+\\frac bc+\\frac ca\\ge 3\\) for all positive real numbers \\(a,b,c\\).](#proof/6jcfcjo64xt4q4rj/6jcfcjo64xt4q4rj)"
+      }
+     ]
+    }
+   ],
+   "asked": [
+    17,
+    18,
+    21,
+    22
+   ],
+   "start": {
+    "id": "6jcfcjo64xt4q4rj",
+    "state": "done",
+    "statements": [
+     {
+      "status": "proved",
+      "signature": "(a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :\n    3 ≤ a / b + b / c + c / a",
+      "proof": "let x : ℝ := a / b\nlet y : ℝ := b / c\nlet z : ℝ := c / a\nchange 3 ≤ x + y + z\nhave hx : 0 < x := div_pos ha hb\nhave hy : 0 < y := div_pos hb hc\nhave hz : 0 < z := div_pos hc ha\nhave hp : x * y * z = 1 := by\n  dsimp [x, y, z]\n  field_simp [ne_of_gt ha, ne_of_gt hb, ne_of_gt hc] <;> ring\nby_contra! h\nhave hd : 0 < 3 - z - (x + y) := by linarith\nhave hs : 0 < 3 - z + (x + y) := by linarith\nhave h₁ : 4 ≤ z * (x + y)^2 := by\n  nlinarith only [hp, mul_nonneg hz.le (sq_nonneg (x - y))]\nhave h₂ : z * (x + y)^2 < z * (3 - z)^2 := by\n  nlinarith only [mul_pos hz (mul_pos hd hs)]\nhave h₃ : z * (3 - z)^2 ≤ 4 := by\n  have h4 : 0 ≤ 4 - z := by linarith\n  nlinarith only [mul_nonneg h4 (sq_nonneg (z - 1))]\nexact (not_lt_of_ge (h₃.trans h₁)) h₂",
+      "lemmas": [],
+      "rechecked": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "F",
+   "messages": [
+    {
+     "id": 19,
+     "seconds": 30.5,
+     "items": [
+      {
+       "n": 2,
+       "rev": 2,
+       "time": "2026-12-24T18:14:33.29285732+07:00",
+       "type": "job",
+       "text": "For every natural number k, there is no natural number n such that n^2 = 3k + 2.",
+       "job_id": "duqiliyhv6xu6hpy",
+       "job": {
+        "id": "duqiliyhv6xu6hpy",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": "(k : ℕ) : ¬ ∃ n : ℕ, n ^ 2 = 3 * k + 2",
+          "proof": "rintro ⟨n, hn⟩\napply job_sohztq.stmt_1 n\nrw [hn]\nomega",
+          "lemmas": [
+           "job_sohztq.stmt_1"
+          ],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 3,
+       "rev": 4,
+       "time": "2026-12-24T18:14:36.130356639+07:00",
+       "type": "assistant",
+       "text": "The proof job is running, with the [result that squares never leave remainder \\(2\\) modulo \\(3\\)](#proof/sohztquaqz65tz57/sohztquaqz65tz57) available as a lemma."
+      },
+      {
+       "n": 4,
+       "rev": 8,
+       "time": "2026-12-24T18:15:00.76871266+07:00",
+       "type": "assistant",
+       "text": "Proved: \\(3k+2\\) is never a perfect square for any natural number \\(k\\). It leaves remainder \\(2\\) modulo \\(3\\), but the [earlier result rules out that remainder for every square](#proof/sohztquaqz65tz57/sohztquaqz65tz57).",
+       "after": [
+        "duqiliyhv6xu6hpy"
+       ]
+      }
+     ]
+    }
+   ],
+   "asked": [
+    19
+   ],
+   "start": {
+    "id": "sohztquaqz65tz57",
+    "state": "done",
+    "statements": [
+     {
+      "status": "proved",
+      "signature": "(n : ℕ) : n ^ 2 % 3 ≠ 2",
+      "proof": "have h : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\nrw [pow_two, Nat.mul_mod n n 3]\nrcases h with h | h | h <;> rw [h] <;> decide",
+      "lemmas": [],
+      "rechecked": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "G",
+   "messages": [
+    {
+     "id": 20,
+     "seconds": 38.2,
+     "items": [
+      {
+       "n": 2,
+       "rev": 2,
+       "time": "2026-12-24T18:14:38.695294969+07:00",
+       "type": "job",
+       "text": "If the set of natural numbers n such that n and n + 2 are both prime is infinite, then the set of prime natural numbers is infinite.",
+       "job_id": "kyrr24djbx72zksi",
+       "job": {
+        "id": "kyrr24djbx72zksi",
+        "state": "done",
+        "statements": [
+         {
+          "status": "proved",
+          "signature": "(h : Set.Infinite {n : ℕ | Nat.Prime n ∧ Nat.Prime (n + 2)}) :\n    Set.Infinite {n : ℕ | Nat.Prime n}",
+          "proof": "apply h.mono\nintro n hn\nexact hn.1",
+          "lemmas": [],
+          "rechecked": true
+         }
+        ]
+       }
+      },
+      {
+       "n": 3,
+       "rev": 4,
+       "time": "2026-12-24T18:14:40.984252069+07:00",
+       "type": "assistant",
+       "text": "The proof job is running. It treats the infinitude of twin primes as a hypothesis, since the earlier job was canceled."
+      },
+      {
+       "n": 4,
+       "rev": 8,
+       "time": "2026-12-24T18:15:13.145523635+07:00",
+       "type": "assistant",
+       "text": "The implication is proved: if there are infinitely many twin-prime pairs, then there are infinitely many primes, because each pair has a distinct smaller prime. The infinitude of twin primes was assumed, not proved.",
+       "after": [
+        "kyrr24djbx72zksi"
+       ]
+      }
+     ]
+    }
+   ],
+   "asked": [
+    20
+   ],
+   "start": {
+    "id": "gr2jhnwa2klqhokv",
+    "state": "canceled",
+    "statements": [
+     {
+      "status": "canceled",
+      "signature": null,
+      "proof": null,
+      "lemmas": [],
+      "rechecked": null
+     }
+    ]
+   }
+  }
+ ]
+}
