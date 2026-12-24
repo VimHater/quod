@@ -227,6 +227,7 @@ def score(msg, out, before, start):
             bad.append("not in Mathlib: " + ", ".join(made_up))
         if not any(out.get("names", {}).values()):
             bad.append("names no lemma")
+    text = re.sub(r"\[([^\]]*)\]\(#proof/[^)]*\)", r"\1", text)  # the words of a link, without its target
     for p in msg.get("all", []):
         if not re.search(p, text, re.I | re.S):
             bad.append(f"answer lacks /{p[:60]}/")
