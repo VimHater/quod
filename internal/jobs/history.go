@@ -210,6 +210,9 @@ func (h *History) delete(owner, id string) (found bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	if _, err := h.db.Exec(`DELETE FROM lemmas WHERE owner = ? AND chat = ?`, owner, id); err != nil {
+		return false, err
+	}
 	n, err := res.RowsAffected()
 	return n > 0, err
 }

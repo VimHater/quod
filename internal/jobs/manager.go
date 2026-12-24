@@ -95,6 +95,8 @@ type ModelChoices struct {
 	Chat bool `json:"chat"`
 	// MathlibSearch: GET /v1/mathlib works.
 	MathlibSearch bool `json:"mathlib_search"`
+	// Memory: the caller has a lemma memory (GET /v1/memory).
+	Memory bool `json:"memory"`
 }
 
 // ModelsFor returns the models p may choose: Models narrowed to p's
@@ -433,6 +435,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		return
 	}
 	defer release() // the job's workers are discarded, never reused
+	remember, memory := m.memoryFor(j)
 
 	models, stages := m.deps.Models, m.cfg.Stages
 	if a := j.Options.AuxModel; a != "" {
@@ -473,6 +476,8 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		Verifier:             m.deps.Verifier,
 		Suggester:            m.deps.Suggester,
 		Earlier:              j.earlier,
+		Remember:             remember,
+		Memory:               memory,
 	})
 	hooks := pipeline.Hooks{OnEvent: j.onPipelineEvent}
 	if j.Options.Confirm {
@@ -487,6 +492,9 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 	}
 
 	j.finish(res, err, m.base.Err() != nil)
+	if remember {
+		m.remember(j)
+	}
 }
 
 // Get returns a job by id, from memory or else the history.

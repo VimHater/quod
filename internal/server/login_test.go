@@ -82,7 +82,7 @@ func newLoginHarness(t *testing.T) *loginHarness {
 	p := auth.GitHub("cid", "sec")
 	p.AuthURL, p.TokenURL, p.UserURL = gh.URL+"/authorize", gh.URL+"/token", gh.URL+"/user"
 	cors, _ := ParseCORSOrigins(page)
-	srv := &Server{Auth: logins, Log: discardLogger(), CORS: cors, Limits: Limits{UnauthBurst: 100}, Sessions: sessions, Challenge: fakeChallenge{host: "me.github.io"}, SessionKey: "web",
+	srv := &Server{Auth: logins, Log: discardLogger(), CORS: cors, Limits: Limits{UnauthBurst: 100, KeyBurst: 1000}, Sessions: sessions, Challenge: fakeChallenge{host: "me.github.io"}, SessionKey: "web",
 		Logins: logins, OAuth: &auth.OAuth{Providers: []*auth.Provider{p}, Store: store,
 			Callback: func(p string) string { return "https://api.example/v1/auth/" + p + "/callback" }}}
 	ts := httptest.NewServer(srv.Handler())

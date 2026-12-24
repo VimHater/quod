@@ -97,6 +97,7 @@ function compactJob(job, splitText) {
 }
 
 let settings = loadSettings();
+let memory = { on: false, lemmas: [] }; // GET /v1/memory
 let models = null; // GET /v1/models, or null if unavailable
 
 // ------------------------------------------------------------------ DOM helpers
@@ -371,6 +372,7 @@ function renderAccount() {
   box.hidden = !login && !providers.length;
   $("#signed-in").hidden = !login;
   $("#signed-out").hidden = !!login;
+  renderMemoryTab();
   $("#jobs-where").textContent = login ? "Chats are saved to your account."
     : providers.length ? "History is kept in this browser only. Sign in to save it." : "History is kept in this browser only.";
   if (login) {
@@ -882,7 +884,7 @@ function renderFinal(x, job) {
       c.extra.append(actions, pre);
     }
     if (s.lemmas?.length) {
-      c.extra.append(el("div", { class: "lemmas" }, el("p", { class: "muted small-note" }, "Uses what was proved earlier in this chat:"),
+      c.extra.append(el("div", { class: "lemmas" }, el("p", { class: "muted small-note" }, "Uses what you proved earlier:"),
         el("ul", {}, ...s.lemmas.map((l) => richText(el("li", {}), l.text)))));
     }
     if (s.explanation) showExplanation(c, s.explanation);
@@ -1405,8 +1407,14 @@ async function refreshModels() {
   fillModelSelects();
 }
 
+function renderMemoryTab() {
+  $("#tab-memory").hidden = !(login && models?.memory);
+  if (!login) { memory = { on: false, lemmas: [] }; if (location.hash === "#memory") location.hash = ""; }
+}
+
 function fillModelSelects() {
   $("#tab-mathlib").hidden = !models?.mathlib_search;
+  renderMemoryTab();
   $("#attach").hidden = !models?.vision_model;
   fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");
   fillSelect($("#aux-model"), models?.aux || [], models?.default_aux || "", "chatAux");
@@ -1643,14 +1651,67 @@ const MATHLIB_HINTS = {
 const mathlibKind = () => document.querySelector('#mathlib-form input[name="kind"]:checked').value;
 
 function showTab() {
-  const on = location.hash === "#mathlib";
-  $("#mathlib").hidden = !on;
-  document.querySelector(".layout").hidden = on;
-  $("#jobs-toggle").hidden = on;
-  for (const [id, current] of [["#tab-prover", !on], ["#tab-mathlib", on]]) {
+  const tab = { "#mathlib": "mathlib", "#memory": "memory" }[location.hash] || "prover";
+  $("#mathlib").hidden = tab !== "mathlib";
+  $("#memory").hidden = tab !== "memory";
+  document.querySelector(".layout").hidden = tab !== "prover";
+  $("#jobs-toggle").hidden = tab !== "prover";
+  for (const id of ["prover", "mathlib", "memory"].map((t) => "#tab-" + t)) {
+    const current = id === "#tab-" + tab;
     if (current) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
-  if (on) $("#mathlib-q").focus();
+  if (tab === "mathlib") $("#mathlib-q").focus();
+  if (tab === "memory") loadMemory();
+}
+
+// ------------------------------------------------------------------ memory tab
+//
+// What a signed-in user proved, and is offered to their later proofs.
+
+const sayMemory = (text, bad) => { $("#memory-status").textContent = text; $("#memory-status").className = "mathlib-status" + (bad ? " bad" : ""); };
+
+async function loadMemory() {
+  if (!memory.lemmas.length) sayMemory("Loading…");
+  try {
+    memory = await api("GET", "/v1/memory");
+    renderMemory();
+  } catch (e) { sayMemory(e.message, true); }
+}
+
+function renderMemory() {
+  $("#memory-on").checked = memory.on;
+  $("#memory-on").disabled = false;
+  $("#memory-clear").parentElement.hidden = !memory.lemmas.length;
+  const q = $("#memory-q").value.trim().toLowerCase();
+  const shown = memory.lemmas.filter((l) => (l.text + " " + l.signature).toLowerCase().includes(q));
+  const n = memory.lemmas.length;
+  sayMemory(!n ? "Nothing saved yet." : `${q ? `${shown.length} of ${n}` : n} saved${memory.on ? "." : ", not used while this is off."}`);
+  $("#memory-list").replaceChildren(...shown.map((l) => el("li", {},
+    el("div", { class: "head" },
+      el("span", { class: "badge " + BADGE[l.disproved ? "disproved" : "proved"][0] }, l.disproved ? "disproved" : "proved"),
+      el("span", { class: "muted small-note" }, new Date(l.created).toLocaleDateString()),
+      el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "ghost small", onclick: () => { location.hash = ""; openJob(l.chat); } }, "Open chat"),
+      el("button", { type: "button", class: "ghost small danger", "aria-label": "Forget: " + l.text, onclick: () => forget(l) }, "Forget")),
+    richText(el("div", {}), l.text), el("pre", { class: "code" }, l.signature))));
+}
+
+async function changeMemory(method, path, body) {
+  try { await api(method, "/v1/memory" + path, body); } catch (e) { await loadMemory(); sayMemory(e.message, true); return; }
+  await loadMemory();
+}
+
+const forget = (l) => changeMemory("DELETE", l ? "/" + l.id : "");
+
+$("#memory-on").addEventListener("change", (e) => { e.target.disabled = true; changeMemory("PUT", "", { on: e.target.checked }); });
+$("#memory-q").addEventListener("input", renderMemory);
+{
+  const b = $("#memory-clear"); // asks once more in place, without a dialog
+  const reset = () => { b.textContent = "Forget all"; delete b.dataset.sure; };
+  b.addEventListener("click", () => {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Forget all ${memory.lemmas.length}?`; setTimeout(reset, 5000); return; }
+    reset(); forget();
+  });
 }
 
 function renderMathlibHint() {

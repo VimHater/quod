@@ -116,6 +116,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/jobs/{id}/events", s.withManager(s.events))
 	mux.HandleFunc("POST /v1/jobs/{id}/confirm", s.withManager(s.confirm))
 	mux.HandleFunc("GET /v1/mathlib", s.withManager(s.mathlib))
+	mux.HandleFunc("GET /v1/memory", s.withManager(s.memory))
+	mux.HandleFunc("PUT /v1/memory", s.withManager(s.setMemory))
+	mux.HandleFunc("DELETE /v1/memory", s.withManager(s.forget))
+	mux.HandleFunc("DELETE /v1/memory/{id}", s.withManager(s.forget))
 	mux.HandleFunc("POST /v1/jobs/{id}/messages", s.withManager(s.say))
 	mux.HandleFunc("GET /v1/jobs/{id}/chat/events", s.withManager(s.chatEvents))
 	mux.HandleFunc("POST /v1/jobs/{id}/chat/stop", s.withManager(s.stopChat))
@@ -200,7 +204,10 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, m *jobs.Manager)
 
 // models lists the prover and aux models clients may choose.
 func (s *Server) models(w http.ResponseWriter, r *http.Request, m *jobs.Manager) {
-	writeJSON(w, http.StatusOK, m.ModelsFor(auth.FromContext(r.Context())))
+	p := auth.FromContext(r.Context())
+	c := m.ModelsFor(p)
+	c.Memory = m.HasMemory(p)
+	writeJSON(w, http.StatusOK, c)
 }
 
 type sessionRequest struct {
@@ -656,6 +663,8 @@ func writeManagerError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, jobs.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	case errors.Is(err, jobs.ErrNoMemory):
+		writeError(w, http.StatusForbidden, "sign_in_required", err.Error())
 	case errors.Is(err, jobs.ErrNoPending):
 		writeError(w, http.StatusConflict, "no_pending_confirmation", err.Error())
 	case errors.Is(err, jobs.ErrActive):

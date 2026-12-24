@@ -32,6 +32,7 @@
     <nav class="nav" aria-label="Main">
       <a href="#" id="tab-prover" aria-current="page">Prover</a>
       <a href="#mathlib" id="tab-mathlib" hidden>Search Mathlib</a>
+      <a href="#memory" id="tab-memory" hidden>Memory</a>
       <a href="../benchmarks/">Benchmarks</a>
     </nav>
     <span class="spacer"></span>
@@ -127,6 +128,21 @@
       <p class="mathlib-status" id="mathlib-status" role="status"></p>
       <ul class="mathlib-list" id="mathlib-list"></ul>
       <button type="button" id="mathlib-ask" hidden>Ask the assistant instead</button>
+    </div>
+  </main>
+
+  <main class="mathlib" id="memory" hidden>
+    <div class="mathlib-inner">
+      <h1>Memory</h1>
+      <label class="check memory-switch"><input type="checkbox" role="switch" id="memory-on" disabled> Remember what I prove</label>
+      <p class="muted mathlib-hint" id="memory-hint">When this is on, statements you proved are saved here and used as lemmas in later proofs they are related to. Very simple ones are not saved.</p>
+      <div class="mathlib-row memory-find">
+        <label for="memory-q" class="sr-only">Filter the list</label>
+        <input id="memory-q" type="search" autocomplete="off" spellcheck="false" placeholder="Filter">
+        <button type="button" class="ghost danger" id="memory-clear">Forget all</button>
+      </div>
+      <p class="mathlib-status" id="memory-status" role="status"></p>
+      <ul class="mathlib-list" id="memory-list"></ul>
     </div>
   </main>
 

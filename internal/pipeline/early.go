@@ -44,7 +44,7 @@ func (e *earlySearch) start(ctx context.Context, stmt lean.Statement) {
 	r := &searchRun{stmt: stmt, cancel: cancel, gate: &eventGate{emit: e.j.emit}, done: make(chan struct{}),
 		sr: &StatementResult{Index: e.sr.Index, Name: e.sr.Name, Text: e.sr.Text}}
 	e.run = r
-	private := &job{p: e.j.p, hooks: Hooks{OnEvent: r.gate.add}, res: &Result{}, timings: e.j.timings}
+	private := &job{p: e.j.p, hooks: Hooks{OnEvent: r.gate.add}, res: &Result{}, timings: e.j.timings, earlier: e.j.earlier}
 	go func() {
 		defer close(r.done)
 		r.o, r.disproved, r.err = private.prove(ctx, r.sr, stmt, e.base, e.lemmas)
@@ -72,6 +72,7 @@ func (e *earlySearch) keep(ctx context.Context, stmt lean.Statement) (o *lean.Ou
 	<-r.done
 	e.j.mu.Lock()
 	e.sr.Attempts, e.sr.Restarts, e.sr.GaveUp = r.sr.Attempts, r.sr.Restarts, r.sr.GaveUp
+	e.sr.Concepts, e.sr.recalled = r.sr.Concepts, r.sr.recalled
 	e.j.mu.Unlock()
 	return r.o, r.disproved, r.err
 }

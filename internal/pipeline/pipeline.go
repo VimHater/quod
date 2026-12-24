@@ -79,6 +79,10 @@ type Options struct {
 	Suggester Suggester
 	// Earlier are finished jobs whose results the proofs may use.
 	Earlier []*Earlier
+	// Remember offers related lemmas of Memory to the proofs, and works out
+	// the statements' Concepts so that they can be remembered themselves.
+	Remember bool
+	Memory   []Remembered
 }
 
 func (o Options) withDefaults() Options {
@@ -495,7 +499,7 @@ func (j *job) depsBase(need []int) (*lean.Snapshot, []llm.Lemma) {
 	for _, d := range need {
 		sr := j.res.Statements[d]
 		if sr.Status == StatusProved {
-			base = base.Extend(sr.LeanCode)
+			base = withRecalled(base, sr).Extend(sr.LeanCode)
 		}
 		if sr.Signature != "" {
 			lemmas = append(lemmas, llm.Lemma{Name: sr.Name, Signature: sr.Signature, Text: sr.Text, Proved: sr.Status == StatusProved})
@@ -518,8 +522,12 @@ func (j *job) assemble(ctx context.Context, need [][]int) *lean.Snapshot {
 		if !proved {
 			continue
 		}
-		if base, _ := j.depsBase(need[k]); base.Key() != chain.Key() && ctx.Err() == nil {
-			res, err := j.p.check.Query(ctx, chain, code, assembleTimeout)
+		base, _ := j.depsBase(need[k])
+		j.mu.Lock()
+		base, next := withRecalled(base, sr), withRecalled(chain, sr)
+		j.mu.Unlock()
+		if base.Key() != next.Key() && ctx.Err() == nil {
+			res, err := j.p.check.Query(ctx, next, code, assembleTimeout)
 			var problem string
 			switch {
 			case err != nil:
@@ -538,7 +546,7 @@ func (j *job) assemble(ctx context.Context, need [][]int) *lean.Snapshot {
 				continue
 			}
 		}
-		chain = chain.Extend(code)
+		chain = next.Extend(code)
 	}
 	return chain
 }
@@ -577,7 +585,7 @@ func (j *job) statement(ctx context.Context, sr *StatementResult, base *lean.Sna
 	sr.Proof = o.Attempt.FullBody()
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
-	sr.Lemmas = j.usedLemmas(sr.Proof)
+	sr.Lemmas = j.usedLemmas(sr)
 	j.mu.Unlock()
 	j.emit(Event{Type: EvProved, Stmt: sr.Index, Statement: j.copyOf(sr)})
 
@@ -821,9 +829,9 @@ func (j *job) statementProblem(ctx context.Context, sc *lean.StatementCheck, sig
 // stage ladder: each stage races its sessions, the first verified outcome
 // wins and cancels the rest, and the next (more expensive) stage only runs
 // if the current one found nothing. Returns (nil, nil) if all failed.
-// prove searches for a proof of the statement and, alongside, for a proof
+// proveOn searches for a proof of the statement and, alongside, for a proof
 // of its negation. disproved reports that o proves the negation.
-func (j *job) prove(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (o *lean.Outcome, disproved bool, err error) {
+func (j *job) proveOn(ctx context.Context, sr *StatementResult, stmt lean.Statement, base *lean.Snapshot, lemmas []llm.Lemma) (o *lean.Outcome, disproved bool, err error) {
 	limit := j.p.opts.StatementTimeout
 	if limit <= 0 {
 		return j.search(ctx, sr, stmt, base, lemmas)

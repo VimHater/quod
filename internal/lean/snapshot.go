@@ -54,6 +54,16 @@ func (s *Snapshot) Parent() *Snapshot {
 	return s.parent
 }
 
+// Has reports whether code is one of the commands from the base to s.
+func (s *Snapshot) Has(code string) bool {
+	for c := s; c != nil; c = c.parent {
+		if c.code == code {
+			return true
+		}
+	}
+	return false
+}
+
 // Code returns all commands from the base to s, in order, joined by blank
 // lines. Prepend the imports to get a standalone Lean file.
 func (s *Snapshot) Code() string {

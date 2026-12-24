@@ -151,6 +151,12 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .mathlib-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .mathlib-list li { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .mathlib-list .head { display: flex; align-items: center; gap: 10px; }
+.mathlib-list .head { margin-bottom: 6px; }
+.mathlib-list .head .spacer { flex: 1; }
+.mathlib-list .head button { flex: none; white-space: nowrap; }
+.memory-switch { font-size: 15px; }
+.memory-find { margin-top: 18px; }
+.memory-find button { flex: none; }
 .mathlib-list .head a { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--mono); font-weight: 600; font-size: 14px; }
 .mathlib-list pre { margin: 6px 0 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 

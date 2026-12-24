@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -43,7 +44,7 @@ func NewEarlier(namespace string, res *Result, ok func(*StatementResult) bool) *
 		case StatusProved:
 			e.Lemmas = append(e.Lemmas, llm.Lemma{Name: namespace + "." + sr.Name, Signature: sr.Signature, Text: sr.Text, Proved: true, Earlier: true})
 		case StatusDisproved:
-			e.Lemmas = append(e.Lemmas, llm.Lemma{Name: namespace + "." + sr.Name + negSuffix, Signature: sr.Negation, Text: "This is false: " + sr.Text, Proved: true, Earlier: true})
+			e.Lemmas = append(e.Lemmas, llm.Lemma{Name: namespace + "." + sr.Name + negSuffix, Signature: sr.Negation, Text: FalseText(sr.Text), Proved: true, Earlier: true})
 		}
 	}
 	code, _, _ := strings.Cut(res.LeanFile, notProvedMark)
@@ -60,27 +61,49 @@ func NewEarlier(namespace string, res *Result, ok func(*StatementResult) bool) *
 	return e
 }
 
+// FalseText describes the negation of the statement text.
+func FalseText(text string) string { return "This is false: " + text }
+
+// LeanName is the name of the theorem that settles sr.
+func (sr *StatementResult) LeanName() string {
+	if sr.Status == StatusDisproved {
+		return sr.Name + negSuffix
+	}
+	return sr.Name
+}
+
+// wrapped is the code in its namespace.
+func (e *Earlier) wrapped() string {
+	return "namespace " + e.Namespace + "\n\n" + e.Code + "\n\nend " + e.Namespace
+}
+
+// load puts e on top of base, and checks that Lean accepts it.
+func (j *job) load(ctx context.Context, base *lean.Snapshot, e *Earlier) (*lean.Snapshot, error) {
+	base = base.Extend(e.wrapped())
+	var checks []string
+	for _, l := range e.Lemmas {
+		checks = append(checks, "#check @"+l.Name)
+	}
+	res, err := j.p.check.Query(ctx, base, strings.Join(checks, "\n"), 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range res.Messages {
+		if m.Severity == "error" {
+			return nil, errors.New(m.Data)
+		}
+	}
+	return base, nil
+}
+
 // loadEarlier puts the earlier jobs' code under the job's statements. One
 // that does not load (it checked before, so at most because Mathlib changed
 // or it takes too long) is left out, and the job goes on without it.
 func (j *job) loadEarlier(ctx context.Context) error {
 	for _, e := range j.p.opts.Earlier {
-		base := j.base.Extend("namespace " + e.Namespace + "\n\n" + e.Code + "\n\nend " + e.Namespace)
-		var checks []string
-		for _, l := range e.Lemmas {
-			checks = append(checks, "#check @"+l.Name)
-		}
-		res, err := j.p.check.Query(ctx, base, strings.Join(checks, "\n"), 0)
+		base, err := j.load(ctx, j.base, e)
 		if ctx.Err() != nil {
 			return ctx.Err()
-		}
-		if err == nil {
-			for _, m := range res.Messages {
-				if m.Severity == "error" {
-					err = fmt.Errorf("%s", m.Data)
-					break
-				}
-			}
 		}
 		if err != nil {
 			j.emit(Event{Type: EvError, Message: "going on without an earlier result, which did not load: " + err.Error()})
@@ -104,10 +127,19 @@ func (j *job) earlierProblem(sig string) string {
 	return ""
 }
 
-// usedLemmas lists the earlier results whose names occur in proof.
-func (j *job) usedLemmas(proof string) []LemmaRef {
+// usedLemmas lists the earlier results whose names occur in the proof of
+// sr. The caller holds j.mu.
+func (j *job) usedLemmas(sr *StatementResult) []LemmaRef {
+	used := usedIn(sr.Proof, j.earlier)
+	for _, e := range sr.recalled {
+		used = append(used, usedIn(sr.Proof, e.Lemmas)...)
+	}
+	return used
+}
+
+func usedIn(proof string, lemmas []llm.Lemma) []LemmaRef {
 	var used []LemmaRef
-	for _, l := range j.earlier {
+	for _, l := range lemmas {
 		if regexp.MustCompile(regexp.QuoteMeta(l.Name) + `($|[^\w'])`).MatchString(proof) {
 			used = append(used, LemmaRef{Name: l.Name, Text: l.Text})
 		}

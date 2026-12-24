@@ -65,7 +65,11 @@ type StatementResult struct {
 	LeanCode        string `json:"lean_code,omitempty"` // verified theorem + axiom check
 	Axioms          string `json:"axioms,omitempty"`
 	// Lemmas are the results of earlier jobs that Proof uses.
-	Lemmas      []LemmaRef `json:"lemmas,omitempty"`
+	Lemmas []LemmaRef `json:"lemmas,omitempty"`
+	// Concepts are the constants the statement mentions; set if
+	// Options.Remember is.
+	Concepts    []string   `json:"concepts,omitempty"`
+	recalled    []*Earlier // from the user's memory, used by Proof
 	Explanation string     `json:"explanation,omitempty"`
 	// Verification is the independent re-check verdict (see lean.Verifier).
 	Verification *lean.VerifiedItem `json:"verification,omitempty"`

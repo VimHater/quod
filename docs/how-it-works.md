@@ -66,6 +66,18 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   sent back. An earlier file that no longer loads is left out, and the job
   goes on without it.
 
+- **Lemma memory** (`Options.Memory`, `pipeline/memory.go`). Once Lean has
+  accepted a statement, `#harness_concepts` lists the constants it mentions.
+  Each stored lemma is scored by the concepts it shares with the statement,
+  weighted by how rare they are in Mathlib (`pipeline/concepts.txt`), over
+  all concepts of the two. The best five scoring at least 0.3 are loaded like
+  results of earlier jobs; the same statement always comes first. This is
+  deterministic, but only a heuristic for what helps: it can miss a useful
+  lemma or offer a useless one, and Lean checks the proof either way. When a
+  proof is found it is checked again with only the lemmas it names, and only
+  those go into the Lean file. After a Mathlib upgrade, regenerate
+  `concepts.txt`; stored lemmas that no longer load are skipped.
+
 - **Statements given in Lean.** If the input is exactly one Lean
   declaration (`theorem`/`lemma`/`example`, binders, `: <prop>`, optionally
   `:= <proof>`, possibly in a lean code fence), it is not split or

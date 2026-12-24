@@ -182,7 +182,7 @@ func (j *job) disproved(sr *StatementResult, o *lean.Outcome) {
 	sr.Proof = o.Attempt.FullBody()
 	sr.LeanCode = o.Attempt.Code
 	sr.Axioms = o.Verdict.Axioms
-	sr.Lemmas = j.usedLemmas(sr.Proof)
+	sr.Lemmas = j.usedLemmas(sr)
 	sr.Error = ""
 	j.mu.Unlock()
 	j.emit(Event{Type: EvDisproved, Stmt: sr.Index, Statement: j.copyOf(sr)})

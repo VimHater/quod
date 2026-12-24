@@ -196,6 +196,17 @@ Pick the server with `-s URL` before the command (for example
   lemmas for the prover. A statement's `lemmas` lists those its proof
   names. Jobs of other chats cannot be used. See
   [how it works](how-it-works.md#pipeline).
+- **Lemma memory** (signed-in users): statements a job settles are stored
+  with their Lean code, and related ones are offered as lemmas to the proofs
+  of the user's later jobs. No model decides which: see
+  [how it works](how-it-works.md#pipeline). Not stored are statements that
+  failed the re-check, repeats, and those one of the standard tactics proves.
+  `GET /v1/memory` returns `{"on", "lemmas": [...]}`, `PUT /v1/memory
+  {"on": false}` turns it off (nothing is used or added, what is stored
+  stays), `DELETE /v1/memory/{id}` forgets one lemma and `DELETE /v1/memory`
+  all. It is on by default. Deleting a chat deletes its lemmas; at most 1000
+  are kept per user. Visitors and access keys have none, so the test sets run
+  without it.
 - **A question as input:** with `"chat": true` in the options (the page sets
   it; `GET /v1/models` has `chat` when the server supports it), a job whose
   input is a question instead of something to prove ends without statements,

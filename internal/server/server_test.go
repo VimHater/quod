@@ -90,7 +90,10 @@ func (f fakeLean) ExploreProof(ctx context.Context, base *lean.Snapshot, s lean.
 	return f.CheckProof(ctx, base, s, body)
 }
 
-func (fakeLean) Query(context.Context, *lean.Snapshot, string, time.Duration) (*lean.Result, error) {
+func (fakeLean) Query(_ context.Context, _ *lean.Snapshot, code string, _ time.Duration) (*lean.Result, error) {
+	if strings.Contains(code, "#harness_concepts") {
+		return &lean.Result{Messages: []lean.Message{{Severity: "info", Data: "HARNESS_CONCEPTS Nat Odd"}}}, nil
+	}
 	return &lean.Result{}, nil
 }
 

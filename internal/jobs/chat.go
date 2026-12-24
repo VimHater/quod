@@ -401,6 +401,15 @@ const (
 	maxEarlierCode = 100_000 // bytes of Lean in them
 )
 
+// namespace is what a job's results are called in other jobs' Lean code.
+func namespace(jobID string) string { return "job_" + jobID[:min(len(jobID), 6)] }
+
+// checked reports whether sr passed the independent re-check. Without a
+// verifier no job has one.
+func (m *Manager) checked(sr *pipeline.StatementResult) bool {
+	return m.deps.Verifier == nil || (sr.Verification != nil && sr.Verification.OK)
+}
+
 // earlierResults collects the settled statements of the chat's jobs ids.
 func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, error) {
 	var out []*pipeline.Earlier
@@ -420,10 +429,7 @@ func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, 
 		j.mu.Unlock()
 		var e *pipeline.Earlier
 		if done {
-			e = pipeline.NewEarlier("job_"+j.ID[:min(len(j.ID), 6)], res, func(sr *pipeline.StatementResult) bool {
-				// Without a verifier no job has a re-check.
-				return m.deps.Verifier == nil || (sr.Verification != nil && sr.Verification.OK)
-			})
+			e = pipeline.NewEarlier(namespace(j.ID), res, m.checked)
 		}
 		if e == nil {
 			return nil, fmt.Errorf("uses: job %s settled nothing that could be used", id)

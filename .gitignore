@@ -2,4 +2,5 @@
 lean_env/.lake/
 /bin/
 *.txt
+!internal/pipeline/concepts.txt
 quod.db*

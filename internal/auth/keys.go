@@ -106,6 +106,23 @@ var migrations = []string{
 	CREATE INDEX jobs_owner ON jobs(owner, created_at);`,
 	`ALTER TABLE jobs ADD COLUMN parent TEXT NOT NULL DEFAULT ''; -- the chat (its first job) it was started from
 	CREATE INDEX jobs_parent ON jobs(parent);`,
+	`ALTER TABLE users ADD COLUMN memory INTEGER NOT NULL DEFAULT 1; -- 0 = the user turned lemma memory off
+	CREATE TABLE lemmas (                -- what users proved, see jobs.Memory
+		id         INTEGER PRIMARY KEY,
+		owner      TEXT NOT NULL,        -- users.id
+		chat       TEXT NOT NULL,        -- the chat's first job; deleting it deletes these
+		job        TEXT NOT NULL,        -- the job that proved it
+		name       TEXT NOT NULL,        -- Lean name in that job
+		text       TEXT NOT NULL,
+		signature  TEXT NOT NULL,
+		same       TEXT NOT NULL,        -- signature without spacing differences
+		concepts   TEXT NOT NULL,        -- space-separated
+		code       TEXT NOT NULL,        -- the job's Lean code
+		disproved  INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,     -- unix milliseconds
+		UNIQUE (owner, same)
+	);
+	CREATE INDEX lemmas_chat ON lemmas(owner, chat);`,
 }
 
 const keyColumns = `id, name, created_at, revoked_at, daily_budget_usd, allowed_models, daily_jobs, allowed_origins`
