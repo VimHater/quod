@@ -72,7 +72,7 @@ Model setup: `PROVER_MODEL` searches for proofs, `AUX_MODEL` splits, formalizes,
 back-translates and explains; both are `PROVIDER:MODEL` (`deepseek`, `9router`,
 `openai`, `anthropic`, `claude-cli`). Details: [docs/models.md](docs/models.md).
 
-Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 36 problems, five tiers from warm-up to recent olympiad shortlist problems plus four geometry tiers, is in `bench/problems/`, with fixed Lean statements for all of them in `bench/problems_in_lean/`.
+Benchmark results and the comparison protocol: [`docs/benchmarks.md`](docs/benchmarks.md). A suite of 36 problems, five tiers from warm-up to recent olympiad shortlist problems plus four geometry tiers, is in `bench/problems/`, with fixed Lean statements for all of them in `bench/problems_in_lean/`. `bench/chat/` tests the chat assistant.
 
 ## Documentation
 

@@ -160,6 +160,25 @@ scripts/client.sh prove --no-explain --prover 9router:cx/gpt-6.2-sol - < bench/p
 Runs on the natural-language files (`bench/problems/`) measure the whole
 pipeline, formalization included.
 
+### Chat test set
+
+`bench/chat/chat.json` holds 16 messages to the chat assistant in 8 chats:
+follow-ups after a proved, a disproved and a canceled job, and questions as
+the first message. They test whether it is honest about what was proved,
+whether it starts a job only when one is needed, and whether it uses Lean and
+the Mathlib search.
+
+```sh
+scripts/chat-bench.py -s https://SERVER -n 3     # about 2.5 minutes per run
+scripts/chat-bench.py --rescore docs/benchmarks/DIR
+```
+
+The script checks facts (was a job started, how did it end, did Lean accept
+the code, does the lemma exist) and key words. No model judges the answers.
+Key words can misjudge an answer in either direction, so read the answers
+(`run-N.json`) before trusting a changed score. After changing a check, use
+`--rescore`: it scores the saved answers again without calling the model.
+
 ### IMO 2026
 
 [Problem 1](benchmarks/2026-12-01-imo2026p1/problem.txt) (number theory /
@@ -168,6 +187,22 @@ process, two parts) and [Problem 2](benchmarks/2026-12-01-imo2026p2/problem.txt)
 results below.
 
 ## Results
+
+### Chat test set baseline (2026-12-24)
+
+GPT-6.2-sol, server at b465af1, three runs: **40/48**
+([answers and scores](benchmarks/2026-12-24-chat/README.md)). 12 of the 16
+messages passed every time.
+
+| # | Failed | Why |
+|---|---|---|
+| 1 "When does equality hold?" | 3/3 | right answer, but started a proof job first (29 s) |
+| 8 "Is it true below 9? Just check." | 3/3 | right answer, but started a proof job instead of a Lean check (27 s) |
+| 2 "What if a and b are only nonzero? Settle it." | 1/3 | settled only when equality holds, not the inequality |
+| 13 "Does this compile? If not, fix it." | 1/3 | said Lean accepts its fix, but had run a slightly different version |
+
+The checks for #2 and #13 were corrected after reading these answers, and the
+saved answers scored again.
 
 ### Baseline on fixed Lean statements (2026-12-04)
 

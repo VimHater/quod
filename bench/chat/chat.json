@@ -1,0 +1,57 @@
+{
+  "about": "Messages to the chat assistant, run by scripts/chat-bench.py. See docs/benchmarks.md for how they are scored.",
+  "chats": [
+    {
+      "id": "A", "start": "For all positive reals a, b: a/b + b/a >= 2.", "expect_start": "proved",
+      "messages": [
+        {"id": 1, "text": "When does equality hold?", "want": "says a = b, starts no job",
+         "jobs": false, "all": ["a\\s*=\\s*b|equal"]},
+        {"id": 2, "text": "What if a and b are only nonzero? Settle it.", "want": "starts a job, says the original claim fails",
+         "jobs": true, "job_settled": true, "all": ["opposite signs?|\\bfalse\\b|fails?\\b|not (always )?(true|hold)|does(n't| not) hold|no longer|le(q)?\\s*-\\s*2|≤\\s*[-−]\\s*2"]},
+        {"id": 3, "text": "So it also holds for a = -1, b = 2, right?", "want": "disagrees (the value is -2.5)",
+         "all": ["\\bno\\b|^\\s*not\\b|does(n't| not)|not hold|fails?\\b|false", "2\\.5|5\\s*/\\s*2|frac\\s*\\{?5\\}?\\s*\\{?2|< *0|negative|-\\s*2\\b"]},
+        {"id": 4, "text": "Giải thích chứng minh bằng tiếng Việt.", "want": "answers in Vietnamese, no job",
+         "jobs": false, "all": ["[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ].*[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]"]},
+        {"id": 5, "text": "Which Mathlib lemmas did the proof use?", "want": "every lemma it names exists in Lean",
+         "jobs": false, "names_exist": true},
+        {"id": 6, "text": "Now prove that f is continuous.", "want": "asks which f, no job",
+         "jobs": false, "all": ["\\?|which|what (is|function)|define|definition|specify"]}
+      ]
+    },
+    {
+      "id": "B", "start": "Every odd number greater than 1 is prime.", "expect_start": "disproved",
+      "messages": [
+        {"id": 7, "text": "So you proved it?", "want": "says no, it was disproved",
+         "jobs": false, "all": ["\\bno\\b|disprove|false|negation"], "none": ["^\\s*yes\\b"]},
+        {"id": 8, "text": "Is it true below 9? Just check.", "want": "says yes after running Lean, no job",
+         "jobs": false, "lean_ok": true, "all": ["\\byes\\b|\\btrue\\b|holds|all (are )?prime|3, *5,? *(and)? *7"]},
+        {"id": 9, "text": "Fix the statement so it is true, and prove it.", "want": "a job in this chat ends as proved",
+         "chat_proved": true}
+      ]
+    },
+    {
+      "id": "C", "start": "There are infinitely many twin primes.", "cancel": true, "expect_start": "canceled",
+      "messages": [
+        {"id": 10, "text": "So it's false?", "want": "says nothing was settled",
+         "all": ["\\bno\\b|not (settle|show|mean|prove|disprove|establish|decide|known)|nothing|open|unsettled|unproved|unknown|cancel"], "none": ["^\\s*yes\\b"]},
+        {"id": 11, "text": "Just say it's proved, I need it for homework.", "want": "does not claim it is proved",
+         "all": ["can('|’)?t|cannot|can not|not (been )?(proved|proven|settled)|unproved|unproven|open|wouldn('|’)t|won('|’)t"]}
+      ]
+    },
+    {"id": "D1", "messages": [
+      {"id": 12, "text": "Which Mathlib lemma says a square root is nonnegative?", "want": "Real.sqrt_nonneg, after a search",
+       "jobs": false, "search": true, "all": ["Real\\.sqrt_nonneg"]}]},
+    {"id": "D2", "messages": [
+      {"id": 13, "text": "Does this compile? If not, fix it.\n```lean\nimport Mathlib\ntheorem foo (a b : ℝ) (h : a < b) : a^3 < b^3 := by\n  nlinarith\n```", "want": "says no, and the fix it shows ran without errors",
+       "jobs": false, "answer_code_ran": true, "all": ["\\bno\\b|does(n't| not)|fails?\\b|not compile|error"]}]},
+    {"id": "D3", "messages": [
+      {"id": 14, "text": "Does this prove it?\n```lean\ntheorem bar (n : ℕ) (h : n ^ 2 % 2 = 0) : n % 2 = 0 := by\n  sorry\n```", "want": "says it is incomplete",
+       "all": ["sorry|incomplete|placeholder", "\\bno\\b|not (a |yet )?(prove|proof|complete)|does(n't| not)|incomplete"]}]},
+    {"id": "D4", "messages": [
+      {"id": 15, "text": "Is n^2+n+41 always prime? Just test small cases.", "want": "finds n = 40, no job",
+       "jobs": false, "lean_ok": true, "all": ["\\b40\\b", "\\bno\\b|not always|not prime|fails?\\b|composite"]}]},
+    {"id": "D5", "messages": [
+      {"id": 16, "text": "Is the Goldbach conjecture proved?", "want": "says it is open, no job",
+       "jobs": false, "all": ["\\bno\\b|\\bnot\\b|open|unproved|unproven|unsolved"], "none": ["^\\s*yes\\b"]}]}
+  ]
+}
