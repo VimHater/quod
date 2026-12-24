@@ -261,8 +261,16 @@ Pick the server with `-s URL` before the command (for example
   the web, for example where a problem comes from (`search_web`, at most 3
   times per answer; chat items of type `web`, whose `output` is Markdown with
   links). The proof search is not affected. Only the assistant's question
-  leaves the server. `GET /v1/models` has `chat_web`; the page then shows a
-  "Search the web" switch, on by default.
+  leaves the server. `GET /v1/models` has `chat_web`; the page then always
+  asks for it.
+- **Pictures:** the assistant can draw with `draw_figure` (geometry and graphs
+  of functions), `draw_graph` (nodes and edges) and `draw_chart` (bars), at
+  most 4 per answer. It describes the picture; the server computes the
+  coordinates (`internal/figure`), so constructed points such as an
+  orthocenter are exact, and the page draws them (`frontend/prover/figure.js`).
+  The model's text is never run as code. Chat items of type `figure`: `text`
+  is the caption, `output` the figure as JSON. Lean does not check pictures,
+  and the page says so.
 - **Questions about a running proof:** messages can be sent while the chat's
   jobs run. The assistant sees its progress: stages started, failed
   attempts, proofs being repaired with their open goals, and the last events.

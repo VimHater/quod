@@ -19,7 +19,7 @@ const allowed = (m) => ALLOWED_MODEL.test(m);
 const CONFIG = window.QUOD_CONFIG || {};
 
 const DEFAULTS = {
-  confirm: false, web: true, split: true, explain: true,
+  confirm: false, split: true, explain: true,
   attempts: 0, parallel: 0, parallelStatements: 0, budget: 0,
   plan: "", planAttempts: 0, feedback: false,
   chatProver: "", chatAux: "", // "" = the server default, limited to allowed models
@@ -1011,6 +1011,11 @@ function showItem(it, images) {
       v.tool = el("details", { class: "chat-tool" });
       renderTool(v.tool, it);
       thread.append(el("section", { class: "exchange", "aria-label": it.type === "lean" ? "Lean code run by the assistant" : it.type === "memory" ? "Memory search by the assistant" : it.type === "web" ? "Web search by the assistant" : "Mathlib search by the assistant" }, v.tool));
+    } else if (it.type === "figure") {
+      const fig = Figure.draw(it.output, it.text, richText);
+      thread.append(el("section", { class: "exchange", "aria-label": "Picture by the assistant" }, fig));
+      fig.render?.();
+      v.done = true;
     } else if (it.type === "note") {
       thread.append(el("section", { class: "exchange" }, el("p", { class: "chat-note" }, it.text)));
     } else {
@@ -1042,7 +1047,7 @@ function renderTool(box, it) {
 function renderThinking() {
   const last = [...chat.items.values()].pop();
   const waiting = chat.busy && (!last || chat.items.size <= chat.shownAt || last.it.type === "user" || last.it.type === "job"
-    || (last.tool && last.it.status !== "running"));
+    || last.done || (last.tool && last.it.status !== "running"));
   if (waiting) thread.append(chat.thinking); else chat.thinking.remove();
 }
 
@@ -1169,7 +1174,7 @@ function jobOptions() {
   if (!prover || !aux) throw new Error("This server offers no GPT or DeepSeek model.");
   const options = { prover_model: prover, aux_model: aux };
   if ($("#confirm-toggle").checked) options.confirm = true;
-  if (models.chat_web && $("#web-toggle").checked) options.chat_web = true;
+  if (models.chat_web) options.chat_web = true;
   if (!settings.split) options.no_split = true;
   if (!settings.explain) options.no_explain = true;
   if (settings.attempts > 0) options.attempts = Number(settings.attempts);
@@ -1478,7 +1483,6 @@ function renderMemoryTab() {
 
 function fillModelSelects() {
   $("#tab-mathlib").hidden = !models?.mathlib_search;
-  $("#web-pick").hidden = !models?.chat_web;
   renderMemoryTab();
   $("#attach").hidden = !models?.vision_model;
   fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");
@@ -1520,7 +1524,6 @@ form.addEventListener("submit", (e) => {
   }
   saveSettings(settings);
   $("#confirm-toggle").checked = !!settings.confirm;
-  $("#web-toggle").checked = !!settings.web;
   $("#settings").close();
 });
 
@@ -1663,8 +1666,6 @@ $("#input").addEventListener("keydown", (e) => {
 });
 $("#confirm-toggle").checked = !!settings.confirm;
 $("#confirm-toggle").addEventListener("change", (e) => { settings.confirm = e.target.checked; saveSettings(settings); });
-$("#web-toggle").checked = !!settings.web;
-$("#web-toggle").addEventListener("change", (e) => { settings.web = e.target.checked; saveSettings(settings); });
 $("#new-job").addEventListener("click", () => { clearThread(); document.body.classList.remove("show-jobs"); $("#input").focus(); });
 $("#refresh-jobs").addEventListener("click", refreshJobs);
 $("#clear-history").addEventListener("click", async () => {

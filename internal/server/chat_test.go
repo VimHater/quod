@@ -688,3 +688,30 @@ func TestChatStateEvents(t *testing.T) {
 		t.Errorf("states = %s", got)
 	}
 }
+
+func TestChatDraws(t *testing.T) {
+	h, c := newChatHarness(t)
+	tok := h.login("alice", "")
+	id := h.run(tok)
+	good := `draw_chart {"caption":"Squares","labels":["1","2"],"values":[1,4]}`
+	c.script = append(c.script, calls(`draw_figure {"caption":"x","items":["function y"]}`, good, good, good, good, good), says("See above."), says("Yes."))
+	h.say(tok, id, "Show me")
+	items := h.chat(tok, id)
+	if len(items) != 6 || items[1].Type != jobs.ItemFigure || items[1].Text != "Squares" || !strings.Contains(items[1].Output, `"bars":[{"l":"1","v":1}`) {
+		t.Fatalf("chat = %s", shape(items))
+	}
+	m := c.seen[1].Messages
+	all := fmt.Sprint(m[len(m)-6:])
+	if !strings.Contains(m[len(m)-6].Content, `unknown name "y"`) || !strings.Contains(all, "limit of 4") || !strings.Contains(all, "The user sees the picture") {
+		t.Errorf("results = %s", all)
+	}
+	if !strings.Contains(m[0].Content, "You can show pictures") {
+		t.Error("no word on pictures in the system prompt")
+	}
+	// later it knows what it drew
+	h.say(tok, id, "Is it right?")
+	h.chat(tok, id)
+	if u := c.seen[2].Messages; !strings.Contains(u[len(u)-1].Content, `with draw_chart: {"caption":"Squares"`) {
+		t.Errorf("messages = %+v", u)
+	}
+}

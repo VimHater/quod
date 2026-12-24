@@ -16,6 +16,7 @@
   <!-- The page's own scripts run first; the libraries below (math, Markdown,
        sanitizer) are only needed for rendering and load after them. -->
   <script defer src="config.js"></script>
+  <script defer src="figure.js"></script>
   <script defer src="app.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
@@ -100,7 +101,6 @@
             <label class="pick">Prover <select id="prover-model"></select></label>
             <label class="pick">Aux <select id="aux-model"></select></label>
             <label class="check"><input type="checkbox" id="confirm-toggle"> Confirm statements</label>
-            <label class="check" id="web-pick" title="Lets the assistant look things up on the web when you ask, for example where a problem comes from. Proofs do not use the web." hidden><input type="checkbox" id="web-toggle"> Search the web</label>
             <span class="spacer"></span>
             <button type="button" class="send" id="stop" hidden>Stop</button>
             <button type="submit" class="primary send" id="submit">Send</button>

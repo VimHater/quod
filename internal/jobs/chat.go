@@ -34,6 +34,7 @@ const (
 	ItemLean      = "lean"      // Lean code run by the assistant
 	ItemMemory    = "memory"    // a search of the user's lemma memory by the assistant
 	ItemWeb       = "web"       // a web search by the assistant; Output is Markdown
+	ItemFigure    = "figure"    // a picture drawn by the assistant; Text is its caption, Output a drawing
 )
 
 // ChatItem is one entry of a chat, after the root job itself.
@@ -331,7 +332,7 @@ func (m *Manager) converse(ctx context.Context, calls *chatCalls, spec llm.Model
 		after = report.ids()
 	}
 	msgs := m.chatMessages(j, after)
-	all := chatTools
+	all := slices.Concat(chatTools, chatDrawTools)
 	if m.deps.ChatLean != nil {
 		all = slices.Concat(all, chatLeanTools)
 	}
@@ -396,6 +397,7 @@ func (m *Manager) converse(ctx context.Context, calls *chatCalls, spec llm.Model
 type chatCalls struct {
 	agent     *llm.Agent
 	lean, web atomic.Int32 // calls so far
+	drawings  atomic.Int32
 	webOn     bool
 	round     int // see maxRounds
 	started   startedJobs
@@ -403,6 +405,9 @@ type chatCalls struct {
 
 // runChatTool runs one tool call and returns the text for the model.
 func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, calls *chatCalls, call llm.ToolCall) string {
+	if drawers[call.Function.Name] != nil {
+		return m.draw(root, calls, call)
+	}
 	var args struct {
 		Statement, ID, Kind, Query, Code, Question string
 		Uses                                       []string
@@ -564,6 +569,8 @@ func (m *Manager) chatMessages(root *Job, report []string) []llm.Message {
 				}
 			}
 			cards = append(cards, prover(card))
+		case ItemFigure:
+			cards = append(cards, prover(figureCard(it)))
 		case ItemSearch, ItemLean, ItemMemory, ItemWeb:
 			what, most := "Lean code you ran", 1500
 			switch it.Type {
