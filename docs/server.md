@@ -195,7 +195,11 @@ Pick the server with `-s URL` before the command (for example
   Their proved and disproved statements that passed the re-check become
   lemmas for the prover. A statement's `lemmas` lists those its proof
   names, with the `chat` and `job` that proved them. Jobs of other chats
-  cannot be named in `uses`. See [how it works](how-it-works.md#pipeline).
+  can be named only if they are in the user's memory. See [how it works](how-it-works.md#pipeline).
+- **Memory search:** with memory on, the assistant can search the user's saved
+  statements (`search_memory`; chat items of type `memory`). Results are
+  ranked by the words they share with the query, rare words counting more; no
+  model is involved. The job ids found also work in `read_job` and `uses`.
 - **Links to earlier proofs:** every job result the assistant reads has a link
   `#proof/CHAT/JOB`, also for lemmas from memory, and the assistant is told to
   copy it when it mentions that result. The page opens the chat at that job.

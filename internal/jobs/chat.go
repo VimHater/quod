@@ -32,6 +32,7 @@ const (
 	ItemNote      = "note"      // from the server: why there is no answer
 	ItemSearch    = "search"    // a Mathlib search by the assistant
 	ItemLean      = "lean"      // Lean code run by the assistant
+	ItemMemory    = "memory"    // a search of the user's lemma memory by the assistant
 )
 
 // ChatItem is one entry of a chat, after the root job itself.
@@ -42,7 +43,7 @@ type ChatItem struct {
 	Type  string    `json:"type"`
 	Text  string    `json:"text,omitempty"` // a job's: the statement; a search's: the query; Lean: the code
 	JobID string    `json:"job_id,omitempty"`
-	// Of searches and Lean code:
+	// Of searches (Mathlib, memory) and Lean code:
 	Status string `json:"status,omitempty"` // "running", "ok" or "error"
 	Output string `json:"output,omitempty"`
 }
@@ -303,6 +304,13 @@ func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job,
 func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.ModelSpec, j *Job, opts Options) error {
 	msgs := m.chatMessages(j)
 	leanCalls := &atomic.Int32{}
+	all := chatTools
+	if m.deps.ChatLean != nil {
+		all = slices.Concat(all, chatLeanTools)
+	}
+	if m.memoryOn(j) {
+		all = slices.Concat(all, chatMemoryTools)
+	}
 	for step := 1; ; step++ {
 		item, last := 0, time.Time{}
 		show := func(text string) {
@@ -316,10 +324,7 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 			}
 			last = time.Now()
 		}
-		tools := chatTools
-		if m.deps.ChatLean != nil {
-			tools = slices.Concat(chatTools, chatLeanTools)
-		}
+		tools := all
 		if step >= maxChatSteps {
 			tools = nil // answer with what there is
 		}
@@ -378,10 +383,12 @@ func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, lean
 		return jobCard(j)
 	case "read_job":
 		j, err := m.Get(strings.TrimSpace(args.ID))
-		if err != nil || (j.ID != root.ID && j.Parent != root.ID) {
-			return "error: this conversation has no such job"
+		if err != nil || (j.ID != root.ID && j.Parent != root.ID && !m.remembered(root, j.ID)) {
+			return "error: neither this conversation nor the user's memory has such a job"
 		}
 		return jobCard(j)
+	case "search_memory":
+		return m.searchMemory(root, strings.TrimSpace(args.Query))
 	case "search_mathlib", "run_lean":
 		if m.deps.ChatLean == nil {
 			break
@@ -411,7 +418,8 @@ func (m *Manager) checked(sr *pipeline.StatementResult) bool {
 	return m.deps.Verifier == nil || (sr.Verification != nil && sr.Verification.OK)
 }
 
-// earlierResults collects the settled statements of the chat's jobs ids.
+// earlierResults collects the settled statements of the jobs ids, which must
+// be in the chat or in its owner's lemma memory.
 func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, error) {
 	var out []*pipeline.Earlier
 	seen, size := map[string]bool{}, 0
@@ -423,7 +431,12 @@ func (m *Manager) earlierResults(root *Job, ids []string) ([]*pipeline.Earlier, 
 		seen[id] = true
 		j, err := m.Get(id)
 		if err != nil || (j.ID != root.ID && j.Parent != root.ID) {
-			return nil, fmt.Errorf("uses: this conversation has no job %q", id)
+			e := m.fromMemory(root, id)
+			if e == nil {
+				return nil, fmt.Errorf("uses: this conversation has no job %q", id)
+			}
+			out, size = append(out, e), size+len(e.Code)
+			continue
 		}
 		j.mu.Lock()
 		done, res := j.state.Terminal(), j.result
@@ -529,12 +542,15 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 				card = jobCard(j)
 			}
 			cards = append(cards, prover(card))
-		case ItemSearch, ItemLean:
-			what := "Lean code you ran"
-			if it.Type == ItemSearch {
+		case ItemSearch, ItemLean, ItemMemory:
+			what, most := "Lean code you ran", 1500
+			switch it.Type {
+			case ItemSearch:
 				what = "Mathlib search you made"
+			case ItemMemory: // cut later: it has ids and links
+				what, most = "Search of the user's memory you made", maxMemoryOutput
 			}
-			cards = append(cards, prover(fmt.Sprintf("%s:\n%s\nResult (%s):\n%s", what, clip(it.Text, 1500), it.Status, clip(it.Output, 1500))))
+			cards = append(cards, prover(fmt.Sprintf("%s:\n%s\nResult (%s):\n%s", what, clip(it.Text, 1500), it.Status, clip(it.Output, most))))
 		}
 	}
 	// Keep the newest turns that fit, starting with a user turn.

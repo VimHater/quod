@@ -993,10 +993,10 @@ function showItem(it, images) {
       else follow(x);
     } else if (it.type === "user") {
       thread.append(el("section", { class: "exchange", "aria-label": "Your message" }, ...userMessage(it.text, images)));
-    } else if (it.type === "search" || it.type === "lean") {
+    } else if (it.type === "search" || it.type === "lean" || it.type === "memory") {
       v.tool = el("details", { class: "chat-tool" });
       renderTool(v.tool, it);
-      thread.append(el("section", { class: "exchange", "aria-label": it.type === "lean" ? "Lean code run by the assistant" : "Mathlib search by the assistant" }, v.tool));
+      thread.append(el("section", { class: "exchange", "aria-label": it.type === "lean" ? "Lean code run by the assistant" : it.type === "memory" ? "Memory search by the assistant" : "Mathlib search by the assistant" }, v.tool));
     } else if (it.type === "note") {
       thread.append(el("section", { class: "exchange" }, el("p", { class: "chat-note" }, it.text)));
     } else {
@@ -1017,7 +1017,7 @@ function renderTool(box, it) {
   const noProof = /^No errors, but/.test(it.output || "");
   const outcome = running ? "running…" : !lean ? "" : it.status !== "ok" ? "errors" : noProof ? "incomplete (sorry)" : "no errors";
   box.replaceChildren(
-    el("summary", {}, el("span", {}, lean ? "Ran Lean code" : "Searched Mathlib: "), lean ? "" : el("code", {}, it.text),
+    el("summary", {}, el("span", {}, lean ? "Ran Lean code" : it.type !== "memory" ? "Searched Mathlib: " : it.text ? "Searched your memory: " : "Looked through your memory"), lean || !it.text ? "" : el("code", {}, it.text),
       outcome && el("span", { class: "outcome " + (running || noProof ? "" : it.status === "ok" ? "ok" : "bad") }, " · " + outcome)),
     lean ? el("pre", { class: "code" }, it.text) : "",
     it.output ? el("pre", { class: "output" }, it.output) : "");
@@ -1719,7 +1719,7 @@ function renderMemory() {
       el("span", { class: "badge " + BADGE[l.disproved ? "disproved" : "proved"][0] }, l.disproved ? "disproved" : "proved"),
       el("span", { class: "muted small-note" }, new Date(l.created).toLocaleDateString()),
       el("span", { class: "spacer" }),
-      el("button", { type: "button", class: "ghost small", onclick: () => { location.hash = ""; openJob(l.chat); } }, "Open chat"),
+      el("button", { type: "button", class: "ghost small", onclick: () => { location.hash = `#proof/${l.chat}/${l.job}`; } }, "Open proof"),
       el("button", { type: "button", class: "ghost small danger", "aria-label": "Forget: " + l.text, onclick: () => forget(l) }, "Forget")),
     richText(el("div", {}), l.text), el("pre", { class: "code" }, l.signature))));
 }

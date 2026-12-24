@@ -28,6 +28,7 @@ var ErrNoMemory = errors.New("sign in to have a lemma memory")
 type MemoryLemma struct {
 	ID        int64     `json:"id"`
 	Chat      string    `json:"chat"` // the chat it comes from
+	Job       string    `json:"job"`  // the job in it that proved it
 	Text      string    `json:"text"`
 	Signature string    `json:"signature"` // of the negation, if disproved
 	Disproved bool      `json:"disproved,omitempty"`
@@ -55,7 +56,7 @@ func (m *Manager) Memory(p *auth.Principal) (*MemoryView, error) {
 	if err := db.QueryRow(`SELECT memory FROM users WHERE id = ?`, p.ID).Scan(&v.On); err != nil {
 		return nil, err
 	}
-	rows, err := db.Query(`SELECT id, chat, text, signature, disproved, created_at FROM lemmas WHERE owner = ? ORDER BY created_at DESC, id DESC`, p.ID)
+	rows, err := db.Query(`SELECT id, chat, job, text, signature, disproved, created_at FROM lemmas WHERE owner = ? ORDER BY created_at DESC, id DESC`, p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +64,7 @@ func (m *Manager) Memory(p *auth.Principal) (*MemoryView, error) {
 	for rows.Next() {
 		var l MemoryLemma
 		var created int64
-		if err := rows.Scan(&l.ID, &l.Chat, &l.Text, &l.Signature, &l.Disproved, &created); err != nil {
+		if err := rows.Scan(&l.ID, &l.Chat, &l.Job, &l.Text, &l.Signature, &l.Disproved, &created); err != nil {
 			return nil, err
 		}
 		l.Created = time.UnixMilli(created).UTC()

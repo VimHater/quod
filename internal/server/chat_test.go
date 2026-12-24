@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -380,7 +381,7 @@ func TestChatWithoutLean(t *testing.T) {
 	c.script = append(c.script, calls(`run_lean {"code":"#eval 1"}`), says("No."))
 	h.say(tok, id, "x")
 	h.chat(tok, id)
-	if len(c.seen[0].Tools) != 2 || strings.Contains(c.seen[0].Messages[0].Content, "run_lean") {
+	if slices.ContainsFunc(c.seen[0].Tools, func(t llm.Tool) bool { return t.Function.Name == "run_lean" }) || strings.Contains(c.seen[0].Messages[0].Content, "run_lean") {
 		t.Error("the model was offered Lean")
 	}
 	if m := c.seen[1].Messages; !strings.Contains(m[len(m)-1].Content, "unknown tool") {
