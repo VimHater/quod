@@ -222,8 +222,8 @@ the prover.
   the server offers it) signs in with GitHub or Google for limits of one's
   own. The sidebar lists the account's chats, or for a visitor those
   started from this browser. The first message of a chat is a proof job, and
-  the next ones ask about it (see "Chat about a job"); what the assistant
-  writes is marked "Not checked by Lean". Each job is a reply with one card per statement (live status,
+  the next ones ask about it (see "Chat about a job"); a line under
+  the input says that only proof cards are verified by Lean. Each job is a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
   demand, confirmation in place, and the Lean file to download. Messages,
   back-translations and explanations render as Markdown with LaTeX

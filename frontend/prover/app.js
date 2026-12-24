@@ -977,7 +977,7 @@ function showItem(it, images) {
       v.body = richText(el("div", { class: "chat-text" }), it.text || "");
       thread.append(el("section", { class: "exchange", "aria-label": "Answer" }, el("div", { class: "reply" },
         el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
-        el("div", { class: "reply-body" }, v.body, el("p", { class: "chat-label", title: "Written by the model. Only results on proof cards are checked by Lean." }, "Not checked by Lean")))));
+        el("div", { class: "reply-body" }, v.body))));
     }
   }
   renderThinking();
@@ -1009,6 +1009,7 @@ function renderThinking() {
 function renderComposer() {
   const root = rootJob();
   $("#submit").textContent = root ? "Send" : "Prove";
+  $("#chat-hint").hidden = !root;
   $("#submit").hidden = chat.busy;
   $("#stop").hidden = !chat.busy;
   $("#input").placeholder = root ? "Ask about the result, or for a variant to prove… (Ctrl/⌘ Enter to send)"
