@@ -171,6 +171,15 @@ type Event struct {
 	Title     string           `json:"title,omitempty"` // split: the input's title
 	Attempt   *AttemptRecord   `json:"attempt,omitempty"`
 	Statement *StatementResult `json:"statement,omitempty"`
+	Repair    *RepairProgress  `json:"repair,omitempty"`
+}
+
+// RepairProgress is the state of one repair (see repair.go).
+type RepairProgress struct {
+	N      int      `json:"n"`                // number of the repair within the statement
+	Gaps   []string `json:"gaps,omitempty"`   // at its start: the goals to prove
+	Proved int      `json:"proved,omitempty"` // the gap just proved, 1-based
+	Over   bool     `json:"over,omitempty"`   // it ended, either way
 }
 
 // Proposal is a formalization offered to the user for confirmation.

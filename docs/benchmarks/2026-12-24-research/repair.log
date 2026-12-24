@@ -1,0 +1,47 @@
+16:48:00 started g3-02-imo2026p2 round 1 repair (job ijvouegmjsdohmqq)
+16:49:00   ... g3-02-imo2026p2 round 1 repair: running, 60s, 0 attempts
+16:50:00   ... g3-02-imo2026p2 round 1 repair: running, 120s, 0 attempts
+16:51:00   ... g3-02-imo2026p2 round 1 repair: running, 180s, 1 attempts
+16:52:00   ... g3-02-imo2026p2 round 1 repair: running, 240s, 2 attempts
+16:53:00   ... g3-02-imo2026p2 round 1 repair: running, 300s, 9 attempts
+16:54:00   ... g3-02-imo2026p2 round 1 repair: running, 360s, 11 attempts
+16:55:00   ... g3-02-imo2026p2 round 1 repair: running, 420s, 13 attempts
+16:56:00   ... g3-02-imo2026p2 round 1 repair: running, 480s, 13 attempts
+16:57:00   ... g3-02-imo2026p2 round 1 repair: running, 540s, 15 attempts
+16:58:00   ... g3-02-imo2026p2 round 1 repair: running, 600s, 15 attempts
+16:58:06 g3-02-imo2026p2 round 1 repair: NOT PROVED -s by None, 16 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+16:58:06 started t5-02-isl2025a2 round 1 repair (job d3aniaj4pqrku57u)
+16:59:00   ... t5-02-isl2025a2 round 1 repair: running, 54s, 0 attempts
+17:00:00   ... t5-02-isl2025a2 round 1 repair: running, 114s, 0 attempts
+17:01:00   ... t5-02-isl2025a2 round 1 repair: running, 174s, 4 attempts
+17:02:00   ... t5-02-isl2025a2 round 1 repair: running, 234s, 8 attempts
+17:02:23 t5-02-isl2025a2 round 1 repair: proved 233s by repair 201.1, 9 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+17:02:23 started g4-04-imo2013p4 round 1 repair (job bguuwuivpppaztit)
+17:03:00   ... g4-04-imo2013p4 round 1 repair: running, 37s, 0 attempts
+17:04:00   ... g4-04-imo2013p4 round 1 repair: running, 97s, 0 attempts
+17:05:00   ... g4-04-imo2013p4 round 1 repair: running, 157s, 1 attempts
+17:06:00   ... g4-04-imo2013p4 round 1 repair: running, 217s, 6 attempts
+17:07:00   ... g4-04-imo2013p4 round 1 repair: running, 277s, 8 attempts
+17:08:00   ... g4-04-imo2013p4 round 1 repair: running, 337s, 14 attempts
+17:08:09 g4-04-imo2013p4 round 1 repair: proved 318s by repair 203.1, 14 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+17:08:09 started g4-05-imo2014p4 round 1 repair (job 344gzx6cad6no6lb)
+17:09:00   ... g4-05-imo2014p4 round 1 repair: running, 52s, 0 attempts
+17:10:00   ... g4-05-imo2014p4 round 1 repair: running, 112s, 0 attempts
+17:11:00   ... g4-05-imo2014p4 round 1 repair: running, 172s, 4 attempts
+17:12:00   ... g4-05-imo2014p4 round 1 repair: running, 232s, 6 attempts
+17:12:20 g4-05-imo2014p4 round 1 repair: proved 215s by fast 3.1, 6 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+17:12:20 started t5-05-isl2025n5 round 1 repair (job tz3x7vw5z5hrdfmm)
+17:13:00   ... t5-05-isl2025n5 round 1 repair: running, 40s, 0 attempts
+17:14:00   ... t5-05-isl2025n5 round 1 repair: running, 100s, 0 attempts
+17:15:00   ... t5-05-isl2025n5 round 1 repair: running, 160s, 1 attempts
+17:15:31 t5-05-isl2025n5 round 1 repair: proved 169s by repair 201.1, 3 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+17:15:31 started g4-03-imo2012p5 round 1 repair (job votccq7k2umvueaa)
+17:16:00   ... g4-03-imo2012p5 round 1 repair: running, 29s, 0 attempts
+17:17:00   ... g4-03-imo2012p5 round 1 repair: running, 89s, 0 attempts
+17:18:00   ... g4-03-imo2012p5 round 1 repair: running, 149s, 4 attempts
+17:18:05 g4-03-imo2012p5 round 1 repair: proved 131s by fast 1.1, 4 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+17:18:06 started t5-04-isl2025n4 round 1 repair (job 4szuxgx54owt2oud)
+17:19:00   ... t5-04-isl2025n4 round 1 repair: running, 55s, 1 attempts
+17:20:00   ... t5-04-isl2025n4 round 1 repair: running, 115s, 2 attempts
+17:20:01 t5-04-isl2025n4 round 1 repair: proved 94s by fast 2.1, 2 attempts (0 with notes); notes at Nones, 0 lemmas, used [], web - 
+finished

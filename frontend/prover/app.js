@@ -1001,10 +1001,10 @@ function showItem(it, images) {
       else follow(x);
     } else if (it.type === "user") {
       thread.append(el("section", { class: "exchange", "aria-label": "Your message" }, ...userMessage(it.text, images)));
-    } else if (it.type === "search" || it.type === "lean" || it.type === "memory") {
+    } else if (["search", "lean", "memory", "web"].includes(it.type)) {
       v.tool = el("details", { class: "chat-tool" });
       renderTool(v.tool, it);
-      thread.append(el("section", { class: "exchange", "aria-label": it.type === "lean" ? "Lean code run by the assistant" : it.type === "memory" ? "Memory search by the assistant" : "Mathlib search by the assistant" }, v.tool));
+      thread.append(el("section", { class: "exchange", "aria-label": it.type === "lean" ? "Lean code run by the assistant" : it.type === "memory" ? "Memory search by the assistant" : it.type === "web" ? "Web search by the assistant" : "Mathlib search by the assistant" }, v.tool));
     } else if (it.type === "note") {
       thread.append(el("section", { class: "exchange" }, el("p", { class: "chat-note" }, it.text)));
     } else {
@@ -1021,14 +1021,14 @@ function showItem(it, images) {
 // renderTool shows a Mathlib search or Lean code the assistant ran. "Lean
 // accepts" is said of the code only: what it states may not be the claim.
 function renderTool(box, it) {
-  const lean = it.type === "lean", running = it.status === "running";
+  const lean = it.type === "lean", web = it.type === "web", running = it.status === "running";
   const noProof = /^No errors, but/.test(it.output || "");
   const outcome = running ? "running…" : !lean ? "" : it.status !== "ok" ? "errors" : noProof ? "incomplete (sorry)" : "no errors";
   box.replaceChildren(
-    el("summary", {}, el("span", {}, lean ? "Ran Lean code" : it.type !== "memory" ? "Searched Mathlib: " : it.text ? "Searched your memory: " : "Looked through your memory"), lean || !it.text ? "" : el("code", {}, it.text),
+    el("summary", {}, el("span", {}, lean ? "Ran Lean code" : web ? "Searched the web: " : it.type !== "memory" ? "Searched Mathlib: " : it.text ? "Searched your memory: " : "Looked through your memory"), lean || !it.text ? "" : web ? el("span", {}, it.text.length > 160 ? it.text.slice(0, 160) + "…" : it.text) : el("code", {}, it.text),
       outcome && el("span", { class: "outcome " + (running || noProof ? "" : it.status === "ok" ? "ok" : "bad") }, " · " + outcome)),
     lean ? el("pre", { class: "code" }, it.text) : "",
-    it.output ? el("pre", { class: "output" }, it.output) : "");
+    !it.output ? "" : web ? richText(el("div", { class: "output" }), it.output) : el("pre", { class: "output" }, it.output));
 }
 
 // renderThinking shows "Thinking…" at the end while the model has neither
@@ -1046,7 +1046,7 @@ function renderComposer() {
   $("#chat-hint").hidden = !root;
   $("#submit").hidden = chat.busy;
   $("#stop").hidden = !chat.busy;
-  $("#input").placeholder = root ? "Ask about the result, or for a variant to prove… (Ctrl/⌘ Enter to send)"
+  $("#input").placeholder = root ? "Ask about the proof, or for a variant to prove… (Ctrl/⌘ Enter to send)"
     : "State what to prove, ask a question, or attach / paste a picture… (Ctrl/⌘ Enter to send)";
 }
 
@@ -1142,7 +1142,7 @@ function jobOptions() {
   if (!prover || !aux) throw new Error("This server offers no GPT or DeepSeek model.");
   const options = { prover_model: prover, aux_model: aux };
   if ($("#confirm-toggle").checked) options.confirm = true;
-  if (models.web_search && $("#web-toggle").checked) options.web = true;
+  if (models.chat_web && $("#web-toggle").checked) options.chat_web = true;
   if (!settings.split) options.no_split = true;
   if (!settings.explain) options.no_explain = true;
   if (settings.attempts > 0) options.attempts = Number(settings.attempts);
@@ -1451,7 +1451,7 @@ function renderMemoryTab() {
 
 function fillModelSelects() {
   $("#tab-mathlib").hidden = !models?.mathlib_search;
-  $("#web-pick").hidden = !models?.web_search;
+  $("#web-pick").hidden = !models?.chat_web;
   renderMemoryTab();
   $("#attach").hidden = !models?.vision_model;
   fillSelect($("#prover-model"), models?.provers || [], models?.default_prover || "", "chatProver");

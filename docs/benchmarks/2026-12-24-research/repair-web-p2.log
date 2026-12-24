@@ -1,0 +1,13 @@
+17:20:07 started g3-02-imo2026p2 round 1 web (job ztdr2zlglnuoxjo3)
+17:21:07   ... g3-02-imo2026p2 round 1 web: running, 60s, 0 attempts
+17:22:07   ... g3-02-imo2026p2 round 1 web: running, 120s, 1 attempts
+17:23:07   ... g3-02-imo2026p2 round 1 web: running, 180s, 2 attempts
+17:24:07   ... g3-02-imo2026p2 round 1 web: running, 240s, 2 attempts
+17:25:07   ... g3-02-imo2026p2 round 1 web: running, 300s, 4 attempts
+17:26:07   ... g3-02-imo2026p2 round 1 web: running, 360s, 5 attempts
+17:27:07   ... g3-02-imo2026p2 round 1 web: running, 420s, 8 attempts
+17:28:07   ... g3-02-imo2026p2 round 1 web: running, 480s, 12 attempts
+17:29:07   ... g3-02-imo2026p2 round 1 web: running, 540s, 13 attempts
+17:30:07   ... g3-02-imo2026p2 round 1 web: running, 600s, 14 attempts
+17:30:10 g3-02-imo2026p2 round 1 web: NOT PROVED -s by None, 14 attempts (5 with notes); notes at 40s, 0 lemmas, used [], web exact https://eulersolve.org/imo/2026/2/
+finished

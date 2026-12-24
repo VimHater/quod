@@ -79,6 +79,9 @@ type Options struct {
 	// Web also searches the web for a known solution, if the server offers
 	// that (ModelChoices.WebSearch). The statement leaves the server.
 	Web bool `json:"web,omitempty"`
+	// ChatWeb lets the chat assistant search the web, under the same
+	// condition. It does not affect the proof search.
+	ChatWeb bool `json:"chat_web,omitempty"`
 	// NoRepair turns off the repair of nearly finished proofs.
 	NoRepair bool `json:"no_repair,omitempty"`
 	Attempts int  `json:"attempts,omitempty"` // if > 0: attempts per session in every stage

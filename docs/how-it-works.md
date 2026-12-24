@@ -86,8 +86,8 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
   (stage `web`), and every later attempt and outline gets them too. They are
   only a hint: the proof is checked like any other. If the attempt that
   succeeded knew them, the statement's `research.web.used` is set and the page
-  shows the sources. The statement is sent to the search provider, so the page
-  has a switch for it. Benchmarks on published problems measure this feature
+  shows the sources. The statement is sent to the search provider, so a
+  job has to ask for it; the page does not. Benchmarks on published problems measure this feature
   as finding the solution, not as proving ability.
 - **Research** (`Options.Research`, `pipeline/research.go`; off by default,
   `-research` or job option `research`). When a proof search has run for 20 s,

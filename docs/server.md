@@ -246,8 +246,19 @@ Pick the server with `-s URL` before the command (for example
   starts when its proof search has run for 20 s (see
   [how it works](how-it-works.md)). It needs no search key: the model's
   provider searches. Only GPT through 9router can do it, and the statement
-  leaves the server. `GET /v1/models` has `web_search`; the page then shows a
+  leaves the server. `GET /v1/models` has `web_search`. The page does not use
+  it: it did not help on published problems (see [benchmarks](benchmarks.md)).
+- **Web search by the assistant:** with `-web-model` and `"chat_web": true` in
+  the options of a job or message, the chat assistant can look things up on
+  the web, for example where a problem comes from (`search_web`, at most 3
+  times per answer; chat items of type `web`, whose `output` is Markdown with
+  links). The proof search is not affected. Only the assistant's question
+  leaves the server. `GET /v1/models` has `chat_web`; the page then shows a
   "Search the web" switch, on by default.
+- **Questions about a running proof:** messages can be sent while the chat's
+  first job runs. The assistant sees its progress: stages started, failed
+  attempts, proofs being repaired with their open goals, and the last events.
+  While it waits for a job it started itself the chat is busy.
 - **Research:** the search of Mathlib during hard proofs (`-research`, or
   `"research": true` in a job) looks things up on `-research-workers` (default
   2, about 0.5 GB of RAM each; 0 = the job's own worker).

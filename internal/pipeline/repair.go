@@ -179,11 +179,18 @@ func (j *job) withRepairs(ctx context.Context, sr *StatementResult, tgt statemen
 }
 
 // repair tries to finish one failed proof. It returns nil if it cannot.
-func (j *job) repair(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput, p failedProof, n int) (*lean.Outcome, error) {
+func (j *job) repair(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput, p failedProof, n int) (fixed *lean.Outcome, err error) {
 	from := fmt.Sprintf("attempt %d.%d", p.rec.Session, p.rec.N)
-	say := func(typ EventType, format string, args ...any) {
-		j.emit(Event{Type: typ, Stmt: sr.Index, Message: fmt.Sprintf("repair %d of %s: ", n, from) + fmt.Sprintf(format, args...)})
+	say := func(p RepairProgress, format string, args ...any) {
+		p.N = n
+		j.emit(Event{Type: EvRepair, Stmt: sr.Index, Repair: &p, Message: fmt.Sprintf("repair %d of %s: ", n, from) + fmt.Sprintf(format, args...)})
 	}
+	over := RepairProgress{Over: true}
+	defer func() {
+		if err != nil && ctx.Err() == nil {
+			say(over, "stopped by an error")
+		}
+	}()
 	skel, checks, err := skeleton(ctx, tgt, p.o)
 	if err != nil {
 		return nil, err
@@ -193,15 +200,19 @@ func (j *job) repair(ctx context.Context, sr *StatementResult, tgt statementTarg
 		ol = gapsOf(skel)
 	}
 	if ol == nil {
-		say(EvRepair, "its errors could not be cut out (%d checks)", checks)
+		say(over, "its errors could not be cut out (%d checks)", checks)
 		return nil, nil
 	}
 	kept, total := strings.Count(ol.Body, "\n")+1, p.o.Attempt.BodyLines
 	if len(ol.Steps) > repairMaxGaps || 2*kept < total {
-		say(EvRepair, "too much of it is missing (%d gaps, %d of %d lines compile)", len(ol.Steps), kept, total)
+		say(over, "too much of it is missing (%d gaps, %d of %d lines compile)", len(ol.Steps), kept, total)
 		return nil, nil
 	}
-	say(EvRepair, "%d of %d lines compile; proving the %d gap(s)", kept, total, len(ol.Steps))
+	var goals []string
+	for _, st := range ol.Steps {
+		goals = append(goals, st.Goal[max(strings.LastIndex(st.Goal, "⊢"), 0):])
+	}
+	say(RepairProgress{Gaps: goals}, "%d of %d lines compile; proving the %d gap(s)", kept, total, len(ol.Steps))
 
 	// The gaps are proved in a light copy if it has the same goals.
 	light, at := ol, make([]int, len(ol.Steps))
@@ -230,12 +241,14 @@ func (j *job) repair(ctx context.Context, sr *StatementResult, tgt statementTarg
 		}
 	}
 
-	proofs, err := j.proveGaps(ctx, sr, tgt, in, p, ol, light, at, n)
+	proofs, err := j.proveGaps(ctx, sr, tgt, in, p, ol, light, at, n, func(i int) {
+		say(RepairProgress{Proved: i + 1}, "gap %d of %d proved", i+1, len(ol.Steps))
+	})
 	if err != nil {
 		return nil, err
 	}
 	if len(proofs) < len(ol.Steps) {
-		say(EvRepair, "%d of %d gap(s) not proved", len(ol.Steps)-len(proofs), len(ol.Steps))
+		say(over, "%d of %d gap(s) not proved", len(ol.Steps)-len(proofs), len(ol.Steps))
 		return nil, nil
 	}
 	t0 := time.Now()
@@ -253,10 +266,10 @@ func (j *job) repair(ctx context.Context, sr *StatementResult, tgt statementTarg
 	}
 	j.record(sr, rec)
 	if !rec.Verified {
-		say(EvRepair, "all gaps proved, but the whole proof did not compile")
+		say(over, "all gaps proved, but the whole proof did not compile")
 		return nil, nil
 	}
-	say(EvRepair, "all gaps proved; the whole proof is verified")
+	say(over, "all gaps proved; the whole proof is verified")
 	return final, nil
 }
 
@@ -292,7 +305,7 @@ const gapAutomation = "first\n  | omega\n  | (norm_num; done)\n  | (simp; done)\
 // proveGaps proves the gaps of ol in parallel. Gap i is step at[i] of light.
 // It gives up on all once one cannot be proved.
 func (j *job) proveGaps(ctx context.Context, sr *StatementResult, tgt statementTarget, in llm.ProveInput, p failedProof,
-	ol, light *outline, at []int, n int) (map[int]string, error) {
+	ol, light *outline, at []int, n int, proved func(gap int)) (map[int]string, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	type res struct {
@@ -314,6 +327,7 @@ func (j *job) proveGaps(ctx context.Context, sr *StatementResult, tgt statementT
 		r := <-ch
 		if r.body != "" {
 			proofs[r.i] = r.body
+			proved(r.i)
 			continue
 		}
 		if r.err != nil && first == nil && !errors.Is(r.err, context.Canceled) {

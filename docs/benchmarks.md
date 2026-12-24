@@ -191,6 +191,38 @@ results below.
 
 ## Results
 
+### Repair of nearly finished proofs (2026-12-24)
+
+The same seven problems and rules as in the web search comparison below,
+server da72c59, with repair and without web search. One run each. Logs:
+`repair.log` in
+[`benchmarks/2026-12-24-research/`](benchmarks/2026-12-24-research/).
+
+| Problem | Baseline | With repair | Won by |
+|---|---|---|---|
+| g3-02 IMO 2026 P2 | not proved | not proved | - |
+| t5-02 ISL 2025 A2 | 416 s | 233 s | repair |
+| g4-04 IMO 2013 P4 | 357 s | 318 s | repair |
+| g4-05 IMO 2014 P4 | 211 s | 215 s | fast |
+| t5-05 ISL 2025 N5 | 205 s | 169 s | repair |
+| g4-03 IMO 2012 P5 | 133 s | 131 s | fast |
+| t5-04 ISL 2025 N4 | 120 s | 94 s | fast |
+| **Solved** | **6/7** | **6/7** | 3 by repair |
+| Time, the 6 solved | 1,442 s | 1,160 s | |
+
+- **Half of the wins were proofs Lean had rejected**, finished by filling 1
+  to 5 gaps. A model reply for a gap takes seconds, a rewrite of the proof one
+  to three minutes. The total time is one run against an older server, so part
+  of the 20% may be luck.
+- **Checks queue up.** All sessions and repairs of a job share one Lean
+  worker: on g4-04 gap checks took 53-71 s, the whole proof 15 s once the
+  others were done.
+- **IMO 2026 P2** also failed with repair and web search together
+  (`repair-web-p2.log`). The time ran out just after a repair had started
+  with 393 of 399 lines compiling. Three repairs before it could not start; in
+  the one looked into, the proof had used up Lean's work limit
+  (`maxHeartbeats`) for one theorem, an error without a place in the proof.
+
 ### Web search for known solutions (2026-12-24)
 
 Does a published solution, found by web search 20 s into the proof search,

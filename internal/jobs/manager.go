@@ -101,6 +101,8 @@ type ModelChoices struct {
 	MathlibSearch bool `json:"mathlib_search"`
 	// Memory: the caller has a lemma memory (GET /v1/memory).
 	Memory bool `json:"memory"`
+	// ChatWeb: jobs and messages accept Options.ChatWeb.
+	ChatWeb bool `json:"chat_web"`
 	// WebSearch: jobs accept Options.Web.
 	WebSearch bool `json:"web_search"`
 }
@@ -116,6 +118,7 @@ func (m *Manager) webSearch(p *auth.Principal) bool {
 func (m *Manager) ModelsFor(p *auth.Principal) ModelChoices {
 	c := m.Models()
 	c.WebSearch = m.webSearch(p)
+	c.ChatWeb = c.WebSearch
 	if p == nil || len(p.AllowedModels) == 0 {
 		return c
 	}

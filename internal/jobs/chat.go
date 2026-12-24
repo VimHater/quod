@@ -33,6 +33,7 @@ const (
 	ItemSearch    = "search"    // a Mathlib search by the assistant
 	ItemLean      = "lean"      // Lean code run by the assistant
 	ItemMemory    = "memory"    // a search of the user's lemma memory by the assistant
+	ItemWeb       = "web"       // a web search by the assistant; Output is Markdown
 )
 
 // ChatItem is one entry of a chat, after the root job itself.
@@ -43,7 +44,7 @@ type ChatItem struct {
 	Type  string    `json:"type"`
 	Text  string    `json:"text,omitempty"` // a job's: the statement; a search's: the query; Lean: the code
 	JobID string    `json:"job_id,omitempty"`
-	// Of searches (Mathlib, memory) and Lean code:
+	// Of searches (Mathlib, memory, web) and Lean code:
 	Status string `json:"status,omitempty"` // "running", "ok" or "error"
 	Output string `json:"output,omitempty"`
 }
@@ -270,7 +271,7 @@ func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job,
 		prover = m.deps.Models.Prove.Model
 	}
 	agent := llm.NewAgent(m.deps.Chatter, llm.Options{LeanVersion: m.deps.LeanVersion, BudgetUSD: budget})
-	err := m.converse(ctx, agent, llm.ModelSpec{Model: llm.PickModel(prover, 0), Effort: llm.EffortLow, MaxTokens: 16_000}, j, opts)
+	err := m.converse(ctx, agent, llm.ModelSpec{Model: llm.PickModel(prover, 0), Effort: llm.EffortLow, MaxTokens: 16_000}, j, opts, asked)
 	usd, _ := agent.Spent()
 	m.charge(&asked, usd)
 
@@ -301,15 +302,19 @@ func (m *Manager) answer(ctx context.Context, cancel context.CancelFunc, j *Job,
 
 // converse alternates model calls and tool runs until the model answers
 // without calling a tool.
-func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.ModelSpec, j *Job, opts Options) error {
+func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.ModelSpec, j *Job, opts Options, asked auth.Principal) error {
 	msgs := m.chatMessages(j)
-	leanCalls := &atomic.Int32{}
+	calls := &chatCalls{agent: agent}
 	all := chatTools
 	if m.deps.ChatLean != nil {
 		all = slices.Concat(all, chatLeanTools)
 	}
 	if m.memoryOn(j) {
 		all = slices.Concat(all, chatMemoryTools)
+	}
+	calls.webOn = opts.ChatWeb && m.webSearch(&asked)
+	if calls.webOn {
+		all = slices.Concat(all, chatWebTools)
 	}
 	for step := 1; ; step++ {
 		item, last := 0, time.Time{}
@@ -349,7 +354,7 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 		results := make([]string, len(resp.ToolCalls))
 		var wg sync.WaitGroup
 		for i, c := range resp.ToolCalls {
-			wg.Go(func() { results[i] = m.runChatTool(ctx, j, opts, leanCalls, c) })
+			wg.Go(func() { results[i] = m.runChatTool(ctx, j, opts, calls, c) })
 		}
 		wg.Wait()
 		if err := ctx.Err(); err != nil {
@@ -361,11 +366,18 @@ func (m *Manager) converse(ctx context.Context, agent *llm.Agent, spec llm.Model
 	}
 }
 
+// chatCalls is what the tool calls of one answer share.
+type chatCalls struct {
+	agent     *llm.Agent
+	lean, web atomic.Int32 // calls so far
+	webOn     bool
+}
+
 // runChatTool runs one tool call and returns the text for the model.
-func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, leanCalls *atomic.Int32, call llm.ToolCall) string {
+func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, calls *chatCalls, call llm.ToolCall) string {
 	var args struct {
-		Statement, ID, Kind, Query, Code string
-		Uses                             []string
+		Statement, ID, Kind, Query, Code, Question string
+		Uses                                       []string
 	}
 	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 		return "error: the arguments must be a JSON object: " + err.Error()
@@ -389,11 +401,19 @@ func (m *Manager) runChatTool(ctx context.Context, root *Job, opts Options, lean
 		return jobCard(j)
 	case "search_memory":
 		return m.searchMemory(root, strings.TrimSpace(args.Query))
+	case "search_web":
+		if !calls.webOn {
+			break
+		}
+		if calls.web.Add(1) > maxChatWeb {
+			return fmt.Sprintf("error: not run: the limit of %d web searches per answer is reached; answer with what you have", maxChatWeb)
+		}
+		return m.searchWeb(ctx, calls.agent, root, strings.TrimSpace(args.Question))
 	case "search_mathlib", "run_lean":
 		if m.deps.ChatLean == nil {
 			break
 		}
-		if leanCalls.Add(1) > maxChatLean {
+		if calls.lean.Add(1) > maxChatLean {
 			return fmt.Sprintf("error: not run: the limit of %d Lean calls per answer is reached; answer with what you have", maxChatLean)
 		}
 		if call.Function.Name == "run_lean" {
@@ -542,13 +562,15 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 				card = jobCard(j)
 			}
 			cards = append(cards, prover(card))
-		case ItemSearch, ItemLean, ItemMemory:
+		case ItemSearch, ItemLean, ItemMemory, ItemWeb:
 			what, most := "Lean code you ran", 1500
 			switch it.Type {
 			case ItemSearch:
 				what = "Mathlib search you made"
 			case ItemMemory: // cut later: it has ids and links
 				what, most = "Search of the user's memory you made", maxMemoryOutput
+			case ItemWeb:
+				what, most = "Web search you made. "+webResult, 3000
 			}
 			cards = append(cards, prover(fmt.Sprintf("%s:\n%s\nResult (%s):\n%s", what, clip(it.Text, 1500), it.Status, clip(it.Output, most))))
 		}
@@ -588,9 +610,12 @@ func jobCard(j *Job) string {
 		fmt.Fprintf(&b, " (%s)", clip(v.Error, 200))
 	}
 	if !v.State.Terminal() {
-		b.WriteString("; it is still running, so nothing is settled yet")
+		b.WriteString("; it has not finished, so nothing is settled yet")
 	}
 	b.WriteString("\nlink: " + proofLink(cmp.Or(j.Parent, j.ID), j.ID))
+	if p := j.progress(time.Now()); p != "" {
+		b.WriteString("\n" + p)
+	}
 	per := maxCard / max(len(v.Statements), 1)
 	for _, s := range v.Statements {
 		b.WriteString("\n\n" + clip(statementCard(s, v.State == StateDone, per/3), per))

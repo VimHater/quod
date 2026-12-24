@@ -22,6 +22,25 @@ func TestParseWebNote(t *testing.T) {
 	}
 }
 
+func TestAskWeb(t *testing.T) {
+	for reply, want := range map[string]string{
+		"See [a](https://a.org/x?utm_source=openai). ([a.org](https://a.org/x?utm_source=openai))": "See [a](https://a.org/x).",
+		"It is so. ([a.org](https://a.org/x?utm_source=openai))":                                   "It is so. ([a.org](https://a.org/x))",
+		" ": "",
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := json.Marshal(reply)
+			io.WriteString(w, `{"choices":[{"message":{"content":`+string(b)+`},"finish_reason":"stop"}]}`)
+		}))
+		r := &Router{Providers: map[string]Chatter{Provider9Router: NewCompatClient(Provider9Router, srv.URL, "k")}}
+		got, err := NewAgent(r, Options{}).AskWeb(context.Background(), "9router:cx/gpt", "q")
+		if got != want || (err != nil) != (want == "") {
+			t.Errorf("%q: %q %v", reply, got, err)
+		}
+		srv.Close()
+	}
+}
+
 func TestWebSearchRequest(t *testing.T) {
 	var got map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

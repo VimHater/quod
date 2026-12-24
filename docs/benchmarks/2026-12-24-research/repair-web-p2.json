@@ -1,0 +1,32 @@
+[
+ {
+  "problem": "g3-02-imo2026p2",
+  "round": 1,
+  "research": "web",
+  "status": "canceled",
+  "state": "canceled",
+  "job": "ztdr2zlglnuoxjo3",
+  "seconds": null,
+  "by": null,
+  "informed": false,
+  "attempts": 14,
+  "informed_attempts": 5,
+  "found": {
+   "web": {
+    "found": "exact",
+    "idea": "This is IMO 2026 Problem 2. Use circle powers; their differences are affine, so the final step is a midpoint calculation.\n\n1. Set \\(D=BK\\cap AC\\) and \\(E=CL\\cap AB\\). For \\(K=xA+yB+zC\\) and \\(L=uA+vB+wC\\), with positive barycentric coordinates summing to one, take \\(D=(xA+zC)/(x+z)\\), \\(E=(uA+vB)/(u+v)\\). Then \\(B,K,D\\) and \\(C,L,E\\) occur in that order.\n2. Choose the determinant sign so \\(ABC\\) is counterclockwise. The positive barycentric coefficients from the four interior hypotheses give the counterclockwise ray orders \\(BC,BL,BK,BA\\) and \\(CA,CL,CK,CB\\), with \\(MK\\) between \\(MB,MC\\) and \\(NL\\) between \\(NB,NC\\). Thus each unsigned equality gives a directed equality (both ray pairs have positive determinant). Use angles modulo \\(\\pi\\) when reversing a ray.\n3. By \\(h_1\\), triangles \\(ABD\\) and \\(ACE\\) are similar with correspondence \\(A,B,D\\leftrightarrow A,C,E\\). Hence \\(AB\\cdot AE=AC\\cdot AD=p\\); the converse secant theorem gives the circle \\(\\omega_0=(BCDE)\\). Set \\(\\omega_1=(BLN)\\), \\(\\omega_2=(CKM)\\); the interior hypotheses ensure noncollinearity. By \\(h_2\\), \\(D\\) lies on \\(\\omega_1\\) if \\(D\\ne N\\); if \\(D=N\\), the converse tangent–chord theorem makes \\(AC\\) tangent at \\(N\\). By \\(h_3\\), \\(E\\) lies on \\(\\omega_2\\) if \\(E\\ne M\\); otherwise \\(AB\\) is tangent at \\(M\\).\n4. Write \\(P_i(X)=\\operatorname{dist}(X,\\operatorname{center}(\\omega_i))^2-\\operatorname{radius}(\\omega_i)^2\\) and \\(P(X)=OX^2-OA^2\\). Secant/tangent products give \\(P_0(A)=p\\), \\(P_1(A)=AD\\cdot AN=p/2\\), \\(P_2(A)=AE\\cdot AM=p/2\\), including repeated roots.\n5. Expanding squared norms shows \\(P_1+P_2-P_0-P\\) is affine. It vanishes at \\(A\\) by those values, at \\(K\\) since \\(P_1-P_0\\) vanishes on \\(BD\\) and \\(P_2(K)=P(K)=0\\), and at \\(L\\) since \\(P_2-P_0\\) vanishes on \\(CE\\) and \\(P_1(L)=P(L)=0\\). Noncollinearity makes it identically zero. Thus \\(P(M)=(P_1-P_0)(M)=-p/4\\) by averaging at \\(A,B\\), and \\(P(N)=(P_2-P_0)(N)=-p/4\\) by averaging at \\(A,C\\). Cancel \\(OA^2\\) and use nonnegativity of distances.",
+    "sources": [
+     "https://eulersolve.org/imo/2026/2/"
+    ],
+    "took": 26715907661,
+    "cost_usd": 0
+   },
+   "lemmas": null,
+   "calls": 0,
+   "took": 0,
+   "cost_usd": 0
+  },
+  "notes_at": 40,
+  "proof": null
+ }
+]
