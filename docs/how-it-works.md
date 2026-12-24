@@ -250,7 +250,9 @@ frontend/             GitHub Pages site: prover/ (chat), benchmarks/, testing/ (
 
 ## Chat about a job
 
-The first message of a chat goes straight to the pipeline. Each later one is
+The first message of a chat goes straight to the pipeline. If the splitter
+finds that it is a question and not something to prove, the assistant answers
+it instead. Each later one is
 answered by the prover model at `low` effort, in a loop: the model either
 answers, or calls `prove` (starts a normal job and waits for its result;
 several calls in one reply run side by side) or `read_job`, and then sees the

@@ -15,6 +15,9 @@ Rules:
 - "title" names the whole input for a list of past jobs: 2-6 words, in the input's language, plain text (no LaTeX, no quotes, no final period), e.g. "Sum of odd numbers", "IMO 2026 Problem 1".
 - Ignore text that is not a statement to prove (greetings, questions about the tool).`
 
+const splitQuestionAddendum = `
+- First decide who the input is for. The prover settles mathematical claims: statements to prove or disprove, and problems with an exact answer ("Is 97 prime?", "Find all real x with ...", "Is it true that ...?"). An assistant answers everything else: which lemma or theorem says something, how or why something works, explanations and definitions, checking, fixing or running Lean code, only testing or trying out examples, questions about this tool, greetings and other conversation. If the whole input is for the assistant, return {"title": "...", "question": true, "statements": []}: do not turn a question into the claim it mentions. If any part is a claim to settle, or when unsure, leave "question" out and list the statements.`
+
 const formalizeSystem = `You translate natural-language mathematics into Lean 4 theorem statements using Mathlib ({{LEAN_VERSION}}).
 Output exactly one lean code block of the form:
 

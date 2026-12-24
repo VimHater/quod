@@ -63,7 +63,7 @@ func TestExtractSignature(t *testing.T) {
 
 func TestSplitStatements(t *testing.T) {
 	f := &fakeChat{replies: []string{`{"statements": ["  a > 0 ", "", "b > 0"]}`}}
-	got, _, err := NewAgent(f, Options{}).SplitStatements(context.Background(), "a>0 and b>0")
+	got, _, err := NewAgent(f, Options{}).SplitStatements(context.Background(), "a>0 and b>0", false)
 	if err != nil || len(got) != 2 || got[0].Text != "a > 0" || got[1].Uses != nil {
 		t.Fatalf("got %+v, %v", got, err)
 	}
@@ -81,7 +81,7 @@ func TestSplitDependencies(t *testing.T) {
 		{"text": "b", "uses": [1, 2, 3, 9, 1]},
 		{"text": "c", "uses": [3]},
 		{"text": "d"}]}`}}
-	got, _, err := NewAgent(f, Options{}).SplitStatements(context.Background(), "x")
+	got, _, err := NewAgent(f, Options{}).SplitStatements(context.Background(), "x", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,10 +227,10 @@ func TestLanguage(t *testing.T) {
 func TestSplitTitle(t *testing.T) {
 	f := &fakeChat{replies: []string{`{"title": " \"Sum of odd numbers.\" ", "statements": ["a"]}`, `{"statements": ["a"]}`}}
 	a := NewAgent(f, Options{})
-	if _, title, err := a.SplitStatements(context.Background(), "x"); err != nil || title != "Sum of odd numbers" {
+	if _, title, err := a.SplitStatements(context.Background(), "x", false); err != nil || title != "Sum of odd numbers" {
 		t.Errorf("title %q, %v", title, err)
 	}
-	if _, title, _ := a.SplitStatements(context.Background(), "x"); title != "" {
+	if _, title, _ := a.SplitStatements(context.Background(), "x", false); title != "" {
 		t.Errorf("no title: %q", title)
 	}
 	if !strings.Contains(f.reqs[0].Messages[0].Content, `"title"`) {

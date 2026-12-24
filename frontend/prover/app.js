@@ -93,7 +93,7 @@ function compactJob(job, splitText) {
     attempts: { length: (s.attempts || []).length },
   }));
   return { id: job.id, state: job.state, error: job.error, input: job.input, title: job.title, created: job.created,
-    started: job.started, finished: job.finished, lean_file: job.lean_file, statements, splitText };
+    started: job.started, finished: job.finished, lean_file: job.lean_file, question: job.question, statements, splitText };
 }
 
 let settings = loadSettings();
@@ -517,6 +517,7 @@ function describe(ev) {
   const a = ev.attempt;
   switch (ev.type) {
     case "state": return ["dim", `state → ${ev.state}`];
+    case "question": return ["dim", "a question: answered in the chat"];
     case "split": return ["dim", `split into ${ev.message}`];
     case "formalizing": return ["dim", `${tag}formalizing (${ev.message})`];
     case "statement_error": return ["bad", `${tag}Lean rejected the statement: ${(ev.message || "").split("\n")[0]}`];
@@ -619,7 +620,7 @@ function newExchange(input, images = [], child = false) {
   x.dlBtn = el("button", { type: "button", class: "small", hidden: true }, "Download .lean");
   x.cards = el("div", { class: "reply-body" });
   const foot = el("div", { class: "reply-foot" }, x.summary, el("span", { class: "spacer" }), x.cancelBtn, x.logBtn, x.dlBtn);
-  const reply = el("div", { class: "reply" },
+  const reply = x.reply = el("div", { class: "reply" },
     el("div", { class: "avatar", "aria-hidden": "true" }, "q"),
     el("div", { class: "reply-body" }, x.status, x.cards, foot, x.events));
   const user = child ? [] : userMessage(input, images);
@@ -745,6 +746,10 @@ async function onEvent(x, ev) {
   if (act) c.activity.textContent = act;
   switch (ev.type) {
     case "split": if (x.id && !x.child && ev.title) remember(x.id, { title: ev.title }); x.status.textContent = ev.message.replace(/^(\d+) statement\(s\)/, (m, n) => `${n} statement${n === "1" ? "" : "s"}`) + "."; break;
+    case "question": // the chat assistant answers it instead
+      if (x.id && !x.child && ev.title) remember(x.id, { title: ev.title });
+      x.status.textContent = "Thinking…"; x.cancelBtn.hidden = true;
+      break;
     case "state":
       if (x.id && !x.child && ev.state) remember(x.id, { state: ev.state });
       if (["queued", "running"].includes(ev.state) && !x.stmts.size) x.status.textContent = ev.state === "queued" ? "Queued…" : "Working…";
@@ -850,7 +855,12 @@ function renderFinal(x, job) {
     const ss = job.statements || [];
     remember(job.id, { input: job.input, title: job.title || history.find((e) => e.id === job.id)?.title, state: job.state, proved: ss.filter((s) => s.status === "proved").length,
       disproved: ss.filter((s) => s.status === "disproved").length,
-      total: ss.length, job: x.saved });
+      total: ss.length, question: job.question, job: x.saved });
+  }
+  if (job.question) { // nothing was proved: show only the answer, which is in the chat
+    x.reply.hidden = true;
+    if (exchanges.includes(x)) showChat(job);
+    return;
   }
   for (const s of job.statements || []) {
     const c = card(x, s.index);
@@ -1008,17 +1018,18 @@ function renderThinking() {
 
 function renderComposer() {
   const root = rootJob();
-  $("#submit").textContent = root ? "Send" : "Prove";
+  $("#submit").textContent = "Send";
   $("#chat-hint").hidden = !root;
   $("#submit").hidden = chat.busy;
   $("#stop").hidden = !chat.busy;
   $("#input").placeholder = root ? "Ask about the result, or for a variant to prove… (Ctrl/⌘ Enter to send)"
-    : "State what to prove, or attach / paste a picture of it… (Ctrl/⌘ Enter to send)";
+    : "State what to prove, ask a question, or attach / paste a picture… (Ctrl/⌘ Enter to send)";
 }
 
 // followChat shows the chat's changes until the answer is finished.
 async function followChat(rootId) {
   const c = chat;
+  if (c.busy) return; // already followed
   c.busy = true;
   c.abort = new AbortController();
   renderComposer(); renderThinking();
@@ -1128,7 +1139,7 @@ async function submit(e) {
   const root = rootJob();
   if (root) return say(root, input);
   let options;
-  try { options = jobOptions(); } catch (err) { alertInThread(input, err.message); return; }
+  try { options = jobOptions(); if (models.chat) options.chat = true; } catch (err) { alertInThread(input, err.message); return; }
   const x = newExchange(input, takeAttachments());
   $("#input").value = "";
   autosize();
@@ -1307,6 +1318,7 @@ function renderHistory() {
     let sub, cls = "";
     if (j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
     else if (j.state === "queued" || j.state === "running") sub = j.state + "…";
+    else if (j.state === "done" && (j.question || j.total === 0)) sub = "answered";
     else if (j.state === "done") {
       sub = `${j.proved ?? "?"}/${j.total ?? "?"} proved` + (j.disproved ? `, ${j.disproved} disproved` : "");
       cls = j.total && (j.proved || 0) + (j.disproved || 0) === j.total ? "ok" : "bad";

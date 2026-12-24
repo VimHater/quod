@@ -69,7 +69,7 @@
       <div class="thread" id="thread" aria-live="polite">
         <div class="empty" id="empty">
           <h1>What should be proved?</h1>
-          <p class="muted">Write statements in plain language or LaTeX. Several are split and proved in parallel; each proof is checked by Lean.</p>
+          <p class="muted">Write statements in plain language or LaTeX. Several are split and proved in parallel; each proof is checked by Lean. You can also ask a question.</p>
           <div class="examples">
             <button type="button" class="example">For every natural number n, 7 divides 8^n - 1.</button>
             <button type="button" class="example">For nonnegative reals a and b, a + b ≥ 2√(ab).</button>
@@ -88,7 +88,7 @@
         <div class="composer-box">
           <div class="attachments" id="attachments" hidden></div>
           <label for="input" class="sr-only">Statements to prove</label>
-          <textarea id="input" rows="2" spellcheck="false" placeholder="State what to prove, or attach / paste a picture of it… (Ctrl/⌘ Enter to send)"></textarea>
+          <textarea id="input" rows="2" spellcheck="false" placeholder="State what to prove, ask a question, or attach / paste a picture… (Ctrl/⌘ Enter to send)"></textarea>
           <p class="read-status" id="read-status" role="status" hidden></p>
           <div class="composer-row">
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
@@ -100,7 +100,7 @@
             <label class="check"><input type="checkbox" id="confirm-toggle"> Confirm statements</label>
             <span class="spacer"></span>
             <button type="button" class="send" id="stop" hidden>Stop</button>
-            <button type="submit" class="primary send" id="submit">Prove</button>
+            <button type="submit" class="primary send" id="submit">Send</button>
           </div>
         </div>
         <p class="chat-hint" id="chat-hint" hidden>Answers can be wrong. Only proof cards are verified by Lean.</p>

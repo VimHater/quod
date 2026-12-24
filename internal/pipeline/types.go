@@ -104,6 +104,9 @@ type Result struct {
 	// Title is a short name for the input, from the splitter ("" without one).
 	Title      string             `json:"title,omitempty"`
 	Statements []*StatementResult `json:"statements"`
+	// Question: the input asked something, so nothing was proved (see
+	// Options.Questions).
+	Question bool `json:"question,omitempty"`
 	// LeanFile is a standalone file with every proved statement (and the
 	// unproved ones commented out), checkable with `lake env lean`.
 	LeanFile string `json:"lean_file"`
@@ -119,6 +122,7 @@ type EventType string
 
 const (
 	EvSplit          EventType = "split"           // Message: count
+	EvQuestion       EventType = "question"        // the input is a question; the job ends without statements
 	EvFormalizing    EventType = "formalizing"     // attempt n
 	EvStatementError EventType = "statement_error" // Lean rejected the statement
 	EvFormalized     EventType = "formalized"      // signature + back-translation ready

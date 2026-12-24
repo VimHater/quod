@@ -67,7 +67,10 @@ type Options struct {
 	Confirm   bool    `json:"confirm,omitempty"`    // wait for approval of each formalization
 	BudgetUSD float64 `json:"budget_usd,omitempty"` // LLM spending cap for this job
 	NoSplit   bool    `json:"no_split,omitempty"`
-	NoExplain bool    `json:"no_explain,omitempty"`
+	// Chat lets the chat assistant answer when the input is a question
+	// rather than something to prove.
+	Chat      bool `json:"chat,omitempty"`
+	NoExplain bool `json:"no_explain,omitempty"`
 	// NoDisprove skips the disproof search alongside the first stage.
 	NoDisprove bool `json:"no_disprove,omitempty"`
 	Attempts   int  `json:"attempts,omitempty"` // if > 0: attempts per session in every stage
@@ -134,6 +137,7 @@ type Job struct {
 
 	// The chat about this job; see chat.go.
 	chat        []ChatItem
+	question    bool // the input was a question, answered in the chat
 	chatRev     int
 	chatChanged chan struct{} // like changed, for the chat; made on demand
 	chatAt      time.Time     // last change
@@ -328,6 +332,9 @@ type View struct {
 	Events     int                         `json:"events"` // last event seq
 	// Parent is the first job of the chat this job was started from.
 	Parent string `json:"parent,omitempty"`
+	// Question: the input was a question. There are no statements; the
+	// answer is in the chat.
+	Question bool `json:"question,omitempty"`
 	// Chat is the conversation about this job; ChatBusy means a message is
 	// being answered.
 	Chat     []ChatItem `json:"chat,omitempty"`
@@ -341,7 +348,7 @@ func (j *Job) View(full bool) View {
 	v := View{
 		ID: j.ID, Owner: j.owner.Name, State: j.state, Input: j.Input, Options: j.Options, BudgetUSD: j.BudgetUSD,
 		Created: j.Created, Error: j.errMsg, Events: len(j.events), Title: j.title,
-		Parent: j.Parent, Chat: slices.Clone(j.chat), ChatBusy: j.chatBusy,
+		Parent: j.Parent, Question: j.question, Chat: slices.Clone(j.chat), ChatBusy: j.chatBusy,
 	}
 	if !j.started.IsZero() {
 		t := j.started

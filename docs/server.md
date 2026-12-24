@@ -190,6 +190,13 @@ Pick the server with `-s URL` before the command (for example
   /v1/jobs/{id}/chat/stop` stops it. What the assistant writes is not checked
   by Lean; only jobs are. There is no limit on messages yet, beyond the daily
   LLM budgets.
+- **A question as input:** with `"chat": true` in the options (the page sets
+  it; `GET /v1/models` has `chat` when the server supports it), a job whose
+  input is a question instead of something to prove ends without statements,
+  with `question: true`, and the assistant answers it in the job's chat. It
+  does not count against the daily job limit. The splitter decides, so
+  statements are not slowed down (with `no_split` it costs one short model
+  call). Without the option every input is proved, as before.
 - **Lean for the assistant:** it can also search Mathlib (`search_mathlib`)
   and run short Lean code (`run_lean`: computing, testing small cases,
   checking pasted code), at most 8 times per answer and 30 s each. This uses
@@ -221,8 +228,8 @@ the prover.
   that key's limits; each sees only their own jobs. "Sign in" (shown when
   the server offers it) signs in with GitHub or Google for limits of one's
   own. The sidebar lists the account's chats, or for a visitor those
-  started from this browser. The first message of a chat is a proof job, and
-  the next ones ask about it (see "Chat about a job"); a line under
+  started from this browser. The first message of a chat is a proof job, or a
+  question the assistant answers, and the next ones go on from there (see "Chat about a job"); a line under
   the input says that only proof cards are verified by Lean. Each job is a reply with one card per statement (live status,
   Lean statement, meaning, proof, explanation, kernel check), the event log on
   demand, confirmation in place, and the Lean file to download. Messages,

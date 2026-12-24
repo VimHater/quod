@@ -154,7 +154,7 @@ func (m *Manager) Say(rootID, text string, opts Options, owner *auth.Principal) 
 	if err != nil {
 		return nil, err
 	}
-	opts.NoSplit = true // the prove tool takes one statement
+	opts = chatJobOptions(opts)
 	j, err := m.adopt(rootID)
 	if err != nil {
 		return nil, err
@@ -180,12 +180,48 @@ func (m *Manager) Say(rootID, text string, opts Options, owner *auth.Principal) 
 	case j.chatBusy:
 		return nil, ErrChatBusy
 	}
+	j.addItemLocked(ChatItem{Type: ItemUser, Text: text})
+	m.startAnswerLocked(j, opts, *owner, budget)
+	return j, nil
+}
+
+// chatJobOptions makes opts those of the jobs an answer starts: the prove
+// tool takes one statement, which is to be proved.
+func chatJobOptions(opts Options) Options {
+	opts.NoSplit, opts.Chat = true, false
+	return opts
+}
+
+// startAnswerLocked starts answering the chat's last message (m.mu and j.mu
+// held, the manager not closed).
+func (m *Manager) startAnswerLocked(j *Job, opts Options, asked auth.Principal, budget float64) {
 	ctx, cancel := context.WithTimeout(m.base, 2*m.cfg.JobTimeout)
 	j.chatBusy, j.chatCancel = true, cancel
-	j.addItemLocked(ChatItem{Type: ItemUser, Text: text})
 	m.wg.Add(1)
-	go m.answer(ctx, cancel, j, opts, *owner, budget)
-	return j, nil
+	go m.answer(ctx, cancel, j, opts, asked, budget)
+}
+
+// answerQuestion starts answering a job's input, which turned out to be a
+// question. Such a job does not count against the daily job limit. Call it
+// before the job finishes, so that it is never seen finished and idle.
+func (m *Manager) answerQuestion(j *Job) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if n := m.ownerJobs[j.Submitter.QuotaID()]; n > 0 {
+		m.ownerJobs[j.Submitter.QuotaID()] = n - 1
+	}
+	budget, err := m.budgetLocked(&j.Submitter, m.cfg.DefaultBudgetUSD)
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.question = true
+	switch {
+	case m.closed:
+		j.addItemLocked(ChatItem{Type: ItemNote, Text: "The server restarted before the answer was finished."})
+	case err != nil:
+		j.addItemLocked(ChatItem{Type: ItemNote, Text: err.Error()})
+	default:
+		m.startAnswerLocked(j, chatJobOptions(j.Options), j.Submitter, budget)
+	}
 }
 
 // StopChat ends the answer being written, and the jobs it started.
@@ -406,10 +442,13 @@ func (m *Manager) proveInChat(ctx context.Context, root *Job, statement string, 
 // the model could learn to write such results itself.
 func (m *Manager) chatMessages(root *Job) []llm.Message {
 	root.mu.Lock()
-	items := slices.Clone(root.chat)
+	items, question := slices.Clone(root.chat), root.question
 	root.mu.Unlock()
 
-	first := "The user asked the prover:\n" + root.Input + "\n\n" + prover(jobCard(root))
+	first := "The user writes:\n" + root.Input
+	if !question {
+		first = "The user asked the prover:\n" + root.Input + "\n\n" + prover(jobCard(root))
+	}
 	var turns []llm.Message
 	add := func(role, text string) {
 		if n := len(turns); n > 0 && turns[n-1].Role == role {
@@ -449,13 +488,16 @@ func (m *Manager) chatMessages(root *Job) []llm.Message {
 		from--
 		size += len(turns[from].Content)
 	}
-	for from < len(turns)-1 && turns[from].Role != "user" {
+	for from > 0 && from < len(turns)-1 && turns[from].Role != "user" {
 		from++
 	}
 	if from > 0 {
 		first += "\n\n(Older messages are left out here.)"
 	}
 	turns = turns[from:]
+	if len(turns) == 0 || turns[0].Role != "user" { // the input was itself the first message
+		return append([]llm.Message{{Role: "user", Content: first}}, turns...)
+	}
 	turns[0].Content = first + "\n\n" + turns[0].Content
 	return turns
 }

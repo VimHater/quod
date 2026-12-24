@@ -91,6 +91,8 @@ type ModelChoices struct {
 	MaxAttempts     int    `json:"max_attempts"`
 	// VisionModel is set when this caller may transcribe images.
 	VisionModel string `json:"vision_model,omitempty"`
+	// Chat: jobs accept Options.Chat.
+	Chat bool `json:"chat"`
 }
 
 // ModelsFor returns the models p may choose: Models narrowed to p's
@@ -137,7 +139,7 @@ func (m *Manager) Models() ModelChoices {
 	return ModelChoices{DefaultProver: dp, DefaultAux: da,
 		Provers: offered(dp, m.cfg.AllowedProvers), Aux: offered(da, m.cfg.AllowedAux),
 		DefaultPlan: plan, MaxPlanAttempts: m.cfg.MaxPlanAttempts, MaxAttempts: m.cfg.MaxAttempts,
-		VisionModel: m.cfg.VisionModel}
+		VisionModel: m.cfg.VisionModel, Chat: true}
 }
 
 func offered(def string, allowed []string) []string {
@@ -454,6 +456,7 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 		ParallelSessions:     j.Options.Parallel,
 		ParallelStatements:   j.Options.ParallelStatements,
 		SkipSplit:            j.Options.NoSplit,
+		Questions:            j.Options.Chat,
 		NoExplain:            j.Options.NoExplain,
 		NoDisprove:           j.Options.NoDisprove,
 		MaxStatements:        m.cfg.MaxStatements,
@@ -475,6 +478,9 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, j *Job) {
 
 	usd, _ := agent.Spent()
 	m.charge(&j.Submitter, usd)
+	if err == nil && res.Question {
+		m.answerQuestion(j)
+	}
 
 	j.finish(res, err, m.base.Err() != nil)
 }

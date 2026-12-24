@@ -175,20 +175,32 @@ type Part struct {
 	Uses []int
 }
 
+// ErrQuestion means the input asks something and has nothing to prove.
+var ErrQuestion = errors.New("llm: the input is a question, not a statement to prove")
+
 // SplitStatements splits free-form input into individual statements, says
 // which earlier statements each one needs, and gives the input a short
-// title ("" if the model gave none).
-func (a *Agent) SplitStatements(ctx context.Context, input string) ([]Part, string, error) {
-	resp, err := a.call(ctx, a.opts.Models.Split, true, System(splitSystem), User(input))
+// title ("" if the model gave none). With questions set, input that asks
+// something instead of stating something to prove gives ErrQuestion.
+func (a *Agent) SplitStatements(ctx context.Context, input string, questions bool) ([]Part, string, error) {
+	system := splitSystem
+	if questions {
+		system += splitQuestionAddendum
+	}
+	resp, err := a.call(ctx, a.opts.Models.Split, true, System(system), User(input))
 	if err != nil {
 		return nil, "", err
 	}
 	var out struct {
 		Title      string            `json:"title"`
+		Question   bool              `json:"question"`
 		Statements []json.RawMessage `json:"statements"`
 	}
 	if err := unmarshalLenient(resp.Content, &out); err != nil {
 		return nil, "", fmt.Errorf("llm: split: bad json %q: %w", truncate(resp.Content, 200), err)
+	}
+	if questions && out.Question && len(out.Statements) == 0 {
+		return nil, cleanTitle(out.Title), ErrQuestion
 	}
 	parts, err := parseParts(out.Statements)
 	if err != nil {

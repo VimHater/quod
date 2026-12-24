@@ -166,6 +166,7 @@ func (h *History) load(id string) (*Job, error) {
 	j := &Job{ID: id, Input: rec.Input, Options: rec.Options, BudgetUSD: rec.BudgetUSD, Created: rec.Created, Submitter: p, Parent: parent,
 		owner: p, state: rec.State, started: rec.Started, finished: rec.Finished, title: rec.Title, errMsg: rec.Error,
 		result: rec.Result, events: rec.Events, changed: make(chan struct{}), confirmCh: make(chan pipeline.Decision, 1), chat: rec.Chat}
+	j.question = rec.Result != nil && rec.Result.Question
 	for _, it := range j.chat {
 		j.chatRev = max(j.chatRev, it.Rev)
 	}

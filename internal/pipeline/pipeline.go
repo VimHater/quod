@@ -46,6 +46,10 @@ type Options struct {
 	// text (one aux-model call per formalization).
 	NoFaithCheck bool
 	SkipSplit    bool // treat the whole input as one statement
+	// Questions ends the run with Result.Question set when the input asks
+	// something instead of stating something to prove. Off, it is proved as
+	// well as it can be.
+	Questions bool
 	// ParallelStatements is how many statements are formalized and proved
 	// at once (default DefaultParallelStatements). A statement waits for
 	// the earlier ones the splitter says it uses and sees only those; 1
@@ -266,6 +270,11 @@ func (p *Pipeline) Run(ctx context.Context, input string, hooks Hooks) (*Result,
 	timed := j.timings.start("split")
 	parts, err := j.split(ctx, input)
 	timed()
+	if errors.Is(err, llm.ErrQuestion) {
+		j.res.Question = true
+		j.emit(Event{Type: EvQuestion, Title: j.res.Title})
+		return j.res, nil
+	}
 	if err != nil {
 		j.emit(Event{Type: EvError, Message: err.Error()})
 		return j.res, err
@@ -342,21 +351,24 @@ func (j *job) split(ctx context.Context, input string) ([]llm.Part, error) {
 	if input == "" {
 		return nil, errors.New("empty input")
 	}
-	if j.p.opts.SkipSplit {
+	if j.p.opts.SkipSplit && !j.p.opts.Questions {
 		return []llm.Part{{Text: input}}, nil
 	}
 	if _, _, ok := lean.ParseDeclaration(input); ok {
 		return []llm.Part{{Text: input}}, nil // one statement given in Lean: nothing to split
 	}
-	parts, title, err := j.p.agent.SplitStatements(ctx, input)
+	parts, title, err := j.p.agent.SplitStatements(ctx, input, j.p.opts.Questions)
 	j.res.Title = title
 	if err != nil {
-		if fatalErr(ctx, err) {
+		if fatalErr(ctx, err) || errors.Is(err, llm.ErrQuestion) {
 			return nil, err
 		}
 		// Splitting is a convenience; fall back to one statement.
 		j.emit(Event{Type: EvError, Message: "split failed, treating input as one statement: " + err.Error()})
 		return []llm.Part{{Text: input}}, nil
+	}
+	if j.p.opts.SkipSplit {
+		return []llm.Part{{Text: input}}, nil // asked only whether it is a question
 	}
 	return parts, nil
 }

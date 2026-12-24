@@ -26,6 +26,9 @@ type chatLLM struct {
 }
 
 func (c *chatLLM) Chat(ctx context.Context, r llm.Request) (*llm.Response, error) {
+	if strings.Contains(r.Messages[0].Content, "First decide who the input is for") && strings.HasSuffix(r.Messages[1].Content, "?") {
+		return &llm.Response{Content: `{"title": "A question", "question": true, "statements": []}`}, nil
+	}
 	if !strings.Contains(r.Messages[0].Content, "You are the assistant of a theorem prover") {
 		return c.fakeLLM.Chat(ctx, r)
 	}
@@ -371,5 +374,64 @@ func TestChatWithoutLean(t *testing.T) {
 	}
 	if m := c.seen[1].Messages; !strings.Contains(m[len(m)-1].Content, "unknown tool") {
 		t.Errorf("result = %+v", m[len(m)-1])
+	}
+}
+
+// submit posts a job and returns it once it is done.
+func (h *loginHarness) submit(tok, input, options string) jobs.View {
+	h.t.Helper()
+	var v jobs.View
+	body, _ := json.Marshal(map[string]any{"input": input, "options": json.RawMessage(options)})
+	if code := h.call("POST", "/v1/jobs", tok, string(body), &v); code != 202 {
+		h.t.Fatalf("submit: %d", code)
+	}
+	h.events(tok, v.ID)
+	h.call("GET", "/v1/jobs/"+v.ID, tok, "", &v)
+	return v
+}
+
+func TestFirstMessageIsAQuestion(t *testing.T) {
+	h, c := newChatHarness(t)
+	tok := h.login("alice", "")
+	c.script = append(c.script, calls(`prove {"statement":"a claim"}`), says("Nat.pow_mod."), says("Sure."))
+	v := h.submit(tok, "Which lemma?", `{"chat":true,"no_split":true}`)
+	if !v.Question || v.State != jobs.StateDone || len(v.Statements) != 0 || v.Title != "A question" {
+		t.Fatalf("job = %+v", v)
+	}
+	items := h.chat(tok, v.ID)
+	if len(items) != 2 || items[0].Type != "job" || items[1].Text != "Nat.pow_mod." {
+		t.Fatalf("chat = %s", shape(items))
+	}
+	var child jobs.View
+	h.call("GET", "/v1/jobs/"+items[0].JobID, tok, "", &child)
+	if child.Options.Chat || len(child.Statements) != 1 {
+		t.Errorf("child = %+v", child)
+	}
+	if m := c.seen[0].Messages; len(m) != 2 || m[1].Content != "The user writes:\nWhich lemma?" {
+		t.Errorf("messages = %+v", m)
+	}
+	// only the proof counts against the day
+	var st struct {
+		Usage struct {
+			JobsToday int `json:"jobs_today"`
+		}
+	}
+	if h.call("GET", "/v1/status", tok, "", &st); st.Usage.JobsToday != 1 {
+		t.Errorf("jobs today = %d", st.Usage.JobsToday)
+	}
+	// it goes on after a restart
+	h.restart()
+	h.say(tok, v.ID, "Really?")
+	h.chat(tok, v.ID)
+	m := c.seen[2].Messages
+	if len(m) != 4 || m[1].Role != "user" || m[2].Role != "assistant" || !strings.Contains(m[3].Content, "Really?") {
+		t.Errorf("messages after restart = %+v", m)
+	}
+	// statements, and clients that do not ask for it, are as before
+	if v := h.submit(tok, "1 = 1", `{"chat":true}`); v.Question || len(v.Statements) != 1 {
+		t.Errorf("statement: %+v", v)
+	}
+	if v := h.submit(tok, "Which lemma?", `{}`); v.Question || len(v.Statements) != 1 {
+		t.Errorf("without chat: %+v", v)
 	}
 }
