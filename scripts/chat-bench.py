@@ -71,6 +71,7 @@ def run_chat(srv, chat, only):
     msgs = [m for m in chat["messages"] if not only or m["id"] in only]
     if not msgs:
         return None
+    rec["asked"] = [m["id"] for m in msgs]
     ids = []
     try:
         jid = None
@@ -213,7 +214,7 @@ def report(cases, runs, model):
                 rec = next((r for r in run["chats"] if r["id"] == chat["id"]), None)
                 out = rec and next((o for o in rec["messages"] if o["id"] == m["id"]), None)
                 if not out:
-                    if rec and rec.get("error"):
+                    if rec and rec.get("error") and m["id"] in rec.get("asked", [m["id"]]):
                         cells.append("error")
                         total += 1
                         notes.append(f"### #{m['id']}, run {k}: not run\n\n{rec['error']}\n")
