@@ -138,26 +138,32 @@ let libsLoaded = false;
 const pendingRich = new Map();
 window.addEventListener("load", () => {
   libsLoaded = true;
-  for (const [node, src] of pendingRich) if (node.isConnected) richText(node, src);
+  for (const [node, [src, opts]] of pendingRich) if (node.isConnected) richText(node, src, opts);
   pendingRich.clear();
 });
 
 // richText renders Markdown with LaTeX math (\\( \\), \\[ \\], $ $, $$ $$) into node.
 // Math is set aside before Markdown runs, so its backslashes, underscores
 // and asterisks survive, then KaTeX typesets it. Without the sanitizer the
-// text is shown as plain text.
-function richText(node, text) {
+// text is shown as plain text. typed: a person may have written the text, so
+// math without delimiters (n^5 - n) is typeset too, see mathtext.js. line:
+// one line, such as a title.
+function richText(node, text, opts = {}) {
   const src = String(text ?? "");
   node.classList.add("md");
   if (!window.marked || !window.DOMPurify || !window.renderMathInElement) {
     node.textContent = src; // plain until the libraries arrive (see below)
-    if (!libsLoaded) pendingRich.set(node, src);
+    if (!libsLoaded) pendingRich.set(node, [src, opts]);
     return node;
   }
   const math = [];
-  const stashed = src.replace(/(```[\s\S]*?```|`[^`\n]*`)|(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\begin\{(array|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|cases|aligned|gathered|align\*?|gather\*?|equation\*?)\}[\s\S]*?\\end\{\3\}|\$[^\s$](?:[^$\n]*?[^\s$])?\$)/g,
+  let stashed = src.replace(/(```[\s\S]*?```|`[^`\n]*`)|(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\begin\{(array|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|cases|aligned|gathered|align\*?|gather\*?|equation\*?)\}[\s\S]*?\\end\{\3\}|\$[^\s$](?:[^$\n]*?[^\s$])?\$)/g,
     (m, code, tex) => (code ? code : `@@MATH${math.push(tex) - 1}@@`));
-  let html = window.marked.parse(stashed, { gfm: true, breaks: true });
+  if (opts.typed) {
+    stashed = stashed.split(/(```[\s\S]*?```|`[^`\n]*`|@@MATH\d+@@)/).map((part, i) => (i % 2 ? part
+      : MathText.replace(part, (tex) => `@@MATH${math.push(`\\(${tex}\\)`) - 1}@@`))).join("");
+  }
+  let html = opts.line ? window.marked.parseInline(stashed) : window.marked.parse(stashed, { gfm: true, breaks: true });
   // No images or embeds: model output must not make the browser fetch anything.
   html = window.DOMPurify.sanitize(html, { USE_PROFILES: { html: true },
     FORBID_TAGS: ["img", "picture", "video", "audio", "source", "iframe", "style", "form", "input", "button", "textarea", "select"] });
@@ -300,6 +306,7 @@ let providers = [];
 function setLogin(v) {
   if (login && login.user?.id !== v?.user?.id) { // signed out: the account's jobs leave this page
     history = history.filter((e) => !e.account);
+    accountJobs.asked++; accountJobs.state = ""; accountJobs.user = undefined;
     clearThread();
     renderHistory();
   }
@@ -604,7 +611,7 @@ function clearThread() {
   thread.replaceChildren(emptyState);
   emptyState.hidden = false;
   shownJob = null;
-  markCurrentJob();
+  renderHistory();
   renderComposer();
 }
 
@@ -643,7 +650,7 @@ function newExchange(input, images = [], child = false) {
 function userMessage(text, images = []) {
   const parts = [];
   if (images.length) parts.push(el("div", { class: "user-images" }, images.map((u) => el("img", { src: u, alt: "Image sent with the message" }))));
-  parts.push(richText(el("div", { class: "user-msg" }), text));
+  parts.push(richText(el("div", { class: "user-msg" }), text, { typed: true }));
   return parts;
 }
 
@@ -700,7 +707,7 @@ function fillStatement(c, s) {
       el("pre", { class: "wrap" }, `theorem ${s.name}_false ${s.negation.trim()}`));
     c.negation.hidden = false;
   }
-  if (s.text) { richText(c.text, s.text); c.text.hidden = false; }
+  if (s.text) { richText(c.text, s.text, { typed: true }); c.text.hidden = false; }
   if (s.signature) { c.sig.textContent = `theorem ${s.name} ${s.signature.trim()}`; c.sig.hidden = false; }
   // "In short" first; the exact reading of the Lean statement on demand.
   if (s.back_summary) {
@@ -979,6 +986,7 @@ let chat = newChat(); // the chat shown in the thread
 
 function newChat() {
   return { items: new Map(), busy: false, sending: false, abort: null,
+    loading: null, // id of the chat being loaded into the thread
     following: false, // its changes are being streamed
     sent: 0, // messages sent from this page
     shownAt: 0, // items there when the answer began
@@ -1056,6 +1064,7 @@ function renderComposer() {
   $("#submit").textContent = "Send";
   $("#chat-hint").hidden = !root;
   $("#submit").hidden = chat.busy;
+  $("#submit").disabled = readsInFlight > 0 || chat.sending || !!chat.loading;
   $("#stop").hidden = !chat.busy;
   $("#input").placeholder = root ? "Ask about the proof, or for a variant to prove… (Ctrl/⌘ Enter to send)"
     : "State what to prove, ask a question, or attach / paste a picture… (Ctrl/⌘ Enter to send)";
@@ -1112,7 +1121,10 @@ async function say(root, text) {
   const c = chat;
   try {
     const job = await api("POST", `/v1/jobs/${encodeURIComponent(root.id)}/messages`, { text, options: jobOptions() });
-    if (c !== chat) return;
+    if (c !== chat) { // sent, but the reader has opened another chat
+      if ($("#input").value.trim() === text) { $("#input").value = ""; autosize(); }
+      return;
+    }
     $("#input").value = "";
     autosize();
     const images = takeAttachments();
@@ -1126,7 +1138,7 @@ async function say(root, text) {
       : e.code === "chat_busy" ? "The previous message is still being answered." : e.message);
   } finally {
     c.sending = false;
-    $("#submit").disabled = false;
+    renderComposer();
   }
 }
 
@@ -1190,9 +1202,11 @@ async function submit(e) {
   e?.preventDefault();
   const input = $("#input").value.trim();
   if (!input) { $("#input").focus(); return; }
-  if (readsInFlight || chat.busy || chat.sending) return; // the button says "Reading…" or "Stop" meanwhile
+  if (readsInFlight || chat.busy || chat.sending || chat.loading) return; // the button says "Reading…" or "Stop" meanwhile
   if ($("#submit").disabled) return;
+  const c = chat;
   if (!models) { await refreshModels(); }
+  if (c !== chat) return; // another chat was opened meanwhile
   const root = rootJob();
   if (root) return say(root, input);
   let options;
@@ -1223,6 +1237,19 @@ function alertInThread(input, msg) {
   x.status.className = "reply-status bad";
 }
 
+// setLoading shows that the chat id is being loaded, in the thread and in the
+// sidebar; returns the note in the thread. Nothing can be sent meanwhile.
+function setLoading(c, id, saved) {
+  c.loading = id;
+  emptyState.hidden = true;
+  const name = saved && (saved.title || oneLine(saved.input));
+  const box = el("div", { class: "loading", role: "status" }, spinner(), el("span", {}, "Loading chat…"),
+    name ? historyTitle(name) : "");
+  thread.append(box);
+  renderHistory(); renderComposer();
+  return box;
+}
+
 async function openJob(id) {
   document.body.classList.remove("show-jobs");
   const onScreen = exchanges.find((x) => x.id === id);
@@ -1230,17 +1257,22 @@ async function openJob(id) {
   clearThread();
   shownJob = id;
   markCurrentJob();
-  document.body.classList.remove("show-jobs");
   const saved = history.find((e) => e.id === id);
   if (saved?.job) { showSaved(saved); return; } // finished: no need to ask the server
+  const c = chat; // another one once the reader opens something else
+  const box = setLoading(c, id, saved);
   try {
-    const job = await api("GET", `/v1/jobs/${encodeURIComponent(id)}`);
+    let job;
+    try { job = await api("GET", `/v1/jobs/${encodeURIComponent(id)}`); }
+    finally { if (c === chat) { c.loading = null; box.remove(); renderHistory(); renderComposer(); } }
+    if (c !== chat) return;
     const x = newExchange(job.input);
     x.id = job.id;
     x.status.textContent = "Loading…";
     follow(x);
     showChat(job);
   } catch (e) {
+    if (c !== chat) return;
     if (e.status === 404 && !saved) { alertInThread("", "This chat was deleted, or it belongs to another account."); return; }
     if (e.status === 404) {
       remember(id, { state: saved?.state === "unknown" ? "expired" : saved?.state || "expired" });
@@ -1301,11 +1333,17 @@ const serverFields = (j) => ({ state: j.awaiting_confirmation ? "awaiting_confir
   proved: j.proved, disproved: j.disproved, total: j.total });
 
 // refreshAccountJobs makes the account's entries match the server's list.
+// accountJobs says whether the signed-in account's list has been loaded yet.
+const accountJobs = { state: login ? "loading" : "", user: undefined, asked: 0 };
+
 async function refreshAccountJobs() {
-  const me = login.user?.id;
+  const me = login.user?.id, asked = ++accountJobs.asked;
+  if (accountJobs.user !== me) { accountJobs.state = "loading"; historyNote(); }
   try {
     const { jobs } = await api("GET", "/v1/jobs?limit=500");
     if (login?.user?.id !== me) return; // signed out meanwhile
+    if (asked !== accountJobs.asked) return; // asked again since: this list may lack a new chat
+    accountJobs.state = ""; accountJobs.user = me;
     const old = new Map(history.map((e) => [e.id, e]));
     const mine = jobs.map((j) => {
       const e = old.get(j.id) || { id: j.id };
@@ -1320,7 +1358,11 @@ async function refreshAccountJobs() {
     history = [...mine, ...rest].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0));
     saveHistory();
     renderHistory();
-  } catch {}
+  } catch {
+    if (asked !== accountJobs.asked || accountJobs.state !== "loading") return; // a list is shown already
+    accountJobs.state = "error";
+    historyNote();
+  }
 }
 
 // refreshJobs updates the account's jobs, or a visitor's unfinished history
@@ -1361,7 +1403,8 @@ function trashIcon() {
 // this browser's history (the server keeps that until it expires; a running
 // job keeps running).
 async function forgetJob(id) {
-  if (history.find((e) => e.id === id)?.account) {
+  const account = history.find((e) => e.id === id)?.account;
+  if (account) {
     if (!confirm("Delete this chat and its proofs from your account? This can't be undone.")) return;
     try {
       await api("DELETE", `/v1/jobs/${encodeURIComponent(id)}`);
@@ -1372,8 +1415,8 @@ async function forgetJob(id) {
   history = history.filter((e) => e.id !== id);
   for (const a of [...answered]) if (a.startsWith(id + ":")) answered.delete(a);
   saveHistory();
-  if (exchanges.some((x) => x.id === id)) clearThread();
-  renderHistory();
+  if (shownJob === id || exchanges.some((x) => x.id === id)) clearThread();
+  if (account) refreshJobs(); else renderHistory(); // a list asked for earlier would still have it
 }
 
 // shortTime is "MM-DD HH:MM" in the reader's time zone.
@@ -1384,14 +1427,44 @@ function shortTime(iso) {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const spinner = () => el("span", { class: "spin", "aria-hidden": "true" });
+
+// historyTitle is a chat's name in the sidebar. The list is redrawn often,
+// so titles with math are typeset once and copied.
+const typesetTitles = new Map();
+function historyTitle(name) {
+  const node = el("span", { class: "title" }, name);
+  if (!/[\\$^_√≤≥≠=<>²³]/.test(name)) return node;
+  if (!typesetTitles.has(name)) {
+    richText(node, name.length > 200 ? name.slice(0, 200) + "…" : name, { typed: true, line: true });
+    if (!node.querySelector(".katex")) return node; // the libraries are still loading, or no math
+    if (typesetTitles.size > 500) typesetTitles.clear();
+    typesetTitles.set(name, node);
+  }
+  return typesetTitles.get(name).cloneNode(true);
+}
+
+// historyNote says why the list is empty, or that it is still being loaded.
+function historyNote() {
+  const note = $("#jobs-note");
+  const text = !configured() ? "This page has no server configured."
+    : accountJobs.state === "loading" ? "Loading your chats…"
+    : accountJobs.state === "error" ? "Couldn't load your chats. Press Refresh to try again."
+    : history.length ? "" : "No chats yet.";
+  note.hidden = !text;
+  note.classList.toggle("bad", accountJobs.state === "error");
+  note.replaceChildren(accountJobs.state === "loading" ? spinner() : "", text);
+}
+
 function renderHistory() {
-  const list = $("#job-list"), note = $("#jobs-note");
-  note.hidden = history.length > 0;
-  note.textContent = configured() ? "No chats yet." : "This page has no server configured.";
+  const list = $("#job-list"), focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  historyNote();
   $("#clear-history").hidden = !history.length;
   list.replaceChildren(...history.map((j) => {
     let sub, cls = "";
-    if (j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
+    const busy = j.id === chat.loading || j.state === "queued" || j.state === "running";
+    if (j.id === chat.loading) sub = "loading…";
+    else if (j.state === "awaiting_confirmation") { sub = "waiting for your check"; cls = "warn"; }
     else if (j.state === "queued" || j.state === "running") sub = j.state + "…";
     else if (j.state === "done" && (j.question || j.total === 0)) sub = "answered";
     else if (j.state === "done") {
@@ -1405,11 +1478,12 @@ function renderHistory() {
     const name = j.title || oneLine(j.input) || j.id;
     return el("li", { class: "job-item" },
       el("button", { type: "button", class: "job-open", "data-id": j.id, title: j.input || j.id, onclick: () => openJob(j.id) },
-        el("span", { class: "title" }, name),
-        el("span", { class: "sub " + cls }, when ? `${sub} · ${when}` : sub)),
+        historyTitle(name),
+        el("span", { class: "sub " + cls }, busy ? spinner() : "", when ? `${sub} · ${when}` : sub)),
       el("button", { type: "button", class: "ghost job-delete", "aria-label": `Delete “${name}” from history`, title: "Delete from history",
         onclick: () => forgetJob(j.id) }, trashIcon()));
   }));
+  if (focused) list.querySelector(`.job-open[data-id="${CSS.escape(focused)}"]`)?.focus();
   markCurrentJob();
 }
 
@@ -1583,8 +1657,8 @@ function setAttachment(a, state, title) {
 function updateComposer() {
   const busy = readsInFlight > 0;
   $("#attachments").hidden = !attachments.length;
-  $("#submit").disabled = busy;
-  if (busy) $("#submit").textContent = "Reading…"; else renderComposer();
+  renderComposer();
+  if (busy) { $("#submit").disabled = true; $("#submit").textContent = "Reading…"; }
 }
 
 async function readImages(files) {
@@ -1611,7 +1685,7 @@ async function readImages(files) {
       box.focus();
       st.hidden = false;
       st.className = "read-status";
-      st.textContent = "Read from the image: check the text, then press Prove.";
+      st.textContent = "Read from the image: check the text, then press Send.";
     }
   } catch (e) {
     for (const a of batch) if (!a.removed) setAttachment(a, "error", "Could not read this image");
@@ -1641,6 +1715,16 @@ function autosize() {
   const t = $("#input");
   t.style.height = "auto";
   t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + "px";
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(renderPreview, t.value ? 150 : 0);
+}
+
+// renderPreview shows the text in the box as it will look, if it has math.
+let previewTimer = 0;
+function renderPreview() {
+  const box = $("#preview"), body = $("#preview-text");
+  richText(body, $("#input").value, { typed: true });
+  box.hidden = !body.querySelector(".katex");
 }
 
 $("#composer").addEventListener("submit", submit);
@@ -1762,7 +1846,7 @@ function renderMemory() {
       el("span", { class: "spacer" }),
       el("button", { type: "button", class: "ghost small", onclick: () => { location.hash = `#proof/${l.chat}/${l.job}`; } }, "Open proof"),
       el("button", { type: "button", class: "ghost small danger", "aria-label": "Forget: " + l.text, onclick: () => forget(l) }, "Forget")),
-    richText(el("div", {}), l.text), el("pre", { class: "code" }, l.signature))));
+    richText(el("div", {}), l.text, { typed: true }), el("pre", { class: "code" }, l.signature))));
 }
 
 async function changeMemory(method, path, body) {
@@ -1834,5 +1918,6 @@ showTab();
 
 fillModelSelects();
 renderAccount();
+renderHistory();
 loadProviders();
 finishSignIn().finally(() => { refreshStatus(); refreshJobs(); refreshModels(); openProof(); });

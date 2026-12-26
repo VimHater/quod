@@ -17,6 +17,7 @@
        sanitizer) are only needed for rendering and load after them. -->
   <script defer src="config.js"></script>
   <script defer src="figure.js"></script>
+  <script defer src="mathtext.js"></script>
   <script defer src="app.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
@@ -63,7 +64,7 @@
         <button type="button" class="ghost small" id="refresh-jobs" aria-label="Refresh chats">Refresh</button>
       </div>
       <ul id="job-list" class="job-list"></ul>
-      <p id="jobs-note" class="muted jobs-note">No chats yet.</p>
+      <p id="jobs-note" class="muted jobs-note" role="status"></p>
       <button type="button" class="ghost small clear-history" id="clear-history" hidden>Clear history</button>
       <p class="muted jobs-note" id="jobs-where">History is kept in this browser only.</p>
     </aside>
@@ -92,6 +93,10 @@
           <div class="attachments" id="attachments" hidden></div>
           <label for="input" class="sr-only">Statements to prove</label>
           <textarea id="input" rows="2" spellcheck="false" placeholder="State what to prove, ask a question, or attach / paste a picture… (Ctrl/⌘ Enter to send)"></textarea>
+          <div class="preview" id="preview" hidden>
+            <span class="preview-label">Preview</span>
+            <div id="preview-text"></div>
+          </div>
           <p class="read-status" id="read-status" role="status" hidden></p>
           <div class="composer-row">
             <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>

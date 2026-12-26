@@ -305,7 +305,9 @@ the prover.
   demand, confirmation in place, and the Lean file to download. Messages,
   back-translations and explanations render as Markdown with LaTeX
   (marked + DOMPurify + KaTeX; the explain and back-translation prompts ask
-  for that format). A signed-in user's jobs are listed from and reopened on
+  for that format). Math a person typed without delimiters, such as `n^5 - n`
+  or `2√(ab)`, is typeset too (`frontend/prover/mathtext.js`), and the input
+  box shows a preview when its text has math. A signed-in user's jobs are listed from and reopened on
   the server, on any device; signing out removes them from the page. A
   visitor's chat history is kept in the browser (localStorage, up to 100
   jobs): finished jobs reopen from there after the server has forgotten
